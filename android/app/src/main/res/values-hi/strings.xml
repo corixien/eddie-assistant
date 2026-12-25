@@ -14,7 +14,7 @@
     <string name="onboarding_stuck">कहीं अटक गए?</string>
 
     <!-- Guide, welcome screen. -->
-    <string name="onboarding_welcome_title">Eddie से मिलें</string>
+    <string name="onboarding_welcome_title">Lokal Claude</string>
     <string name="onboarding_welcome_text">एक चैट बबल, जो आपके लिए आपका फ़ोन चला सकता है.</string>
     <string name="onboarding_welcome_ask_title">आसान शब्दों में कहें</string>
     <string name="onboarding_welcome_ask_text">“राहुल को जवाब दें कि मुझे देर हो जाएगी”, “मेरी बास्केट में दूध जोड़ें”.</string>

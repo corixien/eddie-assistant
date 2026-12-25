@@ -14,7 +14,7 @@
     <string name="onboarding_stuck">Vastgelopen?</string>
 
     <!-- Guide, welcome screen. -->
-    <string name="onboarding_welcome_title">Maak kennis met Eddie</string>
+    <string name="onboarding_welcome_title">Lokal Claude</string>
     <string name="onboarding_welcome_text">Een chatbubbel die je telefoon voor je kan bedienen.</string>
     <string name="onboarding_welcome_ask_title">Vraag het in gewone taal</string>
     <string name="onboarding_welcome_ask_text">“Antwoord Sam dat ik later kom”, “zet melk in mijn winkelmandje”.</string>

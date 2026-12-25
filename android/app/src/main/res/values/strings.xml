@@ -25,7 +25,7 @@
     <string name="onboarding_stuck">Stuck?</string>
 
     <!-- Guide, welcome screen. -->
-    <string name="onboarding_welcome_title">Meet Eddie</string>
+    <string name="onboarding_welcome_title">Lokal Claude</string>
     <string name="onboarding_welcome_text">A chat bubble that can use your phone for you.</string>
     <string name="onboarding_welcome_ask_title">Ask in plain words</string>
     <!-- Two example requests a user could type. Translate them naturally and use your language's quotation marks. -->

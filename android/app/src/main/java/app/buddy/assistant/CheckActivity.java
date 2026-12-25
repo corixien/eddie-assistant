@@ -485,7 +485,7 @@ public class CheckActivity extends Screen {
 
     /** Plain text, no personal content: versions, the phone, the default agent and the results. */
     private String report() {
-        StringBuilder b = new StringBuilder("Buddy " + buddy() + "\n" + phone() + "\nDefault agent: "
+        StringBuilder b = new StringBuilder("Eddie " + buddy() + "\n" + phone() + "\nDefault agent: "
                 + Account.nameOf(Prefs.backend(this)) + "\nAgents: " + agents() + "\n\n");
         for (Result r : results) {
             b.append(r.ok ? "OK    " : "FAIL  ").append(r.name).append(r.detail == null ? "" : ": " + r.detail).append('\n');

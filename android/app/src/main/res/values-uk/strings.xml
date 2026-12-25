@@ -20,7 +20,7 @@
     <string name="onboarding_stuck">Не виходить?</string>
 
     <!-- Guide, welcome screen. -->
-    <string name="onboarding_welcome_title">Знайомтеся: Eddie</string>
+    <string name="onboarding_welcome_title">Lokal Claude</string>
     <string name="onboarding_welcome_text">Бульбашка чату, яка вміє користуватися телефоном за вас.</string>
     <string name="onboarding_welcome_ask_title">Просіть звичайними словами</string>
     <!-- Two example requests a user could type. Translate them naturally and use your language's quotation marks. -->

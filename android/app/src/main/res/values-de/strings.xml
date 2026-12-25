@@ -14,7 +14,7 @@
     <string name="onboarding_stuck">Hängst du fest?</string>
 
     <!-- Guide, welcome screen. -->
-    <string name="onboarding_welcome_title">Das ist Eddie</string>
+    <string name="onboarding_welcome_title">Lokal Claude</string>
     <string name="onboarding_welcome_text">Eine Chat-Bubble, die dein Smartphone für dich bedienen kann.</string>
     <string name="onboarding_welcome_ask_title">Frag ganz normal</string>
     <string name="onboarding_welcome_ask_text">„Antworte Sam, dass ich mich verspäte“, „leg Milch in meinen Warenkorb“.</string>

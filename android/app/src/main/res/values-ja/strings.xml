@@ -14,7 +14,7 @@
     <string name="onboarding_stuck">お困りですか？</string>
 
     <!-- Guide, welcome screen. -->
-    <string name="onboarding_welcome_title">Eddie へようこそ</string>
+    <string name="onboarding_welcome_title">Lokal Claude</string>
     <string name="onboarding_welcome_text">あなたの代わりにスマートフォンを操作できるチャットバブルです。</string>
     <string name="onboarding_welcome_ask_title">いつもの言葉で頼めます</string>
     <string name="onboarding_welcome_ask_text">「佐藤さんに遅れるって返信して」「カートに牛乳を入れて」など。</string>

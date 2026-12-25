@@ -14,7 +14,7 @@
     <string name="onboarding_stuck">Takıldınız mı?</string>
 
     <!-- Guide, welcome screen. -->
-    <string name="onboarding_welcome_title">Eddie ile tanışın</string>
+    <string name="onboarding_welcome_title">Lokal Claude</string>
     <string name="onboarding_welcome_text">Telefonunuzu sizin yerinize kullanabilen bir sohbet baloncuğu.</string>
     <string name="onboarding_welcome_ask_title">Gündelik bir dille isteyin</string>
     <string name="onboarding_welcome_ask_text">“Ayşe\'ye geç kalacağımı yaz”, “sepetime süt ekle”.</string>

@@ -14,7 +14,7 @@
     <string name="onboarding_stuck">잘 안 되나요?</string>
 
     <!-- Guide, welcome screen. -->
-    <string name="onboarding_welcome_title">Buddy를 만나 보세요</string>
+    <string name="onboarding_welcome_title">Lokal Claude</string>
     <string name="onboarding_welcome_text">휴대전화를 대신 사용해 주는 채팅 버블이에요.</string>
     <string name="onboarding_welcome_ask_title">평소 말투로 부탁하세요</string>
     <string name="onboarding_welcome_ask_text">“민수에게 늦는다고 답장해 줘”, “장바구니에 우유 담아 줘”처럼요.</string>

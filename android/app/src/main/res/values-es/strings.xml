@@ -19,7 +19,7 @@
     <string name="onboarding_stuck">¿Necesitas ayuda?</string>
 
     <!-- Guide, welcome screen. -->
-    <string name="onboarding_welcome_title">Conoce a Eddie</string>
+    <string name="onboarding_welcome_title">Lokal Claude</string>
     <string name="onboarding_welcome_text">Una burbuja de chat que puede usar tu teléfono por ti.</string>
     <string name="onboarding_welcome_ask_title">Pídelo con tus palabras</string>
     <!-- Two example requests a user could type. Translate them naturally and use your language's quotation marks. -->

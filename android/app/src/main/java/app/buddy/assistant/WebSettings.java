@@ -1246,7 +1246,7 @@ final class WebSettings {
         link(R.string.check_title, R.string.check_info, "check");
         link(R.string.setup_licences, 0, "licences");
         row(t(R.string.setup_privacy_policy), "").put("url", Edition.PRIVACY_URL);
-        row("Buddy", BuildInfo.VERSION);
+        row("Eddie", BuildInfo.VERSION);
     }
 
     void result(int name, boolean ok, String why) throws Exception {

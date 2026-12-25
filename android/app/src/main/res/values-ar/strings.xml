@@ -14,7 +14,7 @@
     <string name="onboarding_stuck">تواجه مشكلة؟</string>
 
     <!-- Guide, welcome screen. -->
-    <string name="onboarding_welcome_title">تعرّف على Eddie</string>
+    <string name="onboarding_welcome_title">Lokal Claude</string>
     <string name="onboarding_welcome_text">فقاعة محادثة يمكنها استخدام هاتفك نيابةً عنك.</string>
     <string name="onboarding_welcome_ask_title">اطلب بكلمات بسيطة</string>
     <string name="onboarding_welcome_ask_text">«ردّ على سامي بأنني سأتأخر»، «أضف الحليب إلى سلّتي».</string>

@@ -10,7 +10,7 @@
     <string name="onboarding_progress">चरण %1$d / %2$d</string>
     <string name="onboarding_continue">जारी राख्नुहोस्</string>
     <string name="onboarding_stuck">अड्कनुभयो?</string>
-    <string name="onboarding_welcome_title">Eddie लाई भेट्नुहोस्</string>
+    <string name="onboarding_welcome_title">Lokal Claude</string>
     <string name="onboarding_welcome_text">तपाईंको लागि फोन चलाउन सक्ने एउटा च्याट बबल।</string>
     <string name="onboarding_welcome_ask_title">सजिलो भाषामा सोध्नुहोस्</string>
     <string name="onboarding_welcome_ask_text">“सामलाई म ढिलो हुन्छु भनेर जवाफ देऊ”, “मेरो टोकरीमा दूध थप”।</string>
