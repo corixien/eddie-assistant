@@ -1,0 +1,8 @@
+Eddie Assistant
+Copyright 2026 corixien
+
+Die Android-App unter android/ ist eine veränderte Fassung von Buddy (https://github.com/ghorbelhamdi/buddy-android),
+Apache License 2.0. Ihre Bestandteile mit eigenen Lizenzen (u. a. PRoot GPL-2.0, talloc LGPL-3.0, libandroid-shmem
+BSD-3-Clause, Geist-Schriften OFL-1.1) sind in android/third_party/README.md beschrieben.
+
+Die PC-App nutzt Electron (MIT) und React (MIT), der Server das Claude Agent SDK von Anthropic (eigene Bedingungen).

@@ -1,0 +1,223 @@
+import { EventEmitter } from 'node:events';
+import type { ChatMessage } from '../../shared/protocol.ts';
+import { decide, forbiddenPaths, type PolicyContext } from './agent/policy.ts';
+import { chatPrompt, nowLine } from './agent/prompt.ts';
+import type { RunRequest, Runner, RunResult } from './agent/runner.ts';
+import { eddieTools, toolLabel, type ToolContext } from './agent/tools.ts';
+import type { Config } from './config.ts';
+
+// Claude Code bietet unter Windows PowerShell statt Bash an
+export const BUILTIN_TOOLS = ['Read', 'Write', 'Edit', 'Glob', 'Grep', process.platform === 'win32' ? 'PowerShell' : 'Bash', 'WebSearch', 'WebFetch'];
+const SESSION_MAX_AGE = 20 * 3_600_000;
+
+export interface Incoming {
+  text: string;
+  via?: 'text' | 'voice' | 'call' | 'share' | 'screen';
+  images?: { data: string; mediaType: string }[];
+}
+
+export type ChatDeps = Omit<ToolContext, 'abort'> & { config: Config; runner: Runner; keeperPath?: string | null };
+
+export interface Limit {
+  blockedUntil: number | null;
+  utilization: number | null;
+  type: string | null;
+}
+
+export function policyContext(config: Config): PolicyContext {
+  const s = config.value;
+  return {
+    shell: s.shell,
+    allowRules: s.allowRules,
+    home: config.paths.home,
+    work: config.paths.work,
+    brain: config.paths.brain,
+    forbidden: forbiddenPaths(config.paths.home, s.keeper.socket ? [s.keeper.socket] : []),
+    mcpAllow: Object.fromEntries(Object.entries(s.mcpServers).map(([name, server]) => [name, server.allow])),
+  };
+}
+
+export function externalServers(config: Config): RunRequest['mcpServers'] {
+  return Object.fromEntries(
+    Object.entries(config.value.mcpServers).map(([name, s]) => [
+      name,
+      s.type === 'http' ? { type: 'http' as const, url: s.url, headers: s.headers } : { type: 'stdio' as const, command: s.command, args: s.args, env: s.env, ...(s.cwd ? { cwd: s.cwd } : {}) },
+    ]),
+  );
+}
+
+const hhmm = (ts: number) => new Date(ts).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+
+/**
+ * Der eine durchgehende Chat. Nachrichten werden nacheinander beantwortet.
+ * Ereignisse: 'message' (ChatMessage), 'delta' {turn, text}, 'activity' {turn, label}, 'busy' (bool), 'limit'
+ */
+export class Chat extends EventEmitter {
+  #deps: ChatDeps;
+  #queue: { incoming: Incoming }[] = [];
+  #running: AbortController | null = null;
+  #draining: Promise<void> | null = null;
+  #turn = 0;
+  limit: Limit = { blockedUntil: null, utilization: null, type: null };
+
+  constructor(deps: ChatDeps) {
+    super();
+    this.#deps = deps;
+  }
+
+  get busy(): boolean {
+    return this.#draining !== null;
+  }
+
+  send(incoming: Incoming): ChatMessage {
+    const text = incoming.text.trim().slice(0, 20_000);
+    if (!text && !incoming.images?.length) throw new Error('Leere Nachricht');
+    const kind = incoming.via && incoming.via !== 'text' ? incoming.via : null;
+    const message = this.#deps.db.addMessage('user', text || '(Bild)', kind);
+    this.emit('message', message);
+    this.#queue.push({ incoming: { ...incoming, text } });
+    this.#draining ??= this.#drain();
+    return message;
+  }
+
+  /** Eintrag von Eddie ohne Modellaufruf (Erinnerung, Briefing, Anruf). */
+  post(text: string, kind: string | null = null, role: ChatMessage['role'] = 'eddie'): ChatMessage {
+    const message = this.#deps.db.addMessage(role, text, kind);
+    this.emit('message', message);
+    return message;
+  }
+
+  stop(): void {
+    this.#queue.length = 0;
+    this.#running?.abort();
+  }
+
+  async idle(): Promise<void> {
+    while (this.#draining) await this.#draining;
+  }
+
+  resetSession(): void {
+    this.#deps.db.set('chat.session', null);
+    this.#deps.db.set('chat.sessionStart', null);
+  }
+
+  async #drain(): Promise<void> {
+    this.emit('busy', true);
+    try {
+      await Promise.resolve();
+      for (let next = this.#queue.shift(); next; next = this.#queue.shift()) await this.#answer(next.incoming);
+    } finally {
+      this.#draining = null;
+      this.emit('busy', false);
+    }
+  }
+
+  #session(): string | null {
+    const { db } = this.#deps;
+    const id = db.get('chat.session');
+    const start = Number(db.get('chat.sessionStart') ?? 0);
+    return id && Date.now() - start < SESSION_MAX_AGE ? id : null;
+  }
+
+  /** Beginnt eine neue Sitzung, bekommt sie das Ende des bisherigen Gesprächs mit. */
+  #withHistory(text: string): string {
+    const earlier = this.#deps.db.history(14).slice(0, -1);
+    if (!earlier.length) return text;
+    const lines = earlier.map((m) => `${m.role === 'user' ? 'Mensch' : 'Eddie'} (${hhmm(m.ts)}): ${m.text.slice(0, 600)}`);
+    return `<bisheriges-gespraech>\n${lines.join('\n')}\n</bisheriges-gespraech>\n\n${text}`;
+  }
+
+  async #answer(incoming: Incoming): Promise<void> {
+    const { db, brain, config, runner } = this.#deps;
+    if (this.limit.blockedUntil && this.limit.blockedUntil > Date.now()) {
+      this.post(`Das Claude-Limit ist bis ${hhmm(this.limit.blockedUntil)} Uhr erreicht. Ich habe deine Nachricht gespeichert; Erinnerungen und Wächter laufen weiter.`, 'limit', 'system');
+      return;
+    }
+    const turn = ++this.#turn;
+    const controller = new AbortController();
+    this.#running = controller;
+    let streamed = '';
+    const resume = this.#session();
+    const context = policyContext(config);
+    const prefix = incoming.via === 'voice' ? '(diktiert) ' : incoming.via === 'share' ? '(vom Handy an dich geteilt) ' : incoming.via === 'screen' ? '(Bildschirmfoto vom Gerät angehängt) ' : '';
+
+    const request = (resumeId: string | null): RunRequest => ({
+      prompt: `${nowLine(config.value.language)}\n${resumeId ? `${prefix}${incoming.text}` : this.#withHistory(`${prefix}${incoming.text}`)}`,
+      images: incoming.images,
+      system: chatPrompt({ settings: config.value, sticky: brain.sticky(), index: brain.index() }),
+      model: config.value.model.chat,
+      resume: resumeId,
+      builtin: BUILTIN_TOOLS,
+      mcpServers: { ...externalServers(config), eddie: eddieTools({ ...this.#deps, abort: controller.signal }, 'chat') },
+      cwd: config.paths.work,
+      signal: controller.signal,
+      authorize: async (tool, input, signal) => {
+        const decision = decide(tool, input, context);
+        if (decision.kind === 'allow') return { allow: true };
+        if (decision.kind === 'deny') {
+          db.addLog('gesperrt', `${tool}: ${decision.reason}`);
+          return { allow: false, reason: decision.reason };
+        }
+        const ok = await this.#deps.approvals.ask({ tool, title: decision.title, detail: decision.detail, remember: decision.remember }, signal);
+        if (ok && decision.remember) context.allowRules = config.value.allowRules;
+        return ok ? { allow: true } : { allow: false, reason: 'Der Mensch hat das nicht erlaubt (oder nicht geantwortet).' };
+      },
+      onEvent: (event) => {
+        if (event.type === 'delta') {
+          streamed += event.text;
+          this.emit('delta', { turn, text: event.text });
+        } else if (event.type === 'tool') {
+          const label = toolLabel(event.name, event.input);
+          db.addLog('werkzeug', `${label}: ${JSON.stringify(event.input).slice(0, 300)}`);
+          this.emit('activity', { turn, label });
+        } else if (event.type === 'limit') this.noteLimit(event);
+      },
+    });
+
+    let result: RunResult;
+    try {
+      result = await runner.run(request(resume));
+      // Eine alte Sitzung, die es nicht mehr gibt, kostet keine Antwort
+      if (resume && result.error === 'other' && !streamed) {
+        this.resetSession();
+        result = await runner.run(request(null));
+      }
+    } catch (error) {
+      result = { text: '', sessionId: null, error: 'other', errorText: error instanceof Error ? error.message : String(error) };
+    } finally {
+      this.#running = null;
+    }
+
+    if (result.sessionId && result.error !== 'other') {
+      if (db.get('chat.session') !== result.sessionId) {
+        if (!this.#session()) db.set('chat.sessionStart', String(Date.now()));
+        db.set('chat.session', result.sessionId);
+      }
+    }
+
+    const text = result.text || streamed.trim();
+    if (result.error === null) {
+      this.post(text || 'Erledigt.');
+    } else if (result.error === 'aborted') {
+      this.post(text ? `${text}\n\n(abgebrochen)` : '(abgebrochen)');
+    } else if (result.error === 'limit') {
+      if (!this.limit.blockedUntil || this.limit.blockedUntil < Date.now()) this.noteLimit({ blocked: true, resetsAt: null, utilization: 1, window: this.limit.type });
+      this.post(`${text ? `${text}\n\n` : ''}Das Claude-Limit ist erreicht. Ich versuche es nach ${hhmm(this.limit.blockedUntil!)} Uhr wieder.`, 'limit', 'system');
+    } else if (result.error === 'auth') {
+      db.addLog('fehler', result.errorText);
+      this.post('Claude ist auf dem Server nicht angemeldet. Melde dich dort mit `claude` an (oder hinterlege ein Token) und schreib mir dann nochmal.', 'error', 'system');
+    } else {
+      db.addLog('fehler', result.errorText);
+      this.post(`${text ? `${text}\n\n` : ''}Da ist etwas schiefgegangen: ${result.errorText.slice(0, 300) || 'unbekannter Fehler'}`, 'error', 'system');
+    }
+  }
+
+  noteLimit(event: { blocked: boolean; resetsAt: number | null; utilization: number | null; window: string | null }): void {
+    this.limit = {
+      blockedUntil: event.blocked ? (event.resetsAt ?? Date.now() + 30 * 60_000) : null,
+      utilization: event.utilization ?? this.limit.utilization,
+      type: event.window ?? this.limit.type,
+    };
+    this.emit('limit', this.limit);
+  }
+}

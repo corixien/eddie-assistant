@@ -1,0 +1,22 @@
+node_modules/
+dist/
+release/
+build/
+*.log
+*.apk
+*.aab
+*.jks
+*.keystore
+.env
+.env.*
+!.env.example
+.eddie/
+eddie-home/
+local.properties
+.gradle/
+.DS_Store
+Thumbs.db
+
+# wird beim Bauen aus Quellen erzeugt
+android/app/src/main/jniLibs/
+android/native/build/

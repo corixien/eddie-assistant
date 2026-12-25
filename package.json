@@ -1,0 +1,28 @@
+{
+  "name": "eddie-assistant",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Eddie: persönlicher Assistent mit dauerhaftem Gedächtnis auf dem eigenen Server",
+  "license": "Apache-2.0",
+  "type": "module",
+  "workspaces": [
+    "server",
+    "desktop"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "typecheck": "tsc -p server/tsconfig.json && tsc -p desktop/tsconfig.json",
+    "test": "npm test -w server && npm test -w desktop",
+    "check": "npm run typecheck && npm test",
+    "server": "node server/src/main.ts start",
+    "eddie": "node server/src/main.ts",
+    "desktop": "npm start -w desktop",
+    "dist": "npm run dist -w desktop"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.1.2"
+  }
+}

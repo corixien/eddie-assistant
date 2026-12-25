@@ -1,0 +1,318 @@
+/**
+ * Schnittstelle für die Apps: POST /pair und ein WebSocket unter /ws.
+ * Anfragen aus Browser-Seiten (mit Origin-Kopf) werden abgewiesen.
+ */
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { homedir } from 'node:os';
+import QRCode from 'qrcode';
+import { WebSocketServer, type WebSocket } from 'ws';
+import type { DeviceKind, Status, Today } from '../../shared/protocol.ts';
+import { PROTOCOL_VERSION } from '../../shared/protocol.ts';
+import { RpcPeer } from '../../shared/rpc.ts';
+import { authenticate, createPairCode, Limiter, PAIR_MINUTES, pairLink, redeem, serverUrl } from './auth.ts';
+import { createArchive } from './backup.ts';
+import type { App } from './app.ts';
+import { parseWhen } from './agent/tools.ts';
+import type { Connection } from './hub.ts';
+
+const AUTH_TIMEOUT = 8000;
+const MAX_FRAME = 24 * 1024 * 1024;
+const SETTABLE = ['language', 'ownerName', 'model', 'quiet', 'briefing', 'nightRun', 'shell', 'watchers', 'mcpServers', 'allowRules', 'publicUrl', 'backup', 'claudePath', 'allowTerminal'];
+const KEEPER_METHODS = ['vault.status', 'vault.init', 'vault.unlock', 'vault.lock', 'vault.list', 'vault.save', 'vault.remove', 'browser.view', 'browser.pointer', 'browser.userType', 'browser.userKey', 'browser.open', 'browser.back', 'browser.tab', 'browser.close_tab'];
+
+const hidden = '••••';
+
+/** Einstellungen für die Apps: Werte in env/headers sind Geheimnisse und bleiben hier. */
+export function publicSettings(settings: any) {
+  const copy = structuredClone(settings);
+  for (const server of Object.values<any>(copy.mcpServers ?? {})) {
+    for (const key of ['env', 'headers']) if (server[key]) server[key] = Object.fromEntries(Object.keys(server[key]).map((k) => [k, hidden]));
+  }
+  return copy;
+}
+
+/** Zurückgeschickte Platzhalter durch die gespeicherten Werte ersetzen. */
+export function restoreSecrets(incoming: any, current: any) {
+  for (const [name, server] of Object.entries<any>(incoming ?? {})) {
+    for (const key of ['env', 'headers']) {
+      for (const [k, v] of Object.entries<any>(server[key] ?? {})) {
+        if (v === hidden) server[key][k] = current?.[name]?.[key]?.[k] ?? '';
+      }
+    }
+  }
+  return incoming;
+}
+
+function body(request: IncomingMessage): Promise<any> {
+  return new Promise((resolve, reject) => {
+    let text = '';
+    request.on('data', (chunk) => {
+      text += chunk;
+      if (text.length > 4096) {
+        reject(new Error('zu groß'));
+        request.destroy();
+      }
+    });
+    request.on('end', () => {
+      try {
+        resolve(JSON.parse(text || '{}'));
+      } catch {
+        reject(new Error('kein JSON'));
+      }
+    });
+    request.on('error', reject);
+  });
+}
+
+function reply(response: ServerResponse, status: number, data: unknown): void {
+  response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+  response.end(JSON.stringify(data));
+}
+
+export class Api {
+  readonly http: Server;
+  #wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME });
+  #app: App;
+  #pairing = new Limiter(10, 10 * 60_000);
+
+  constructor(app: App) {
+    this.#app = app;
+    this.http = createServer((request, response) => void this.#route(request, response));
+    this.http.on('upgrade', (request, socket, head) => {
+      if (request.url?.split('?')[0] !== '/ws' || request.headers.origin) {
+        socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+        return;
+      }
+      this.#wss.handleUpgrade(request, socket, head, (ws) => this.#accept(ws));
+    });
+  }
+
+  listen(port: number, host: string): Promise<number> {
+    return new Promise((resolve, reject) => {
+      this.http.once('error', reject);
+      this.http.listen(port, host, () => {
+        this.http.off('error', reject);
+        const address = this.http.address();
+        resolve(typeof address === 'object' && address ? address.port : port);
+      });
+    });
+  }
+
+  async close(): Promise<void> {
+    // erst alle Verbindungen sauber abmelden, sonst läuft ihr Aufräumen nach dem Schließen der Datenbank
+    await Promise.all([...this.#wss.clients].map((ws) => new Promise<void>((done) => (ws.once('close', () => done()), ws.terminate()))));
+    this.http.closeAllConnections();
+    await new Promise<void>((done) => this.http.close(() => done()));
+  }
+
+  async #route(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const url = request.url?.split('?')[0];
+    if (request.method === 'GET' && url === '/health') return reply(response, 200, { ok: true, name: 'eddie', protocol: PROTOCOL_VERSION });
+    if (request.method === 'POST' && url === '/pair') {
+      if (request.headers.origin || !request.headers['content-type']?.startsWith('application/json')) return reply(response, 403, { error: 'Nicht erlaubt' });
+      if (!this.#pairing.allow()) return reply(response, 429, { error: 'Zu viele Versuche, bitte später' });
+      try {
+        const data = await body(request);
+        const kind: DeviceKind = data.kind === 'phone' ? 'phone' : 'pc';
+        const result = redeem(this.#app.db, String(data.code ?? ''), String(data.name ?? ''), kind);
+        this.#app.db.addLog('gerät', `${result.name} gekoppelt`);
+        return reply(response, 200, result);
+      } catch (error) {
+        return reply(response, 400, { error: (error as Error).message });
+      }
+    }
+    reply(response, 404, { error: 'Nicht gefunden' });
+  }
+
+  #accept(ws: WebSocket): void {
+    const peer = new RpcPeer((text) => {
+      if (ws.readyState === ws.OPEN) ws.send(text);
+    });
+    let connection: Connection | null = null;
+    let leave: (() => void) | null = null;
+    let alive = true;
+    const timeout = setTimeout(() => {
+      if (!connection) ws.close(4001, 'nicht angemeldet');
+    }, AUTH_TIMEOUT);
+    const ping = setInterval(() => {
+      if (!alive) return ws.terminate();
+      alive = false;
+      ws.ping();
+    }, 30_000);
+
+    peer.handle('hello', (p: { token?: string; capabilities?: string[] }) => {
+      if (connection) throw new Error('Schon angemeldet');
+      const device = authenticate(this.#app.db, p.token);
+      if (!device) {
+        setTimeout(() => ws.close(4003, 'unbekanntes Gerät'), 100);
+        throw new Error('Dieses Gerät ist nicht gekoppelt');
+      }
+      clearTimeout(timeout);
+      connection = {
+        deviceId: device.id,
+        name: device.name,
+        kind: device.kind,
+        capabilities: Array.isArray(p.capabilities) ? p.capabilities.map(String).slice(0, 10) : [],
+        peer,
+        since: Date.now(),
+        active: Date.now(),
+      };
+      this.#app.db.touchDevice(device.id);
+      this.#register(peer, connection);
+      leave = this.#app.hub.add(connection);
+      return { deviceId: device.id, name: device.name, kind: device.kind, protocol: PROTOCOL_VERSION };
+    });
+
+    ws.on('pong', () => (alive = true));
+    ws.on('message', (data) => {
+      alive = true;
+      if (connection) {
+        // Gerät abgemeldet, während es verbunden war
+        connection.active = Date.now();
+      }
+      peer.receive(data.toString());
+    });
+    ws.on('close', () => {
+      clearTimeout(timeout);
+      clearInterval(ping);
+      if (connection) this.#app.db.touchDevice(connection.deviceId);
+      leave?.();
+      peer.close();
+    });
+    ws.on('error', () => ws.terminate());
+  }
+
+  #register(peer: RpcPeer, connection: Connection): void {
+    const app = this.#app;
+    const { db, brain, chat, calls, approvals, config, jobs, hub } = app;
+    const changed = (what: string) => hub.broadcast('changed', { what });
+    const phoneOnly = () => {
+      if (connection.kind !== 'phone') throw new Error('Nur vom Handy aus');
+    };
+
+    peer.handleAll({
+      'status.get': () => app.status(),
+      'chat.send': (p) => {
+        const images = Array.isArray(p.images) ? p.images.slice(0, 4).map((i: any) => ({ data: String(i.data), mediaType: String(i.mediaType) })) : undefined;
+        const via = ['voice', 'share', 'screen'].includes(p.via) ? p.via : 'text';
+        return chat.send({ text: String(p.text ?? ''), via, images });
+      },
+      'chat.history': (p) => db.history(Math.min(Number(p.limit) || 60, 200), Number(p.before) || null),
+      'chat.stop': () => chat.stop(),
+      'today.get': (): Today => ({ calls: calls.list(), reminders: db.reminders(), items: db.openItems(60), approvals: approvals.list() }),
+      'approvals.answer': (p) => approvals.answer(String(p.id), p.allow === true, p.remember === true),
+      'calls.accept': (p) => calls.accept(Number(p.id)),
+      'calls.decline': (p) => calls.decline(Number(p.id)),
+      'calls.reply': (p) => {
+        const text = String(p.text ?? '').trim();
+        if (!text) throw new Error('Leere Antwort');
+        const call = calls.reply(Number(p.id), text);
+        chat.post(call.text, 'call');
+        return chat.send({ text: `Antwort auf deinen Anruf „${call.text}“: ${text}`, via: p.via === 'voice' ? 'voice' : 'text' });
+      },
+      'items.done': (p) => {
+        const ok = db.finishItem(Number(p.id));
+        changed('today');
+        return ok;
+      },
+      'reminders.add': (p) => {
+        const r = db.addReminder({ due: parseWhen(String(p.at)), kind: 'remind', text: String(p.text).slice(0, 1000), urgency: p.urgency === 'high' ? 'high' : 'normal', repeat: null });
+        changed('today');
+        return r;
+      },
+      'reminders.cancel': (p) => {
+        const ok = db.cancelReminder(Number(p.id));
+        changed('today');
+        return ok;
+      },
+      'brain.list': () => brain.list(),
+      'brain.read': (p) => brain.read(String(p.path)),
+      'brain.write': (p) => {
+        const path = brain.write(String(p.path), String(p.content ?? ''));
+        changed('brain');
+        return path;
+      },
+      'brain.delete': (p) => {
+        brain.remove(String(p.path));
+        changed('brain');
+      },
+      'brain.search': (p) => brain.search(String(p.q ?? '')),
+      'brain.trash': () => brain.trashList(),
+      'brain.restore': (p) => {
+        const path = brain.restore(String(p.id));
+        changed('brain');
+        return path;
+      },
+      'archive.search': (p) => db.searchArchive(String(p.q ?? ''), 40),
+      'log.list': () => db.logs(200),
+      'settings.get': () => publicSettings(config.value),
+      'settings.set': (p) => {
+        const patch = Object.fromEntries(Object.entries(p.patch ?? {}).filter(([k]) => SETTABLE.includes(k)));
+        if (patch.mcpServers) patch.mcpServers = restoreSecrets(patch.mcpServers, config.value.mcpServers);
+        const next = config.update(patch);
+        db.addLog('einstellung', `${connection.name} änderte: ${Object.keys(patch).join(', ')}`);
+        changed('settings');
+        return publicSettings(next);
+      },
+      'watchers.run': async (p) => {
+        await jobs.watch(String(p.id));
+        jobs.tick();
+        return jobs.watcherStatus();
+      },
+      'devices.list': () => app.status().devices,
+      'devices.remove': (p) => {
+        const id = String(p.id);
+        const ok = db.removeDevice(id);
+        for (const c of hub.all()) if (c.deviceId === id) c.peer.close('entfernt');
+        app.dropDevice(id);
+        changed('devices');
+        return ok;
+      },
+      'pair.create': async () => {
+        const code = createPairCode(db);
+        const url = serverUrl(config, app.port);
+        const link = pairLink(url, code);
+        return { code, url, link, minutes: PAIR_MINUTES, qr: await QRCode.toDataURL(link, { margin: 1, width: 320 }) };
+      },
+      'phone.state': (p) => {
+        phoneOnly();
+        hub.phoneState = { dnd: !!p.dnd, mode: p.mode === 'school' ? 'school' : p.mode === 'normal' ? 'normal' : null, updated: Date.now() };
+        calls.tick();
+        return { quiet: app.status().quiet };
+      },
+      presence: () => jobs.presence(),
+      'briefing.now': () => jobs.briefing(),
+      'backup.now': () => jobs.backup(),
+      'backup.fetch': (p) => {
+        const archive = createArchive(config.paths, db);
+        const offset = Math.max(0, Number(p.offset) || 0);
+        const size = 4 * 1024 * 1024;
+        return { total: archive.length, offset, data: archive.subarray(offset, offset + size).toString('base64') };
+      },
+      'terminal.run': (p) => {
+        if (!config.value.allowTerminal) throw new Error('Das Terminal ist abgeschaltet');
+        db.addLog('terminal', `${connection.name}: ${String(p.command).slice(0, 300)}`);
+        return app.terminals.run(String(p.command ?? ''), String(p.cwd ?? homedir()), (data) => peer.emit('terminal.data', data));
+      },
+      'terminal.kill': (p) => app.terminals.kill(Number(p.id)),
+      'sessions.list': () => app.sessions.list(),
+      'sessions.run': (p) => {
+        if (!config.value.allowTerminal) throw new Error('Fernsteuerung ist abgeschaltet');
+        const run = String(p.run);
+        db.addLog('sitzung', `${connection.name}: ${String(p.prompt).slice(0, 300)}`);
+        app.sessions.start(run, { prompt: String(p.prompt), cwd: String(p.cwd || homedir()), resume: p.resume ? String(p.resume) : undefined }, (data) => peer.emit('session.data', data));
+        return true;
+      },
+      'sessions.stop': (p) => app.sessions.stop(String(p.run)),
+    });
+
+    for (const method of KEEPER_METHODS) {
+      peer.handle(method, async (params) => {
+        if (!app.keeper) throw new Error('Tresor und Browser sind nicht eingerichtet');
+        return app.keeper.call(method, params);
+      });
+    }
+  }
+}
+
+export type { Status };
