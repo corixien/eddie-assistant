@@ -29,7 +29,7 @@ const watcher = z.object({
   enabled: z.boolean().default(true),
   /** Abstand zwischen zwei Läufen */
   everyMinutes: z.number().int().min(1).default(30),
-  type: z.enum(['mcp', 'command', 'ics', 'imap', 'signal']),
+  type: z.enum(['mcp', 'command', 'ics', 'imap', 'signal', 'browser']),
   /** Was Eddie bei dieser Quelle beachten soll (vom Menschen geschrieben) */
   instruction: z.string().default(''),
   server: z.string().optional(),

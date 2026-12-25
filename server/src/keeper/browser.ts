@@ -136,8 +136,28 @@ export class Browser {
     await page.waitForLoadState('domcontentloaded', { timeout: 10_000 }).catch(() => {});
   }
 
-  async snapshot(): Promise<string> {
-    const page = await this.#current();
+  /** Eine Seite kurz in einem eigenen Tab ansehen (Wächter), ohne den Tab zu stören, in dem gerade gearbeitet wird. */
+  async peek(url: string): Promise<string> {
+    const target = webUrl(url);
+    const context = await this.#start();
+    const current = await this.#current();
+    const page = await context.newPage();
+    this.#page = current;
+    try {
+      await page.goto(target.href, { waitUntil: 'domcontentloaded' }).catch((error) => {
+        throw new Error(`Seite nicht erreichbar: ${this.redact(String(error.message).split('\n')[0]!)}`);
+      });
+      await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
+      await page.waitForTimeout(5000); // Messenger bauen ihre Liste erst nach dem Laden auf
+      return await this.snapshot(page);
+    } finally {
+      await page.close().catch(() => {});
+      this.#page = current.isClosed() ? (context.pages().at(-1) ?? null) : current;
+    }
+  }
+
+  async snapshot(of?: Page): Promise<string> {
+    const page = of ?? (await this.#current());
     const secrets = this.#secrets();
     let body = '';
     for (let attempt = 0; attempt < 2; attempt++) {

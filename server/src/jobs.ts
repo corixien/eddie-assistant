@@ -165,7 +165,9 @@ export class Jobs {
     db.set(`watch.${id}.last`, String(now));
     let found: Found[];
     try {
-      found = this.#deps.watch ? await this.#deps.watch(id) : await runWatcher(watcher, { mcpServers: config.value.mcpServers, signal });
+      const { keeper } = this.#deps;
+      const peek = keeper ? (url: string) => keeper.call<string>('browser.peek', { url }, 120_000) : undefined;
+      found = this.#deps.watch ? await this.#deps.watch(id) : await runWatcher(watcher, { mcpServers: config.value.mcpServers, signal, peek });
       this.#errors.delete(id);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

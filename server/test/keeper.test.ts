@@ -24,7 +24,9 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>Anmelden</title>
   <button type="button" onclick="document.getElementById('o').textContent = 'Klartext: ' + p.value">Verraten</button>
   <button type="submit">Anmelden</button>
 </form>
-<div id="o"></div>`;
+<div id="o"></div>
+<div style="height:0"><p style="position:absolute;top:400px">Inhalt in flacher Hülle</p></div>
+<div style="height:0;overflow:hidden"><p>Verborgener Rest</p></div>`;
 
 const chromium = findChromium();
 
@@ -78,6 +80,16 @@ test('Der Tresor gibt keine Passwörter heraus', { skip: !chromium && 'kein Chro
 
   const ref = (text: string, pattern: RegExp) => Number(text.split('\n').find((l) => pattern.test(l))!.match(/^\[(\d+)\]/)![1]);
   let page = await call<string>('browser.open', { url: base });
+  assert.match(page, /Inhalt in flacher Hülle/);
+  assert.doesNotMatch(page, /Verborgener Rest/);
+
+  // Ansehen für die Wächter läuft in einem eigenen Tab und lässt den laufenden in Ruhe
+  const tabs = await call('browser.tabs');
+  const peeked = await call<string>('browser.peek', { url: `${base}ansehen` });
+  assert.match(peeked, /URL: .*ansehen/);
+  assert.deepEqual(await call('browser.tabs'), tabs);
+  page = await call<string>('browser.snapshot');
+  assert.doesNotMatch(page, /URL: .*ansehen/);
   const user = ref(page, /input\(text\)/);
   const pass = ref(page, /input\(password\)/);
 

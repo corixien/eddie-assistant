@@ -321,6 +321,10 @@ const WATCHER_EXAMPLES: Record<string, object> = {
   'Mail (IMAP)': { id: 'mail', name: 'Mail', type: 'imap', host: 'imap.gmail.com', user: 'du@example.com', passwordFile: '/home/eddie/.eddie/secrets/mail', everyMinutes: 15, instruction: 'Werbung ist egal' },
   'MCP-Werkzeug': { id: 'schule', name: 'Schule', type: 'mcp', server: 'website', tool: 'moodle_fristen', args: {}, split: 'blocks', everyMinutes: 60, instruction: 'Fristen und Ausfälle sind wichtig' },
   Signal: { id: 'signal', name: 'Signal', type: 'signal', everyMinutes: 5, instruction: '' },
+  WhatsApp: { id: 'whatsapp', name: 'WhatsApp', type: 'browser', url: 'https://web.whatsapp.com', everyMinutes: 15, instruction: '' },
+  Telegram: { id: 'telegram', name: 'Telegram', type: 'browser', url: 'https://web.telegram.org', everyMinutes: 15, instruction: '' },
+  Discord: { id: 'discord', name: 'Discord', type: 'browser', url: 'https://discord.com/channels/@me', everyMinutes: 30, instruction: '' },
+  'Webseite': { id: 'seite', name: 'Webseite', type: 'browser', url: 'https://…', everyMinutes: 180, instruction: 'Melde nur Änderungen, die mich betreffen' },
 };
 
 export function Settings({ state }: { state: AppState }) {

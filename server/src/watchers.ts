@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { MESSAGING_HOSTS } from './agent/tools.ts';
 import type { McpServerSetting, WatcherSetting } from './config.ts';
 import type { SignalBridge } from './signal.ts';
 
@@ -20,6 +21,8 @@ export interface WatchContext {
   mcpServers: Record<string, McpServerSetting>;
   signal: SignalBridge | null;
   fetch?: typeof fetch;
+  /** Eine Seite in Eddies Browser ansehen (über den Wächter-Prozess); fehlt, wenn es ihn nicht gibt */
+  peek?: (url: string) => Promise<string>;
 }
 
 const hash = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 24);
@@ -191,8 +194,27 @@ export async function readMail(w: WatcherSetting, client?: MailClient): Promise<
   return found;
 }
 
+/**
+ * Was eine angesehene Seite Neues zeigt. Messenger melden sich nur, wenn ihr Titel Ungelesenes anzeigt
+ * („(2) WhatsApp“); sonst würde jede eigene Nachricht auffallen. Andere Seiten melden sich bei jeder Änderung.
+ */
+export function pageNews(snapshot: string, url: URL): Found[] {
+  const title = snapshot.match(/^Titel: (.*)$/m)?.[1]?.trim() ?? '';
+  const marker = snapshot.indexOf('--- Seiteninhalt');
+  const content = marker < 0 ? '' : snapshot.slice(snapshot.indexOf('\n', marker) + 1).trim();
+  if (MESSAGING_HOSTS.test(url.hostname) && !/^\s*(\(\s*\d+\+?\s*\)|[•●])/.test(title)) return [];
+  if (!content) return [];
+  return [item(`${title}\n${content.slice(0, 3000)}`, hash(`${title}\n${content}`), title || url.hostname)];
+}
+
 export async function runWatcher(w: WatcherSetting, ctx: WatchContext): Promise<Found[]> {
   switch (w.type) {
+    case 'browser': {
+      if (!w.url) throw new Error('Es fehlt die Adresse (url)');
+      if (!ctx.peek) throw new Error('Dafür muss eddie-keeper mit dem Browser laufen');
+      const url = new URL(/^https?:/i.test(w.url) ? w.url : `https://${w.url}`);
+      return pageNews(await ctx.peek(url.href), url);
+    }
     case 'mcp': {
       const server = ctx.mcpServers[w.server ?? ''];
       if (!server) throw new Error(`MCP-Server „${w.server}“ ist nicht eingerichtet`);

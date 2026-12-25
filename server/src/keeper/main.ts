@@ -34,6 +34,7 @@ export function keeperMethods(vault: Vault, browser: Browser): Record<string, (p
     },
     'browser.open': (p) => browser.open(p.url, p.newTab === true),
     'browser.snapshot': () => browser.snapshot(),
+    'browser.peek': (p) => browser.peek(p.url),
     'browser.describe': (p) => browser.describe(Number.isInteger(p.ref) ? p.ref : null),
     'browser.click': (p) => browser.click(p.ref),
     'browser.type': (p) => browser.type(p.ref, p.text, p.submit === true),

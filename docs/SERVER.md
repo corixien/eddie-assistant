@@ -79,6 +79,32 @@ eddie pair
 Den QR-Code mit der Eddie-App am Handy scannen, oder Adresse und Code in der PC-App eingeben. Danach in der App unter
 **Browser & Tresor** das Tresor-Passwort festlegen.
 
+## Messenger verbinden
+
+WhatsApp, Telegram und Discord laufen in Eddies Browser auf dem Server, so wie du sie auf einem zweiten Rechner öffnen
+würdest:
+
+1. In der PC-App **Browser & Tresor** öffnen und `web.whatsapp.com` (oder `web.telegram.org`, `discord.com/login`) als
+   Adresse eingeben.
+2. Den QR-Code mit der jeweiligen App am Handy scannen.
+3. Unter **Einstellungen → Quellen** auf „+ WhatsApp“ (Telegram, Discord) tippen und speichern.
+
+Der Wächter sieht sich die Seite dann in einem eigenen Tab an und meldet sich nur, wenn der Titel Ungelesenes anzeigt.
+Er öffnet keine Chats. Senden tut Eddie nur nach deinem Ja.
+
+Signal geht über signal-cli (nicht offiziell unterstützt, Signal kann das Konto sperren):
+
+```bash
+sudo bash install-server.sh --signal
+```
+
+```bash
+sudo -u eddie -H signal-cli link -n Eddie
+```
+
+Den angezeigten Link als QR-Code darstellen (`qrencode -t ansiutf8 'sgnl://…'`) und in Signal unter „Gekoppelte Geräte“
+scannen. Danach unter **Einstellungen → Quellen** „+ Signal“ hinzufügen.
+
 ## Sicherung
 
 Eddie sichert nachts verschlüsselt nach `/home/eddie/sicherung`. Den Schlüssel **einmal notieren**, ohne ihn ist die

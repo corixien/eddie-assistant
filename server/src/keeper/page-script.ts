@@ -14,7 +14,9 @@ export const SNAPSHOT_SCRIPT = `(() => {
     if (style.display === 'none' || style.visibility === 'hidden' || el.getAttribute('aria-hidden') === 'true') return false;
     if (style.display === 'contents') return true;
     const r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0;
+    if (r.width > 0 && r.height > 0) return true;
+    // Eine Hülle ohne eigene Fläche kann trotzdem sichtbaren Inhalt tragen (absolut platziert, z. B. bei WhatsApp)
+    return !/hidden|clip/.test(style.overflow) && el.childElementCount > 0 && !el.matches(INTERACTIVE);
   };
   const labelOf = (el) => clean(el.getAttribute('aria-label') || (el.labels && el.labels[0] && el.labels[0].innerText) || el.getAttribute('placeholder') || el.getAttribute('title') || el.getAttribute('alt') || (el.tagName === 'INPUT' ? (['submit', 'button', 'reset'].includes(el.type) ? el.value : el.name) : el.innerText) || el.getAttribute('name') || (el.querySelector && el.querySelector('img[alt]') && el.querySelector('img[alt]').alt)).slice(0, 120);
   document.querySelectorAll('[data-eddie-ref]').forEach((el) => el.removeAttribute('data-eddie-ref'));

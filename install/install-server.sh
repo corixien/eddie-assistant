@@ -158,10 +158,11 @@ sysctl -q -p /etc/sysctl.d/90-eddie.conf 2>/dev/null || true
 
 if (( SIGNAL )); then
   say "signal-cli"
+  apt-get install -y -qq qrencode >/dev/null
   URL=$(curl -fsSL https://api.github.com/repos/AsamK/signal-cli/releases/latest | grep -o 'https://[^"]*Linux-native\.tar\.gz' | head -1)
   [[ -n $URL ]] || { echo "Kein passendes signal-cli gefunden." >&2; exit 1; }
   curl -fsSL "$URL" | tar -xzf - -C /usr/local/bin
-  echo "Verknüpfen: sudo -u eddie -H signal-cli link -n Eddie   (den Link als QR-Code in Signal scannen)"
+  echo "Verknüpfen: sudo -u eddie -H signal-cli link -n Eddie   (den Link als QR-Code in Signal scannen, siehe docs/SERVER.md)"
 fi
 
 if (( SYSTEMD )); then
