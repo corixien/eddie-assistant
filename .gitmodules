@@ -1,0 +1,6 @@
+[submodule "android/third_party/proot"]
+	path = android/third_party/proot
+	url = https://github.com/termux/proot.git
+[submodule "android/third_party/libandroid-shmem"]
+	path = android/third_party/libandroid-shmem
+	url = https://github.com/termux/libandroid-shmem.git
