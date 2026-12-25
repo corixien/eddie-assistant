@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Long-press Buddy's icon: Talk, New chat, Bubble (ShortcutActivity does them). Each can be dragged onto the home screen. -->
+<!-- Long-press Eddie's icon: speak to him, or open the agent on this phone. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:shortcutId="talk"
@@ -7,28 +7,20 @@
         android:shortcutShortLabel="@string/shortcut_talk"
         android:shortcutLongLabel="@string/shortcut_talk_long">
         <intent
-            android:action="app.buddy.assistant.shortcut.TALK"
-            android:targetPackage="app.buddy.assistant"
-            android:targetClass="app.buddy.assistant.ShortcutActivity" />
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.eddie.assistant"
+            android:targetClass="app.buddy.assistant.EddieChatActivity">
+            <extra android:name="talk" android:value="true" />
+        </intent>
     </shortcut>
     <shortcut
-        android:shortcutId="new_chat"
+        android:shortcutId="local"
         android:icon="@drawable/sc_new_chat"
-        android:shortcutShortLabel="@string/main_new_chat"
-        android:shortcutLongLabel="@string/main_new_chat">
+        android:shortcutShortLabel="@string/eddie_local"
+        android:shortcutLongLabel="@string/eddie_local">
         <intent
-            android:action="app.buddy.assistant.shortcut.NEW_CHAT"
-            android:targetPackage="app.buddy.assistant"
-            android:targetClass="app.buddy.assistant.ShortcutActivity" />
-    </shortcut>
-    <shortcut
-        android:shortcutId="bubble"
-        android:icon="@drawable/sc_bubble"
-        android:shortcutShortLabel="@string/shortcut_bubble"
-        android:shortcutLongLabel="@string/shortcut_bubble_long">
-        <intent
-            android:action="app.buddy.assistant.shortcut.BUBBLE"
-            android:targetPackage="app.buddy.assistant"
-            android:targetClass="app.buddy.assistant.ShortcutActivity" />
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.eddie.assistant"
+            android:targetClass="app.buddy.assistant.MainActivity" />
     </shortcut>
 </shortcuts>

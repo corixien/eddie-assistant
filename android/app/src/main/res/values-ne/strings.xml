@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Buddy's text in Nepali (नेपाली). English source: res/values/strings.xml. Strings not listed here show in English. -->
+<!-- Eddie's text in Nepali (नेपाली). English source: res/values/strings.xml. Strings not listed here show in English. -->
 <resources>
 
     <!-- ===== First run (OnboardingActivity), the Chats home screen (MainActivity), updates, appearance ===== -->
@@ -10,7 +10,7 @@
     <string name="onboarding_progress">चरण %1$d / %2$d</string>
     <string name="onboarding_continue">जारी राख्नुहोस्</string>
     <string name="onboarding_stuck">अड्कनुभयो?</string>
-    <string name="onboarding_welcome_title">Buddy लाई भेट्नुहोस्</string>
+    <string name="onboarding_welcome_title">Eddie लाई भेट्नुहोस्</string>
     <string name="onboarding_welcome_text">तपाईंको लागि फोन चलाउन सक्ने एउटा च्याट बबल।</string>
     <string name="onboarding_welcome_ask_title">सजिलो भाषामा सोध्नुहोस्</string>
     <string name="onboarding_welcome_ask_text">“सामलाई म ढिलो हुन्छु भनेर जवाफ देऊ”, “मेरो टोकरीमा दूध थप”।</string>
@@ -42,7 +42,7 @@
     <string name="onboarding_agents_done_title">तयार</string>
     <string name="onboarding_agents_done">%1$s इन्स्टल भयो र साइन इन भयो।</string>
     <string name="onboarding_agents_done_both">Claude Code र Codex इन्स्टल भए र साइन इन भए।</string>
-    <string name="onboarding_agents_text">Buddy ले %1$s लाई एपभित्रै इन्स्टल गर्छ, त्यसपछि तपाईं एक पटक साइन इन गर्नुहुन्छ। Termux चाहिँदैन।</string>
+    <string name="onboarding_agents_text">Eddie ले %1$s लाई एपभित्रै इन्स्टल गर्छ, त्यसपछि तपाईं एक पटक साइन इन गर्नुहुन्छ। Termux चाहिँदैन।</string>
     <string name="onboarding_agent_names_both">Claude Code र Codex</string>
     <string name="onboarding_agent_ready">तयार · %1$s</string>
     <string name="onboarding_agent_free_models">निःशुल्क मोडेलहरू</string>
@@ -51,20 +51,20 @@
     <string name="onboarding_agent_installing">इन्स्टल हुँदैछ…</string>
     <string name="onboarding_agent_installed">इन्स्टल भयो · साइन इन भएको छैन</string>
     <string name="onboarding_agent_not_installed">इन्स्टल भएको छैन</string>
-    <string name="onboarding_agent_sign_in_claude">आफ्नो Claude खाताबाट साइन इन गर्नुहोस्। ब्राउजर खुल्छ; Authorize ट्याप गर्नुहोस् र Buddy आफैं फर्किन्छ।</string>
+    <string name="onboarding_agent_sign_in_claude">आफ्नो Claude खाताबाट साइन इन गर्नुहोस्। ब्राउजर खुल्छ; Authorize ट्याप गर्नुहोस् र Eddie आफैं फर्किन्छ।</string>
     <string name="onboarding_agent_checking_opencode">OpenCode जाँच गर्दै…</string>
     <string name="onboarding_agent_sign_in_codex">ब्राउजरमा आफ्नो ChatGPT खाताबाट साइन इन गर्नुहोस्, अनि फर्केर आउनुहोस्।</string>
-    <string name="onboarding_agent_sign_in_agy">आफ्नो Google खाताबाट साइन इन गर्नुहोस्। ब्राउजर खुल्छ; त्यहाँ साइन इन गर्नुहोस् र Buddy ले कोड आफैं लिन्छ।</string>
-    <string name="onboarding_agent_sign_in_grok">आफ्नो Grok खाताबाट साइन इन गर्नुहोस्। ब्राउजर खुल्छ; त्यहाँ कोड पुष्टि गर्नुहोस् र Buddy आफैं फर्किन्छ।</string>
-    <string name="onboarding_agent_sign_in_copilot">आफ्नो GitHub खाताबाट साइन इन गर्नुहोस्: Buddy ले एउटा कोड देखाउँछ, तपाईं त्यो GitHub को पेजमा हाल्नुहुन्छ, र Buddy ले आफैं पूरा गर्छ।</string>
+    <string name="onboarding_agent_sign_in_agy">आफ्नो Google खाताबाट साइन इन गर्नुहोस्। ब्राउजर खुल्छ; त्यहाँ साइन इन गर्नुहोस् र Eddie ले कोड आफैं लिन्छ।</string>
+    <string name="onboarding_agent_sign_in_grok">आफ्नो Grok खाताबाट साइन इन गर्नुहोस्। ब्राउजर खुल्छ; त्यहाँ कोड पुष्टि गर्नुहोस् र Eddie आफैं फर्किन्छ।</string>
+    <string name="onboarding_agent_sign_in_copilot">आफ्नो GitHub खाताबाट साइन इन गर्नुहोस्: Eddie ले एउटा कोड देखाउँछ, तपाईं त्यो GitHub को पेजमा हाल्नुहुन्छ, र Eddie ले आफैं पूरा गर्छ।</string>
     <string name="onboarding_agent_sign_in_pi">Pi कै स्क्रिनमा प्रदायक जोड्नुहोस्: त्यहाँ /login टाइप गर्नुहोस् र आफ्नो प्लान वा API की छान्नुहोस्।</string>
-    <string name="onboarding_agent_download_claude">एक पटक करिब 370 MB डाउनलोड हुन्छ (Buddy को Linux र Anthropic को Claude Code)।</string>
-    <string name="onboarding_agent_download_opencode">एक पटक करिब 300 MB डाउनलोड हुन्छ (Buddy को Linux, Node.js र OpenCode)। खाता चाहिँदैन।</string>
-    <string name="onboarding_agent_download_codex">एक पटक करिब 210 MB डाउनलोड हुन्छ (Buddy को Linux, Node.js र OpenAI को Codex)।</string>
-    <string name="onboarding_agent_download_agy">एक पटक करिब 150 MB डाउनलोड हुन्छ (Buddy को Linux र Google को Antigravity CLI)।</string>
-    <string name="onboarding_agent_download_grok">एक पटक करिब 110 MB डाउनलोड हुन्छ (Buddy को Linux र xAI को Grok Build)।</string>
-    <string name="onboarding_agent_download_copilot">एक पटक करिब 230 MB डाउनलोड हुन्छ (Buddy को Linux, Node.js र GitHub Copilot CLI)।</string>
-    <string name="onboarding_agent_download_pi">एक पटक करिब 80 MB डाउनलोड हुन्छ (Buddy को Linux, Node.js र Pi)।</string>
+    <string name="onboarding_agent_download_claude">एक पटक करिब 370 MB डाउनलोड हुन्छ (Eddie को Linux र Anthropic को Claude Code)।</string>
+    <string name="onboarding_agent_download_opencode">एक पटक करिब 300 MB डाउनलोड हुन्छ (Eddie को Linux, Node.js र OpenCode)। खाता चाहिँदैन।</string>
+    <string name="onboarding_agent_download_codex">एक पटक करिब 210 MB डाउनलोड हुन्छ (Eddie को Linux, Node.js र OpenAI को Codex)।</string>
+    <string name="onboarding_agent_download_agy">एक पटक करिब 150 MB डाउनलोड हुन्छ (Eddie को Linux र Google को Antigravity CLI)।</string>
+    <string name="onboarding_agent_download_grok">एक पटक करिब 110 MB डाउनलोड हुन्छ (Eddie को Linux र xAI को Grok Build)।</string>
+    <string name="onboarding_agent_download_copilot">एक पटक करिब 230 MB डाउनलोड हुन्छ (Eddie को Linux, Node.js र GitHub Copilot CLI)।</string>
+    <string name="onboarding_agent_download_pi">एक पटक करिब 80 MB डाउनलोड हुन्छ (Eddie को Linux, Node.js र Pi)।</string>
     <string name="onboarding_sign_in_claude">Claude बाट साइन इन गर्नुहोस्</string>
     <string name="onboarding_sign_in_chatgpt">ChatGPT बाट साइन इन गर्नुहोस्</string>
     <string name="onboarding_sign_in_google">Google बाट साइन इन गर्नुहोस्</string>
@@ -72,12 +72,12 @@
     <string name="onboarding_install_agent">%1$s इन्स्टल गर्नुहोस्</string>
     <string name="onboarding_agents_wifi">सकेसम्म Wi-Fi प्रयोग गर्नुहोस्। इन्स्टल हुँदा तपाईं यो स्क्रिन छोड्न सक्नुहुन्छ।</string>
     <string name="onboarding_stuck_sign_in_q">साइन इन पछि फर्किएन?</string>
-    <string name="onboarding_stuck_sign_in_a">Claude: Claude को पेजमा Copy Code ट्याप गर्नुहोस्, अनि Buddy मा फर्किनुहोस्; यसले क्लिपबोर्डबाट कोड लिन्छ।</string>
+    <string name="onboarding_stuck_sign_in_a">Claude: Claude को पेजमा Copy Code ट्याप गर्नुहोस्, अनि Eddie मा फर्किनुहोस्; यसले क्लिपबोर्डबाट कोड लिन्छ।</string>
     <string name="onboarding_stuck_install_q">इन्स्टल असफल भयो?</string>
     <string name="onboarding_stuck_install_a">आफ्नो इन्टरनेट जडान जाँच गर्नुहोस् र फेरि इन्स्टल ट्याप गर्नुहोस्; जहाँ रोकिएको थियो त्यहीँबाट जारी रहन्छ।</string>
     <string name="onboarding_background_title">चलिरहन दिनुहोस्</string>
-    <string name="onboarding_background_done">Buddy ब्याकग्राउन्डमा चल्न सक्छ।</string>
-    <string name="onboarding_background_text">ताकि एजेन्टले काम गरिरहँदा ब्याट्री बचाउन तपाईंको फोनले Buddy लाई नरोकोस्।</string>
+    <string name="onboarding_background_done">Eddie ब्याकग्राउन्डमा चल्न सक्छ।</string>
+    <string name="onboarding_background_text">ताकि एजेन्टले काम गरिरहँदा ब्याट्री बचाउन तपाईंको फोनले Eddie लाई नरोकोस्।</string>
     <string name="onboarding_allow">अनुमति दिनुहोस्</string>
     <string name="onboarding_skip_for_now">अहिलेलाई छोड्नुहोस्</string>
     <string name="onboarding_try_title">सबै तयार भयो</string>
@@ -144,7 +144,7 @@
     <string name="card_label_from">%1$s · %2$s बाट</string>
     <string name="outside_terminal">यो फोनको टर्मिनल</string>
     <string name="outside_computer">एउटा कम्प्युटर</string>
-    <string name="monitor_outside">Buddy बाहिर</string>
+    <string name="monitor_outside">Eddie बाहिर</string>
     <string name="monitor_outside_stopped">रोकियो। एक मिनेटसम्म यसका फोन टूलहरू अस्वीकार गरिन्छन्, र यसका पर्खिरहेका कार्डहरू अस्वीकार गरिए।</string>
     <string name="card_deny">अस्वीकार</string>
     <string name="card_approve">स्वीकार</string>
@@ -157,12 +157,12 @@
     <string name="card_note_auto_approved">✓ काउन्टडाउनपछि स्वीकृत: %1$s</string>
     <string name="card_note_rule_approved">✓ तपाईंको नियमले, नसोधी स्वीकृत: %1$s</string>
     <string name="card_note_countdown_stopped">काउन्टडाउन रोकियो: तपाईंको स्वीकृति पर्खँदै</string>
-    <string name="work_channel_name">Buddy काममा</string>
+    <string name="work_channel_name">Eddie काममा</string>
     <string name="work_channel_description">एजेन्टले तपाईंका लागि काम गर्दा र काम सकिएपछि देखिन्छ।</string>
-    <string name="control_channel_name">Buddy ले तपाईंको फोन चलाउँदैछ</string>
+    <string name="control_channel_name">Eddie ले तपाईंको फोन चलाउँदैछ</string>
     <string name="control_channel_description">एजेन्टले फोन चलाउँदा स्टेटस बारमा देखिन्छ।</string>
     <string name="control_stop">रोक्नुहोस्</string>
-    <string name="work_title">Buddy ब्याकग्राउन्डमा काम गर्दैछ</string>
+    <string name="work_title">Eddie ब्याकग्राउन्डमा काम गर्दैछ</string>
 
     <!-- ===== Full-screen chat, agent progress lines, transcripts, shared UI, voice (ChatActivity, ChatHub, Ui, BuddyService, Voice) ===== -->
     <string name="chat_back">पछाडि</string>
@@ -170,7 +170,7 @@
     <string name="chat_read_aloud_on">जवाफहरू ठूलो स्वरमा पढिनेछन्</string>
     <string name="chat_read_aloud_off">जवाफहरू ठूलो स्वरमा पढिने छैनन्</string>
     <string name="chat_linux_tools">Linux टूलहरू</string>
-    <string name="chat_linux_tools_info">Buddy को Linux मा कमान्ड, फाइल र एप बिल्ड</string>
+    <string name="chat_linux_tools_info">Eddie को Linux मा कमान्ड, फाइल र एप बिल्ड</string>
     <string name="chat_linux_tools_title">Linux टूलहरू अन गर्ने?</string>
     <string name="chat_linux_tools_what">त्यसपछि एजेन्टले ~/.buddy/work मा कमान्ड चलाउन, प्याकेज इन्स्टल गर्न र फाइल सम्पादन गर्न सक्छ, जसले गर्दा यसले एप बनाउन सक्छ।</string>
     <string name="chat_linux_tools_when">यो च्याटमा मात्र, तपाईंको अर्को सन्देशदेखि।</string>
@@ -209,7 +209,7 @@
         <item>सेटिङ एप</item>
         <item>एप स्टोर</item>
     </string-array>
-    <string name="chat_approvals_strict_sum">%1$s मा राखिएका एपहरूमा पनि, यी चरणअघि Buddy ले सोध्छ।</string>
+    <string name="chat_approvals_strict_sum">%1$s मा राखिएका एपहरूमा पनि, यी चरणअघि Eddie ले सोध्छ।</string>
     <string name="chat_approvals_strict_goes">अरू चरणहरू, हरेक एपको सेटिङअनुसार</string>
     <string-array name="chat_approvals_strict_asks">
         <item>पठाउने</item>
@@ -233,13 +233,13 @@
     <string name="notice_reply_kept">यो च्याटको सन्देश बक्समा छ।</string>
     <string name="notice_reply_gone">त्यो च्याट अब छैन।</string>
     <string name="notice_reply_off">“सूचनाबाट जवाफ दिनुहोस्” बन्द छ।</string>
-    <string name="notice_reply_background">Android ले Buddy लाई पृष्ठभूमिमा सुरु हुन दिएन। पठाउन च्याट खोल्नुहोस्।</string>
+    <string name="notice_reply_background">Android ले Eddie लाई पृष्ठभूमिमा सुरु हुन दिएन। पठाउन च्याट खोल्नुहोस्।</string>
     <string name="notice_reply_channel">तपाईंका जवाफका उत्तरहरू</string>
     <string name="notice_reply_channel_description">सूचना वा घडीबाट लेखेको कुराको च्याटले जवाफ दिँदा कम्पन हुन्छ।</string>
     <string name="schedule_title">तालिका</string>
     <string name="schedule_set">तालिका बनाउनुहोस्</string>
     <string name="schedule_set_info">तोकिएको समयमा यो च्याटमा आफैं सन्देश पठाउनुहोस्, जस्तै हरेक दिन 14:00 मा।</string>
-    <string name="schedule_info">तोकिएको समयमा Buddy ले यो सन्देश तपाईंले टाइप गरेजस्तै, यो च्याटकै एजेन्ट र विकल्पहरूसँग च्याटमा पठाउँछ। स्वीकृति कार्डहरू अझै तपाईंलाई पर्खन्छन्। फोन लक हुँदा स्क्रिन चाहियो भने, यसले तपाईंलाई अनलक गर्न भन्छ।</string>
+    <string name="schedule_info">तोकिएको समयमा Eddie ले यो सन्देश तपाईंले टाइप गरेजस्तै, यो च्याटकै एजेन्ट र विकल्पहरूसँग च्याटमा पठाउँछ। स्वीकृति कार्डहरू अझै तपाईंलाई पर्खन्छन्। फोन लक हुँदा स्क्रिन चाहियो भने, यसले तपाईंलाई अनलक गर्न भन्छ।</string>
     <string name="schedule_time">समय</string>
     <string name="schedule_add_time">समय थप्नुहोस्</string>
     <string name="schedule_remove_time">%1$s हटाउनुहोस्</string>
@@ -251,7 +251,7 @@
     <string name="schedule_message_hint">के पठाउने, जस्तै एप खोलेर आजको चेक-इन गर</string>
     <string name="schedule_wake">यो कामका लागि फोन ब्युँझाउनुहोस्</string>
     <string name="schedule_wake_info">स्क्रिन चाहिँदा स्क्रिन अन हुन्छ (र PIN, प्याटर्न वा फिंगरप्रिन्ट नभएको लक स्क्रिन खुल्छ)। काम चलिरहँदा नजिकै भएको जोसुकैले स्क्रिन देख्न सक्छ।</string>
-    <string name="schedule_inexact">Buddy का लागि सटीक अलार्म बन्द छ, त्यसैले यो केही मिनेट ढिलो सुरु हुन सक्छ।</string>
+    <string name="schedule_inexact">Eddie का लागि सटीक अलार्म बन्द छ, त्यसैले यो केही मिनेट ढिलो सुरु हुन सक्छ।</string>
     <string name="schedule_allow_exact">सटीक अलार्मलाई अनुमति दिनुहोस्</string>
     <string name="schedule_save">सेभ गर्नुहोस्</string>
     <string name="schedule_remove">हटाउनुहोस्</string>
@@ -267,7 +267,7 @@
     <string name="schedule_skipped_title">तालिका अनुसारको काम छोडियो: %1$s</string>
     <string name="schedule_stopped_title">तालिका अनुसारको काम रोकियो: %1$s</string>
     <string name="schedule_skip_running">यो च्याटले अझै आफ्नो अघिल्लो काम गरिरहेको थियो।</string>
-    <string name="schedule_skip_busy">Buddy एक घण्टासम्म व्यस्त थियो (अर्को काम, रोकावट, वा इन्टरनेट थिएन)।</string>
+    <string name="schedule_skip_busy">Eddie एक घण्टासम्म व्यस्त थियो (अर्को काम, रोकावट, वा इन्टरनेट थिएन)।</string>
     <string name="schedule_skip_screen">फोन एक घण्टासम्म लक नै रह्यो।</string>
     <string name="schedule_marker">तालिका अनुसार</string>
     <string name="chat_stop">रोक्नुहोस्</string>
@@ -306,7 +306,7 @@
     <string name="live_ended">लाइभ आवाज सकियो।</string>
     <string name="live_ended_why">लाइभ आवाज सकियो: %1$s</string>
     <string name="live_ended_screen_off">स्क्रिन बन्द भयो</string>
-    <string name="live_ended_paused">Buddy रोकिएको थियो</string>
+    <string name="live_ended_paused">Eddie रोकिएको थियो</string>
     <string name="live_ended_idle">५ मिनेटसम्म केही बोलिएन</string>
     <string name="live_notification_title">%1$s सँग लाइभ आवाज</string>
     <string name="live_mic_busy">लाइभ आवाजले माइक्रोफोन प्रयोग गर्दैछ। पहिले त्यो बन्द गर्नुहोस्।</string>
@@ -378,7 +378,7 @@
     <string name="chat_edited">सम्पादित</string>
     <string name="setup_voice_pause">यति लामो रोकाइपछि सुन्न बन्द गर्नुहोस्</string>
     <string name="setup_voice_auto">स्वतः</string>
-    <string name="setup_voice_pause_info">सुनेका शब्दहरू त्यति समयसम्म नबदलिएपछि Buddy रोकिन्छ र पठाउँछ, वरिपरि सङ्गीत वा ट्राफिकको आवाज भए पनि। स्वतः: आवाज इन्जिनले निर्णय गर्छ, र शान्त हुने पर्खन्छ। टेक्स्ट बक्स छेउको माइक रोकाइले बन्द हुँदैन: तपाईंले नरोकेसम्म रेकर्ड गरिरहन्छ।</string>
+    <string name="setup_voice_pause_info">सुनेका शब्दहरू त्यति समयसम्म नबदलिएपछि Eddie रोकिन्छ र पठाउँछ, वरिपरि सङ्गीत वा ट्राफिकको आवाज भए पनि। स्वतः: आवाज इन्जिनले निर्णय गर्छ, र शान्त हुने पर्खन्छ। टेक्स्ट बक्स छेउको माइक रोकाइले बन्द हुँदैन: तपाईंले नरोकेसम्म रेकर्ड गरिरहन्छ।</string>
     <string name="setup_voice_max">सबैभन्दा लामो रेकर्डिङ</string>
     <string name="setup_voice_no_limit">सीमा छैन</string>
     <string name="chat_copy_whole_reply">पूरै जवाफ कपी गर्नुहोस्</string>
@@ -393,18 +393,18 @@
     <string name="hub_continuing">अघिल्लो %1$s सत्र जारी राख्दै। यदि यो अझै टर्मिनलमा खुला छ भने, पहिले त्यहाँ बन्द गर्नुहोस्।</string>
     <string name="hub_still_working_attachments">यो च्याट अझै काम गर्दैछ। सकिएपछि संलग्न फाइलहरू पठाउनुहोस्।</string>
     <string name="hub_service_off">%1$s बन्द छ (सेटिङ → एजेन्ट र मोडेलहरू)। यसलाई अन गर्नुहोस्, वा यो च्याटका लागि अर्को मोडेल छान्नुहोस्।</string>
-    <string name="voice_mic_while_using">“एप प्रयोग गर्दा” छान्नुहोस्: “यो पटक मात्र” छानेमा, तपाईंले Buddy छोडेको एक मिनेटपछि Android ले यसलाई रोक्छ, काम बीचमै भए पनि।</string>
+    <string name="voice_mic_while_using">“एप प्रयोग गर्दा” छान्नुहोस्: “यो पटक मात्र” छानेमा, तपाईंले Eddie छोडेको एक मिनेटपछि Android ले यसलाई रोक्छ, काम बीचमै भए पनि।</string>
     <string name="hub_thinking">सोच्दै…</string>
     <string name="hub_still_waiting">मोडेलको जवाफ अझै पर्खँदै…</string>
     <string name="hub_still_reading_local">अझै पढ्दै… तपाईंकै कम्प्युटरको मोडेललाई केही मिनेट लाग्न सक्छ, विशेषगरी पहिलो जवाफमा।</string>
     <string name="hub_no_answer">मोडेलले जवाफ दिएन। यो व्यस्त हुन सक्छ: फेरि प्रयास गर्नुहोस्, वा च्याटको माथि अर्को मोडेल छान्नुहोस्।</string>
-    <string name="hub_helper_gone">यो काम बीचमै काटियो: Buddy को Linux मा एजेन्ट चलाउने सहायक रोकियो। आफ्नो सन्देश फेरि पठाउनुहोस्।</string>
+    <string name="hub_helper_gone">यो काम बीचमै काटियो: Eddie को Linux मा एजेन्ट चलाउने सहायक रोकियो। आफ्नो सन्देश फेरि पठाउनुहोस्।</string>
     <string name="hub_helper_killed">Android ले एजेन्टका प्रोसेसहरू बन्द गर्‍यो। कुनै फोनले धेरै भएमा एपका ब्याकग्राउन्ड प्रोसेसहरू रोक्छन्, जस्तै धेरै सब-एजेन्ट हुँदा। तिनलाई चल्न दिन: सेटिङ → सिस्टम → डेभलपर विकल्पहरू → चाइल्ड प्रोसेस प्रतिबन्ध निष्क्रिय गर्नुहोस्।</string>
     <string name="hub_stopping">रोकिँदैछ…</string>
     <string name="hub_stopped">रोकियो।</string>
-    <string name="hub_interrupted">एजेन्टले काम गरिरहँदा Android ले Buddy बन्द गर्‍यो, त्यसैले यो रोकियो।</string>
+    <string name="hub_interrupted">एजेन्टले काम गरिरहँदा Android ले Eddie बन्द गर्‍यो, त्यसैले यो रोकियो।</string>
     <string name="hub_resume_message">जहाँ रोकिएको थियो त्यहीँबाट जारी राख</string>
-    <string name="chat_interrupted">%1$s ले यसमा काम गरिरहँदा Android ले Buddy बन्द गर्‍यो। जारी राख्नुहोस् ले के सकियो जाँच गर्छ र त्यहाँबाट अगाडि बढ्छ।</string>
+    <string name="chat_interrupted">%1$s ले यसमा काम गरिरहँदा Android ले Eddie बन्द गर्‍यो। जारी राख्नुहोस् ले के सकियो जाँच गर्छ र त्यहाँबाट अगाडि बढ्छ।</string>
     <string name="chat_interrupted_continue">जारी राख्नुहोस्</string>
     <string name="chat_interrupted_dismiss">हटाउनुहोस्</string>
     <string name="hub_agent_stopped">%1$s रोकियो।</string>
@@ -491,7 +491,7 @@
     <string name="hub_tool_read_file">%1$s पढ्दै</string>
     <string name="hub_tool_other">%1$s प्रयोग गर्दै</string>
     <string name="transcript_loading">लोड हुँदै…</string>
-    <string name="transcript_continue">Buddy मा जारी राख्नुहोस्</string>
+    <string name="transcript_continue">Eddie मा जारी राख्नुहोस्</string>
     <string name="transcript_empty">यो सत्रमा पढ्न मिल्ने सन्देश छैन।</string>
     <plurals name="transcript_last_messages">
         <item quantity="one">पछिल्लो %1$d सन्देश · पढ्न मात्र</item>
@@ -504,10 +504,10 @@
     <string name="ui_nav_chats">च्याटहरू</string>
     <string name="ui_nav_sessions">सत्रहरू</string>
     <string name="ui_nav_settings">सेटिङ</string>
-    <string name="service_pause_expired">५ मिनेटसम्म रोकिएकाले Buddy ले काम रोक्यो।</string>
+    <string name="service_pause_expired">५ मिनेटसम्म रोकिएकाले Eddie ले काम रोक्यो।</string>
     <string name="service_stopped_toast">रोकियो। फोन फेरि तपाईंको हो।</string>
     <string name="service_resumed_note">जारी भयो</string>
-    <string name="voice_mic_needed">Buddy लाई माइक्रोफोन चाहिन्छ। अनुमति दिन Buddy एप खोलेर एक पटक 🎙 ट्याप गर्नुहोस्।</string>
+    <string name="voice_mic_needed">Eddie लाई माइक्रोफोन चाहिन्छ। अनुमति दिन Eddie एप खोलेर एक पटक 🎙 ट्याप गर्नुहोस्।</string>
     <string name="voice_no_recognizer">यो फोनमा बोली पहिचान सेवा छैन।</string>
     <string name="voice_starting">सुरु हुँदै…</string>
     <string name="voice_finishing">सकिँदै…</string>
@@ -521,20 +521,20 @@
     <string name="signin_back">पछाडि</string>
     <string name="signin_checking">जाँच गर्दै…</string>
     <string name="signin_install">%1$s इन्स्टल गर्नुहोस्</string>
-    <string name="signin_install_sub_claude">तपाईंको Claude सदस्यतामा Buddy भित्र Claude Code चलाउँछ।</string>
-    <string name="signin_install_sub_opencode">Buddy भित्र OpenCode चलाउँछ। यसका निःशुल्क मोडेलहरू तुरुन्तै चल्छन्, खाता चाहिँदैन; आफ्नै प्रदायकहरू (Anthropic, OpenAI, GitHub Copilot…) जुनसुकै बेला जोड्नुहोस्।</string>
-    <string name="signin_install_sub_codex">तपाईंको ChatGPT प्लानमा Buddy भित्र Codex चलाउँछ।</string>
-    <string name="signin_install_sub_agy">तपाईंको Google खातामा Buddy भित्र Google को Antigravity CLI चलाउँछ: यसको निःशुल्क प्लान, वा Google AI Pro वा Ultra।</string>
-    <string name="signin_install_sub_grok">तपाईंको Grok खातामा Buddy भित्र xAI को Grok Build चलाउँछ (Google वा X बाट साइन इन गर्न मिल्छ)।</string>
-    <string name="signin_install_sub_copilot">तपाईंको GitHub Copilot प्लानमा Buddy भित्र GitHub Copilot CLI चलाउँछ (Copilot Free पनि चल्छ)।</string>
-    <string name="signin_install_sub_pi">तपाईंले जोड्ने प्रदायकमा Buddy भित्र Pi चलाउँछ: तपाईंको Claude, ChatGPT वा GitHub Copilot प्लान, वा API की।</string>
-    <string name="signin_install_size_claude">एक पटक करिब 370 MB डाउनलोड हुन्छ: Buddy को Linux र Anthropic को Claude Code। सकेसम्म Wi-Fi प्रयोग गर्नुहोस्।</string>
-    <string name="signin_install_size_opencode">एक पटक करिब 300 MB डाउनलोड हुन्छ: Buddy को Linux, Node.js र OpenCode। सकेसम्म Wi-Fi प्रयोग गर्नुहोस्।</string>
-    <string name="signin_install_size_codex">एक पटक करिब 210 MB डाउनलोड हुन्छ: Buddy को Linux, Node.js र OpenAI को Codex। सकेसम्म Wi-Fi प्रयोग गर्नुहोस्।</string>
-    <string name="signin_install_size_agy">एक पटक करिब 150 MB डाउनलोड हुन्छ: Buddy को Linux र Google को Antigravity CLI। सकेसम्म Wi-Fi प्रयोग गर्नुहोस्।</string>
-    <string name="signin_install_size_grok">एक पटक करिब 110 MB डाउनलोड हुन्छ: Buddy को Linux र xAI को Grok Build। सकेसम्म Wi-Fi प्रयोग गर्नुहोस्।</string>
-    <string name="signin_install_size_copilot">एक पटक करिब 230 MB डाउनलोड हुन्छ: Buddy को Linux, Node.js र GitHub Copilot CLI। इन्स्टल भएपछि करिब 300 MB लिन्छ। सकेसम्म Wi-Fi प्रयोग गर्नुहोस्।</string>
-    <string name="signin_install_size_pi">एक पटक करिब 80 MB डाउनलोड हुन्छ: Buddy को Linux, Node.js र Pi। सकेसम्म Wi-Fi प्रयोग गर्नुहोस्।</string>
+    <string name="signin_install_sub_claude">तपाईंको Claude सदस्यतामा Eddie भित्र Claude Code चलाउँछ।</string>
+    <string name="signin_install_sub_opencode">Eddie भित्र OpenCode चलाउँछ। यसका निःशुल्क मोडेलहरू तुरुन्तै चल्छन्, खाता चाहिँदैन; आफ्नै प्रदायकहरू (Anthropic, OpenAI, GitHub Copilot…) जुनसुकै बेला जोड्नुहोस्।</string>
+    <string name="signin_install_sub_codex">तपाईंको ChatGPT प्लानमा Eddie भित्र Codex चलाउँछ।</string>
+    <string name="signin_install_sub_agy">तपाईंको Google खातामा Eddie भित्र Google को Antigravity CLI चलाउँछ: यसको निःशुल्क प्लान, वा Google AI Pro वा Ultra।</string>
+    <string name="signin_install_sub_grok">तपाईंको Grok खातामा Eddie भित्र xAI को Grok Build चलाउँछ (Google वा X बाट साइन इन गर्न मिल्छ)।</string>
+    <string name="signin_install_sub_copilot">तपाईंको GitHub Copilot प्लानमा Eddie भित्र GitHub Copilot CLI चलाउँछ (Copilot Free पनि चल्छ)।</string>
+    <string name="signin_install_sub_pi">तपाईंले जोड्ने प्रदायकमा Eddie भित्र Pi चलाउँछ: तपाईंको Claude, ChatGPT वा GitHub Copilot प्लान, वा API की।</string>
+    <string name="signin_install_size_claude">एक पटक करिब 370 MB डाउनलोड हुन्छ: Eddie को Linux र Anthropic को Claude Code। सकेसम्म Wi-Fi प्रयोग गर्नुहोस्।</string>
+    <string name="signin_install_size_opencode">एक पटक करिब 300 MB डाउनलोड हुन्छ: Eddie को Linux, Node.js र OpenCode। सकेसम्म Wi-Fi प्रयोग गर्नुहोस्।</string>
+    <string name="signin_install_size_codex">एक पटक करिब 210 MB डाउनलोड हुन्छ: Eddie को Linux, Node.js र OpenAI को Codex। सकेसम्म Wi-Fi प्रयोग गर्नुहोस्।</string>
+    <string name="signin_install_size_agy">एक पटक करिब 150 MB डाउनलोड हुन्छ: Eddie को Linux र Google को Antigravity CLI। सकेसम्म Wi-Fi प्रयोग गर्नुहोस्।</string>
+    <string name="signin_install_size_grok">एक पटक करिब 110 MB डाउनलोड हुन्छ: Eddie को Linux र xAI को Grok Build। सकेसम्म Wi-Fi प्रयोग गर्नुहोस्।</string>
+    <string name="signin_install_size_copilot">एक पटक करिब 230 MB डाउनलोड हुन्छ: Eddie को Linux, Node.js र GitHub Copilot CLI। इन्स्टल भएपछि करिब 300 MB लिन्छ। सकेसम्म Wi-Fi प्रयोग गर्नुहोस्।</string>
+    <string name="signin_install_size_pi">एक पटक करिब 80 MB डाउनलोड हुन्छ: Eddie को Linux, Node.js र Pi। सकेसम्म Wi-Fi प्रयोग गर्नुहोस्।</string>
     <string name="signin_installing">इन्स्टल हुँदैछ</string>
     <string name="signin_updating">अपडेट हुँदैछ</string>
     <string name="signin_install_wait">यसमा केही मिनेट लाग्छ। तपाईं यो स्क्रिन छोड्न सक्नुहुन्छ; यो चलिरहन्छ।</string>
@@ -543,11 +543,11 @@
     <string name="signin_title_google">Google मा साइन इन गर्नुहोस्</string>
     <string name="signin_title_grok">Grok मा साइन इन गर्नुहोस्</string>
     <string name="signin_title_github">GitHub मा साइन इन गर्नुहोस्</string>
-    <string name="signin_sub_claude">आफ्नो Claude खाता (Pro वा Max) प्रयोग गर्नुहोस्। ब्राउजर खुल्छ; त्यहाँ स्वीकृत गर्नुहोस् र Buddy आफैं फर्किन्छ।</string>
-    <string name="signin_sub_chatgpt">आफ्नो ChatGPT खाता (Plus, Pro वा Business) प्रयोग गर्नुहोस्। ब्राउजर खुल्छ; त्यहाँ स्वीकृत गर्नुहोस् र Buddy आफैं फर्किन्छ।</string>
-    <string name="signin_sub_agy">आफ्नो Google खाता प्रयोग गर्नुहोस्। ब्राउजर खुल्छ; त्यहाँ साइन इन गर्नुहोस् र Buddy ले कोड आफैं लिन्छ। Antigravity करिब एक मिनेट पर्खन्छ।</string>
-    <string name="signin_sub_grok">आफ्नो Grok खाता प्रयोग गर्नुहोस्; Google वा X बाट साइन इन गर्न पनि मिल्छ। ब्राउजर एउटा कोडसहित खुल्छ; त्यहाँ पुष्टि गर्नुहोस् र Buddy आफैं फर्किन्छ।</string>
-    <string name="signin_sub_copilot">Copilot भएको GitHub खाता प्रयोग गर्नुहोस्। Buddy ले एउटा कोड देखाउँछ; त्यो GitHub को पेजमा हाल्नुहोस् र Buddy ले आफैं पूरा गर्छ।</string>
+    <string name="signin_sub_claude">आफ्नो Claude खाता (Pro वा Max) प्रयोग गर्नुहोस्। ब्राउजर खुल्छ; त्यहाँ स्वीकृत गर्नुहोस् र Eddie आफैं फर्किन्छ।</string>
+    <string name="signin_sub_chatgpt">आफ्नो ChatGPT खाता (Plus, Pro वा Business) प्रयोग गर्नुहोस्। ब्राउजर खुल्छ; त्यहाँ स्वीकृत गर्नुहोस् र Eddie आफैं फर्किन्छ।</string>
+    <string name="signin_sub_agy">आफ्नो Google खाता प्रयोग गर्नुहोस्। ब्राउजर खुल्छ; त्यहाँ साइन इन गर्नुहोस् र Eddie ले कोड आफैं लिन्छ। Antigravity करिब एक मिनेट पर्खन्छ।</string>
+    <string name="signin_sub_grok">आफ्नो Grok खाता प्रयोग गर्नुहोस्; Google वा X बाट साइन इन गर्न पनि मिल्छ। ब्राउजर एउटा कोडसहित खुल्छ; त्यहाँ पुष्टि गर्नुहोस् र Eddie आफैं फर्किन्छ।</string>
+    <string name="signin_sub_copilot">Copilot भएको GitHub खाता प्रयोग गर्नुहोस्। Eddie ले एउटा कोड देखाउँछ; त्यो GitHub को पेजमा हाल्नुहोस् र Eddie ले आफैं पूरा गर्छ।</string>
     <string name="signin_with_claude">Claude बाट साइन इन गर्नुहोस्</string>
     <string name="signin_with_chatgpt">ChatGPT बाट साइन इन गर्नुहोस्</string>
     <string name="signin_with_google">Google बाट साइन इन गर्नुहोस्</string>
@@ -563,20 +563,20 @@
     <string name="signin_sign_in">साइन इन</string>
     <string name="signin_starting">साइन इन सुरु हुँदै…</string>
     <string name="signin_approve_title">ब्राउजरमा स्वीकृत गर्नुहोस्</string>
-    <string name="signin_approve_claude">Claude को पेजमा Authorize ट्याप गर्नुहोस्। Buddy ले कोड लिन्छ र आफैं फर्किन्छ।</string>
-    <string name="signin_approve_codex">साइन इन गरेर Codex लाई अनुमति दिनुहोस्। अनि Buddy मा फर्किनुहोस्; यसले आफैं पूरा गर्छ।</string>
-    <string name="signin_approve_agy">साइन इन गरेर Antigravity लाई अनुमति दिनुहोस्। Buddy ले पेजमा देखिएको कोड लिन्छ र आफैं फर्किन्छ। एक मिनेटभन्दा बढी लागेमा, फेरि सुरु गर्नुहोस्।</string>
-    <string name="signin_approve_grok">पेजमा %1$s देखिएको जाँच गर्नुहोस्, अनि पुष्टि गरेर साइन इन गर्नुहोस्। Buddy आफैं फर्किन्छ।</string>
+    <string name="signin_approve_claude">Claude को पेजमा Authorize ट्याप गर्नुहोस्। Eddie ले कोड लिन्छ र आफैं फर्किन्छ।</string>
+    <string name="signin_approve_codex">साइन इन गरेर Codex लाई अनुमति दिनुहोस्। अनि Eddie मा फर्किनुहोस्; यसले आफैं पूरा गर्छ।</string>
+    <string name="signin_approve_agy">साइन इन गरेर Antigravity लाई अनुमति दिनुहोस्। Eddie ले पेजमा देखिएको कोड लिन्छ र आफैं फर्किन्छ। एक मिनेटभन्दा बढी लागेमा, फेरि सुरु गर्नुहोस्।</string>
+    <string name="signin_approve_grok">पेजमा %1$s देखिएको जाँच गर्नुहोस्, अनि पुष्टि गरेर साइन इन गर्नुहोस्। Eddie आफैं फर्किन्छ।</string>
     <string name="signin_open_again">साइन इन पेज फेरि खोल्नुहोस्</string>
     <string name="signin_signing_in">साइन इन हुँदैछ</string>
     <string name="signin_finishing">साइन इन पूरा हुँदै…</string>
     <string name="signin_not_finished">साइन इन पूरा भएन। %1$s</string>
     <string name="signin_remote_claude">यो लिङ्क जुनसुकै डिभाइसमा खोलेर स्वीकृत गर्नुहोस्। अनि पेजमा देखिएको कोड कपी गरेर तल पेस्ट गर्नुहोस्।</string>
     <string name="signin_enter_code">यो कोड हाल्नुहोस्</string>
-    <string name="signin_remote_codex">जुनसुकै डिभाइसमा तलको लिङ्क खोल्नुहोस्, ChatGPT मा साइन इन गर्नुहोस् र कोड हाल्नुहोस्। Buddy ले आफैं पूरा गर्छ।</string>
+    <string name="signin_remote_codex">जुनसुकै डिभाइसमा तलको लिङ्क खोल्नुहोस्, ChatGPT मा साइन इन गर्नुहोस् र कोड हाल्नुहोस्। Eddie ले आफैं पूरा गर्छ।</string>
     <string name="signin_remote_agy">यो लिङ्क जुनसुकै डिभाइसमा खोलेर साइन इन गर्नुहोस्। अनि करिब एक मिनेटभित्र पेजमा देखिएको कोड कपी गरेर तल पेस्ट गर्नुहोस्।</string>
-    <string name="signin_remote_grok">जुनसुकै डिभाइसमा तलको लिङ्क खोल्नुहोस्, Grok मा साइन इन गर्नुहोस् र कोड पुष्टि गर्नुहोस्। Buddy ले आफैं पूरा गर्छ।</string>
-    <string name="signin_remote_copilot">लिङ्क यहीँ वा जुनसुकै डिभाइसमा खोल्नुहोस्, GitHub मा साइन इन गर्नुहोस् र कोड हाल्नुहोस्। यहीँ खोल्नुहोस् ले तपाईंका लागि कोड कपी गर्छ। Buddy ले आफैं पूरा गर्छ।</string>
+    <string name="signin_remote_grok">जुनसुकै डिभाइसमा तलको लिङ्क खोल्नुहोस्, Grok मा साइन इन गर्नुहोस् र कोड पुष्टि गर्नुहोस्। Eddie ले आफैं पूरा गर्छ।</string>
+    <string name="signin_remote_copilot">लिङ्क यहीँ वा जुनसुकै डिभाइसमा खोल्नुहोस्, GitHub मा साइन इन गर्नुहोस् र कोड हाल्नुहोस्। यहीँ खोल्नुहोस् ले तपाईंका लागि कोड कपी गर्छ। Eddie ले आफैं पूरा गर्छ।</string>
     <string name="signin_copy_code">कोड कपी गर्नुहोस्</string>
     <string name="signin_code_copied">कोड कपी भयो</string>
     <string name="signin_code_expiry">यो कोड १५ मिनेटसम्म चल्छ।</string>
@@ -588,8 +588,8 @@
     <string name="signin_no_browser_page">साइन इन पेज खोल्न कुनै ब्राउजर भेटिएन।</string>
     <string name="signin_clip_label">साइन इन</string>
     <string name="signin_paste_instead">बरु कोड पेस्ट गर्नुहोस्</string>
-    <string name="signin_paste_help">Buddy आफैं फर्किएन भने: Claude को पेजमा Copy Code ट्याप गर्नुहोस्, अनि यहाँ पेस्ट गर्नुहोस्।</string>
-    <string name="signin_paste_help_agy">Buddy आफैं फर्किएन भने: Antigravity को पेजमा Copy to Clipboard ट्याप गर्नुहोस्, अनि यहाँ पेस्ट गर्नुहोस्।</string>
+    <string name="signin_paste_help">Eddie आफैं फर्किएन भने: Claude को पेजमा Copy Code ट्याप गर्नुहोस्, अनि यहाँ पेस्ट गर्नुहोस्।</string>
+    <string name="signin_paste_help_agy">Eddie आफैं फर्किएन भने: Antigravity को पेजमा Copy to Clipboard ट्याप गर्नुहोस्, अनि यहाँ पेस्ट गर्नुहोस्।</string>
     <string name="signin_code_hint">कोड</string>
     <string name="signin_use_code">प्रयोग</string>
     <string name="signin_start_again">पहिले फेरि साइन इन सुरु गर्नुहोस्।</string>
@@ -599,16 +599,16 @@
     <string name="signin_done">सकियो</string>
     <string name="signin_sign_out">साइन आउट</string>
     <string name="signin_sign_out_title">%1$s बाट साइन आउट गर्ने?</string>
-    <string name="signin_sign_out_text">तपाईंले फेरि साइन इन नगरेसम्म Buddy मा %1$s ले काम गर्दैन।</string>
+    <string name="signin_sign_out_text">तपाईंले फेरि साइन इन नगरेसम्म Eddie मा %1$s ले काम गर्दैन।</string>
     <string name="signin_remove">%1$s हटाउनुहोस्</string>
     <string name="signin_remove_title">%1$s हटाउने?</string>
-    <string name="signin_remove_text">यसले ठाउँ खाली गर्न %1$s को प्रोग्राम र साइन-इन Buddy बाट हटाउँछ। तपाईंका च्याटहरू रहन्छन्, र तपाईं यसलाई जुनसुकै बेला फेरि इन्स्टल गर्न सक्नुहुन्छ।</string>
+    <string name="signin_remove_text">यसले ठाउँ खाली गर्न %1$s को प्रोग्राम र साइन-इन Eddie बाट हटाउँछ। तपाईंका च्याटहरू रहन्छन्, र तपाईं यसलाई जुनसुकै बेला फेरि इन्स्टल गर्न सक्नुहुन्छ।</string>
     <string name="signin_remove_default">नयाँ च्याटहरूले %1$s प्रयोग गर्नेछन्।</string>
     <string name="signin_remove_later">%1$s अहिले हटाउन सकिँदैन। केही चलिरहेको वा अपडेट भइरहेको नभएको बेला फेरि प्रयास गर्नुहोस्।</string>
     <string name="signin_opencode_ready">OpenCode तयार छ</string>
     <string name="signin_opencode_free">OpenCode का निःशुल्क मोडेलहरू प्रयोग गर्दै। मोडेल चिपबाट हरेक च्याटका लागि एउटा छान्नुहोस्, वा आफ्नै प्रदायक जोड्नुहोस्।</string>
     <string name="signin_opencode_connected">जोडिएका: %1$s। OpenCode का निःशुल्क मोडेलहरू पनि उपलब्ध रहन्छन्।</string>
-    <string name="signin_opencode_connect_note">प्रदायक जोड्दा Buddy को टर्मिनल %1$s सहित खुल्छ: प्रदायक छानेर त्यसका चरणहरू पालना गर्नुहोस्। पछि हटाउन, त्यहाँ %2$s चलाउनुहोस्।</string>
+    <string name="signin_opencode_connect_note">प्रदायक जोड्दा Eddie को टर्मिनल %1$s सहित खुल्छ: प्रदायक छानेर त्यसका चरणहरू पालना गर्नुहोस्। पछि हटाउन, त्यहाँ %2$s चलाउनुहोस्।</string>
     <string name="signin_pi_ready">Pi तयार छ</string>
     <string name="signin_pi_connected">जोडिएका: %1$s। मोडेल चिपबाट हरेक च्याटका लागि मोडेल छान्नुहोस्।</string>
     <string name="signin_pi_connect_title">प्रदायक जोड्नुहोस्</string>
@@ -629,13 +629,13 @@
     <string name="account_tagline_copilot">तपाईंको GitHub Copilot प्लान प्रयोग गर्छ</string>
     <string name="account_tagline_pi">तपाईंले जोड्ने प्लान वा API की प्रयोग गर्छ</string>
     <string name="agent_tag_free">निःशुल्क · सीमित</string>
-    <string name="account_setting_up_linux">Buddy को Linux तयार गर्दै…</string>
+    <string name="account_setting_up_linux">Eddie को Linux तयार गर्दै…</string>
     <string name="account_installing_tools">टूलहरू इन्स्टल गर्दै…</string>
     <string name="account_downloading">%1$s डाउनलोड गर्दै…</string>
     <string name="account_check_failed">%1$s जाँच गर्न सकिएन: %2$s</string>
     <string name="account_install_failed">इन्स्टल असफल भयो: %1$s</string>
     <string name="account_install_no_space">फोनमा पर्याप्त खाली ठाउँ छैन। करिब 1 GB खाली गरेर फेरि प्रयास गर्नुहोस्।</string>
-    <string name="account_install_network">Buddy डाउनलोड सर्भरमा पुग्न सकेन। Wi-Fi वा मोबाइल डाटा (वा यसलाई रोक्ने VPN वा निजी DNS) जाँच गरेर फेरि प्रयास गर्नुहोस्।</string>
+    <string name="account_install_network">Eddie डाउनलोड सर्भरमा पुग्न सकेन। Wi-Fi वा मोबाइल डाटा (वा यसलाई रोक्ने VPN वा निजी DNS) जाँच गरेर फेरि प्रयास गर्नुहोस्।</string>
     <string name="account_install_refused">डाउनलोड सर्भरले अनुरोध अस्वीकार गर्‍यो वा बिस्तारै गर्न भन्यो। केही मिनेटपछि फेरि प्रयास गर्नुहोस्।</string>
     <string name="account_install_space_needed">%1$s मात्र खाली छ। एजेन्ट इन्स्टल गर्न करिब 1 GB चाहिन्छ: केही ठाउँ खाली गरेर फेरि प्रयास गर्नुहोस्।</string>
     <string name="account_removing">%1$s हटाउँदै…</string>
@@ -678,61 +678,61 @@
     <string name="remote_start_failed">सुरु गर्न सकिएन: %1$s</string>
     <string name="remote_keeps_stopping">सत्र बारम्बार रोकिँदैछ। यसलाई बन्द गरेर फेरि अन गर्नुहोस्, वा Claude Code साइन इन जाँच गर्नुहोस्।</string>
     <string name="codex_pair_getting">कोड लिँदै…</string>
-    <string name="codex_pair_text">यो कोड ChatGPT मा हाल्नुहोस्: फोनमा Codex मा, वा कम्प्युटरमा Settings → Connections → Control other devices मा। यो एक पटक, %1$s सम्म चल्छ। त्यहाँ Buddy “localhost” को रूपमा देखिन्छ।</string>
+    <string name="codex_pair_text">यो कोड ChatGPT मा हाल्नुहोस्: फोनमा Codex मा, वा कम्प्युटरमा Settings → Connections → Control other devices मा। यो एक पटक, %1$s सम्म चल्छ। त्यहाँ Eddie “localhost” को रूपमा देखिन्छ।</string>
     <string name="codex_pair_failed">पेयरिङ कोड लिन सकिएन: %1$s</string>
     <string name="codex_keeps_stopping">Codex सत्र बारम्बार रोकिँदैछ: %1$s</string>
     <string name="ssh_keeps_stopping">SSH सर्भर बारम्बार रोकिँदैछ: %1$s</string>
-    <string name="ssh_key_added">सकियो। Termux बाट Buddy को Linux खोल्न, ssh buddy टाइप गर्नुहोस्।</string>
-    <string name="ssh_code_expired">यो कमान्ड पहिल्यै प्रयोग भइसकेको छ वा १० मिनेटभन्दा पुरानो छ। Buddy को सेटिङमा फेरि कपी गर्नुहोस्।</string>
+    <string name="ssh_key_added">सकियो। Termux बाट Eddie को Linux खोल्न, ssh buddy टाइप गर्नुहोस्।</string>
+    <string name="ssh_code_expired">यो कमान्ड पहिल्यै प्रयोग भइसकेको छ वा १० मिनेटभन्दा पुरानो छ। Eddie को सेटिङमा फेरि कपी गर्नुहोस्।</string>
 
     <!-- ===== Settings, the built-in Linux, terminal and sessions (SetupActivity, Linux, Terminal*, MonitorActivity) ===== -->
     <string name="setup_settings_title">सेटिङ</string>
-    <string name="setup_settings_subtitle">Buddy ले तपाईंकै सदस्यतामा (वा OpenCode का निःशुल्क मोडेल र Antigravity को निःशुल्क प्लानमा) एपभित्रै Claude Code, Codex, OpenCode, Antigravity, Grok, Copilot वा Pi चलाउँछ।</string>
+    <string name="setup_settings_subtitle">Eddie ले तपाईंकै सदस्यतामा (वा OpenCode का निःशुल्क मोडेल र Antigravity को निःशुल्क प्लानमा) एपभित्रै Claude Code, Codex, OpenCode, Antigravity, Grok, Copilot वा Pi चलाउँछ।</string>
     <string name="settings_agents">एजेन्ट र मोडेलहरू</string>
     <string name="settings_agents_sub">नयाँ च्याटले के प्रयोग गर्छ, के जोडिएको छ, प्लान, की वा मोडेल थप्ने, GitHub, डाउनलोड सर्भर</string>
     <string name="settings_bubble">बबल र च्याट</string>
     <string name="settings_bubble_sub">बबल देखाउने, ट्याप गर्दा के हुन्छ, प्यानलको आकार</string>
     <string name="settings_voice_sub">आवाज इनपुट र आउटपुट, भाषाहरू, लाइभ आवाज, जवाफ ठूलो स्वरमा पढ्ने</string>
     <string name="settings_safety">सुरक्षा र स्वीकृति</string>
-    <string name="settings_safety_sub">एप अनुमतिहरू, सूचना नियमहरू, Linux टूलहरू, Buddy का आफ्नै स्क्रिनहरू</string>
+    <string name="settings_safety_sub">एप अनुमतिहरू, सूचना नियमहरू, Linux टूलहरू, Eddie का आफ्नै स्क्रिनहरू</string>
     <string name="settings_background">ब्याकग्राउन्ड र स्वचालन</string>
     <string name="settings_background_sub">ब्याकग्राउन्ड मोड, तालिका अनुसारका काम, ब्याकग्राउन्ड ब्राउजर</string>
     <string name="settings_tools">टूल र जडानहरू</string>
     <string name="settings_tools_sub">MCP सर्भर, स्किलहरू, अरू टर्मिनलका लागि फोन टूलहरू, Remote Control, SSH</string>
-    <string name="settings_appearance_sub">उज्यालो वा अँध्यारो, एक्सेन्ट रङ, सतह, Buddy को रूप</string>
+    <string name="settings_appearance_sub">उज्यालो वा अँध्यारो, एक्सेन्ट रङ, सतह, Eddie को रूप</string>
     <string name="settings_about">ब्याकअप र बारेमा</string>
-    <string name="settings_about_sub">ब्याकअप र सार्ने, भण्डारण, अपडेट, गाइड, Buddy जाँच</string>
+    <string name="settings_about_sub">ब्याकअप र सार्ने, भण्डारण, अपडेट, गाइड, Eddie जाँच</string>
     <string name="setup_card_title">सेटअप</string>
     <string name="setup_open_guide">चरणबद्ध गाइड खोल्नुहोस्</string>
-    <string name="setup_all_set">सबै तयार। Buddy तयार छ।</string>
+    <string name="setup_all_set">सबै तयार। Eddie तयार छ।</string>
     <string name="setup_next_step">अर्को: %1$s</string>
     <string name="setup_app_info">एप जानकारी</string>
     <string name="setup_step_install_title">%1$s इन्स्टल गर्नुहोस्</string>
-    <string name="setup_step_install_done">%1$s Buddy मा इन्स्टल भयो।</string>
-    <string name="setup_step_install_claude">Buddy ले आफ्नै सानो Linux र Anthropic बाट %1$s डाउनलोड गर्छ (करिब 370 MB)।</string>
-    <string name="setup_step_install_opencode">Buddy ले आफ्नै सानो Linux र %1$s डाउनलोड गर्छ (Node.js सहित करिब 300 MB)।</string>
-    <string name="setup_step_install_codex">Buddy ले आफ्नै सानो Linux र OpenAI बाट %1$s डाउनलोड गर्छ (करिब 210 MB)।</string>
-    <string name="setup_step_install_grok">Buddy ले आफ्नै सानो Linux र xAI बाट %1$s डाउनलोड गर्छ (करिब 110 MB)।</string>
-    <string name="setup_step_install_copilot">Buddy ले आफ्नै सानो Linux र GitHub बाट %1$s डाउनलोड गर्छ (Node.js सहित करिब 230 MB)।</string>
-    <string name="setup_step_install_pi">Buddy ले आफ्नै सानो Linux र %1$s डाउनलोड गर्छ (Node.js सहित करिब 80 MB)।</string>
+    <string name="setup_step_install_done">%1$s Eddie मा इन्स्टल भयो।</string>
+    <string name="setup_step_install_claude">Eddie ले आफ्नै सानो Linux र Anthropic बाट %1$s डाउनलोड गर्छ (करिब 370 MB)।</string>
+    <string name="setup_step_install_opencode">Eddie ले आफ्नै सानो Linux र %1$s डाउनलोड गर्छ (Node.js सहित करिब 300 MB)।</string>
+    <string name="setup_step_install_codex">Eddie ले आफ्नै सानो Linux र OpenAI बाट %1$s डाउनलोड गर्छ (करिब 210 MB)।</string>
+    <string name="setup_step_install_grok">Eddie ले आफ्नै सानो Linux र xAI बाट %1$s डाउनलोड गर्छ (करिब 110 MB)।</string>
+    <string name="setup_step_install_copilot">Eddie ले आफ्नै सानो Linux र GitHub बाट %1$s डाउनलोड गर्छ (Node.js सहित करिब 230 MB)।</string>
+    <string name="setup_step_install_pi">Eddie ले आफ्नै सानो Linux र %1$s डाउनलोड गर्छ (Node.js सहित करिब 80 MB)।</string>
     <string name="setup_install">इन्स्टल गर्नुहोस्</string>
     <string name="setup_step_signin_title">साइन इन</string>
     <string name="setup_step_signin_opencode_done">साइन इन चाहिँदैन: OpenCode का निःशुल्क मोडेलहरू तुरुन्तै चल्छन्। आफ्नै प्रदायकहरू जुनसुकै बेला जोड्नुहोस्।</string>
     <string name="setup_step_signin_opencode">OpenCode का निःशुल्क मोडेलका लागि साइन इन चाहिँदैन।</string>
     <string name="setup_step_signin_done">साइन इन भयो।</string>
     <string name="setup_step_signin_done_email">%1$s को रूपमा साइन इन भयो।</string>
-    <string name="setup_step_signin_claude">आफ्नो Claude खाता (Pro वा Max) बाट। ब्राउजर खुल्छ; त्यहाँ स्वीकृत गर्नुहोस् र Buddy आफैं फर्किन्छ।</string>
-    <string name="setup_step_signin_codex">आफ्नो ChatGPT खाताबाट। ब्राउजर खुल्छ; त्यहाँ स्वीकृत गर्नुहोस् र Buddy आफैं फर्किन्छ।</string>
-    <string name="setup_step_signin_grok">आफ्नो Grok खाताबाट। ब्राउजर खुल्छ; त्यहाँ कोड पुष्टि गर्नुहोस् र Buddy आफैं फर्किन्छ।</string>
-    <string name="setup_step_signin_copilot">आफ्नो GitHub खाताबाट। Buddy ले GitHub को पेजमा हाल्ने कोड देखाउँछ, अनि आफैं पूरा गर्छ।</string>
+    <string name="setup_step_signin_claude">आफ्नो Claude खाता (Pro वा Max) बाट। ब्राउजर खुल्छ; त्यहाँ स्वीकृत गर्नुहोस् र Eddie आफैं फर्किन्छ।</string>
+    <string name="setup_step_signin_codex">आफ्नो ChatGPT खाताबाट। ब्राउजर खुल्छ; त्यहाँ स्वीकृत गर्नुहोस् र Eddie आफैं फर्किन्छ।</string>
+    <string name="setup_step_signin_grok">आफ्नो Grok खाताबाट। ब्राउजर खुल्छ; त्यहाँ कोड पुष्टि गर्नुहोस् र Eddie आफैं फर्किन्छ।</string>
+    <string name="setup_step_signin_copilot">आफ्नो GitHub खाताबाट। Eddie ले GitHub को पेजमा हाल्ने कोड देखाउँछ, अनि आफैं पूरा गर्छ।</string>
     <string name="setup_step_signin_pi">Pi कै स्क्रिनमा (त्यहाँ /login) प्रदायक जोड्नुहोस्: तपाईंको Claude, ChatGPT वा GitHub Copilot प्लान, वा API की।</string>
     <string name="setup_sign_in">साइन इन गर्नुहोस्</string>
-    <string name="setup_step_background_title">Buddy लाई ब्याकग्राउन्डमा चल्न दिनुहोस्</string>
+    <string name="setup_step_background_title">Eddie लाई ब्याकग्राउन्डमा चल्न दिनुहोस्</string>
     <string name="setup_step_background_done">अनुमति दिइयो।</string>
-    <string name="setup_step_background_body">ताकि एजेन्टले काम गरिरहँदा ब्याट्री बचाउन तपाईंको फोनले Buddy लाई नरोकोस्।</string>
+    <string name="setup_step_background_body">ताकि एजेन्टले काम गरिरहँदा ब्याट्री बचाउन तपाईंको फोनले Eddie लाई नरोकोस्।</string>
     <string name="setup_allow">अनुमति दिनुहोस्</string>
     <string name="setup_step_try_title">प्रयास गर्नुहोस्</string>
-    <string name="setup_step_try_done">Buddy ले तपाईंलाई जवाफ दियो। थप सोध्न जुनसुकै बेला बबल ट्याप गर्नुहोस्।</string>
+    <string name="setup_step_try_done">Eddie ले तपाईंलाई जवाफ दियो। थप सोध्न जुनसुकै बेला बबल ट्याप गर्नुहोस्।</string>
     <string name="setup_step_try_body">स्क्रिनको किनारको बबल ट्याप गरेर “Messenger खोल” जस्तो केही सोध्नुहोस्, वा यहीँ च्याट सुरु गर्नुहोस्।</string>
     <string name="setup_step_try_wait">पहिले माथिका चरणहरू पूरा गर्नुहोस्।</string>
     <string name="setup_step_name_install">आफ्नो एजेन्ट इन्स्टल गर्नुहोस्</string>
@@ -741,11 +741,11 @@
     <string name="setup_theme_mode">मोड</string>
     <string name="setup_accent">एक्सेन्ट</string>
     <string name="setup_surface">सतह</string>
-    <string name="setup_surface_note">न्यानो Buddy को मूल रङ हो। कालो (पूरै कालो) अँध्यारो मोडमा मात्र लागू हुन्छ।</string>
-    <string name="setup_face">Buddy को रूप</string>
+    <string name="setup_surface_note">न्यानो Eddie को मूल रङ हो। कालो (पूरै कालो) अँध्यारो मोडमा मात्र लागू हुन्छ।</string>
+    <string name="setup_face">Eddie को रूप</string>
     <string name="setup_face_buddy">मूल</string>
     <string name="setup_face_picture">तपाईंको तस्बिर</string>
-    <string name="setup_face_note">पारदर्शी पृष्ठभूमि भएको PNG वा WebP सबैभन्दा राम्रो हुन्छ। यो बबलमा र Buddy का जवाफहरूको छेउमा देखिन्छ।</string>
+    <string name="setup_face_note">पारदर्शी पृष्ठभूमि भएको PNG वा WebP सबैभन्दा राम्रो हुन्छ। यो बबलमा र Eddie का जवाफहरूको छेउमा देखिन्छ।</string>
     <string name="setup_face_change">अर्को तस्बिर छान्नुहोस्</string>
     <string name="setup_face_unreadable">त्यो तस्बिर पढ्न सकिएन। PNG वा WebP प्रयोग गरेर हेर्नुहोस्।</string>
     <string name="setup_custom_colour">आफ्नै रङ</string>
@@ -753,7 +753,7 @@
     <string name="setup_thinking_open_info">एजेन्टको सोचाइका पहिला केही लाइन मात्र होइन, पूरै देखाउँछ। खुम्च्याउन त्यसमा ट्याप गर्नुहोस्।</string>
     <string name="setup_mirror">डाउनलोड सर्भर</string>
     <string name="setup_mirror_default">पूर्वनिर्धारित</string>
-    <string name="setup_mirror_info">Buddy को Linux, यसका प्याकेजहरू र npm बाट इन्स्टल हुने एजेन्टहरू (Codex, OpenCode) कहाँबाट डाउनलोड हुन्छन्। तपाईंको ठाउँमा इन्स्टल असफल वा धेरै ढिलो नभएसम्म पूर्वनिर्धारित मै राख्नुहोस्। अर्को सर्भरमा, Buddy को Linux ले तपाईंको नेटवर्ककै DNS सर्भरहरूलाई पनि सोध्छ।</string>
+    <string name="setup_mirror_info">Eddie को Linux, यसका प्याकेजहरू र npm बाट इन्स्टल हुने एजेन्टहरू (Codex, OpenCode) कहाँबाट डाउनलोड हुन्छन्। तपाईंको ठाउँमा इन्स्टल असफल वा धेरै ढिलो नभएसम्म पूर्वनिर्धारित मै राख्नुहोस्। अर्को सर्भरमा, Eddie को Linux ले तपाईंको नेटवर्ककै DNS सर्भरहरूलाई पनि सोध्छ।</string>
     <string name="setup_mirror_default_sub">Alpine र npm का आफ्नै सर्भरहरू</string>
     <string name="setup_mirror_china">मुख्य भूमि चीन</string>
     <string name="setup_mirror_russia">रुस</string>
@@ -777,7 +777,7 @@
     <string name="setup_agent_not_signed_in">साइन इन भएको छैन</string>
     <string name="signin_key_only">सेवामा चलिरहेको</string>
     <string name="setup_phone_tools">तपाईंका आफ्नै सत्रहरूमा फोन टूलहरू</string>
-    <string name="setup_phone_tools_info">Buddy का फोन टूलहरू यो फोनमा सामान्य MCP सर्भर हुन्। फोनको कुनै टर्मिनल (जस्तै Termux) मा यो एक पटक चलाउनुहोस्, र त्यो एजेन्टले बबल बिना पनि हरेक सत्रमा फोन टूलहरू पाउँछ।</string>
+    <string name="setup_phone_tools_info">Eddie का फोन टूलहरू यो फोनमा सामान्य MCP सर्भर हुन्। फोनको कुनै टर्मिनल (जस्तै Termux) मा यो एक पटक चलाउनुहोस्, र त्यो एजेन्टले बबल बिना पनि हरेक सत्रमा फोन टूलहरू पाउँछ।</string>
     <string name="setup_copy_command">कमान्ड कपी गर्नुहोस्</string>
     <string name="setup_command_copied">कपी भयो। आफ्नो टर्मिनलमा पेस्ट गर्नुहोस्।</string>
     <string name="setup_tailnet">Tailscale मा फोन टूलहरू</string>
@@ -786,41 +786,41 @@
     <string name="setup_tailnet_no_address">यो फोनमा Tailscale जोडिएको छैन, त्यसैले अहिले कम्प्युटरहरू यहाँ पुग्न सक्दैनन्।</string>
     <string name="setup_tailnet_computer">कम्प्युटर %1$d</string>
     <string name="setup_tailnet_pair_info">Tailscale अन भएको कम्प्युटरमा, यो टर्मिनलमा चलाउनुहोस्। त्यसपछि यो फोनले तपाईंलाई स्वीकृत गर्न सोध्छ, र कम्प्युटरको Claude Code ले आफ्नै कीसहित फोन टूलहरू पाउँछ।</string>
-    <string name="tools_card_pair">कम्प्युटर “%1$s” (Tailscale %2$s) पेयर गर्ने? यसले आफ्नै कीसहित Buddy का फोन टूलहरू पाउँछ, जुन तपाईं सेटिङमा हटाउन सक्नुहुन्छ।</string>
+    <string name="tools_card_pair">कम्प्युटर “%1$s” (Tailscale %2$s) पेयर गर्ने? यसले आफ्नै कीसहित Eddie का फोन टूलहरू पाउँछ, जुन तपाईं सेटिङमा हटाउन सक्नुहुन्छ।</string>
     <string name="setup_voice">आवाज</string>
-    <string name="setup_assist">Buddy फोनको सहायक हुँदा</string>
-    <string name="setup_assist_info">Android को सेटिङ → एपहरू → पूर्वनिर्धारित एपहरू → डिजिटल सहायक एप मा Buddy छान्नुहोस्। त्यसपछि पावर बटन थिचिराख्दा Buddy सुरु हुन्छ: बोल्नुहोस् ले एउटा अनुरोध पठाउँछ, लाइभ आवाज ले बोलेर कुराकानी सुरु गर्छ (यसका लागि Codex साइन इन हुनुपर्छ; नत्र यो बोल्नुहोस् हुन्छ)।</string>
+    <string name="setup_assist">Eddie फोनको सहायक हुँदा</string>
+    <string name="setup_assist_info">Android को सेटिङ → एपहरू → पूर्वनिर्धारित एपहरू → डिजिटल सहायक एप मा Eddie छान्नुहोस्। त्यसपछि पावर बटन थिचिराख्दा Eddie सुरु हुन्छ: बोल्नुहोस् ले एउटा अनुरोध पठाउँछ, लाइभ आवाज ले बोलेर कुराकानी सुरु गर्छ (यसका लागि Codex साइन इन हुनुपर्छ; नत्र यो बोल्नुहोस् हुन्छ)।</string>
     <string name="setup_assist_unlocked">फोन अनलक हुँदा मात्र</string>
     <string name="setup_assist_unlocked_info">लक स्क्रिन वा स्ट्यान्डबाइमा पावर बटन लामो थिच्दा केही हुँदैन, हेडसेट वा कारको भ्वाइस बटनले पनि। फोन लक हुँदा तिनलाई प्रयोग गर्न यो बन्द गर्नुहोस्।</string>
     <string name="setup_voice_input">आवाज इनपुट</string>
     <string name="setup_voice_phone">फोन</string>
-    <string name="setup_voice_input_claude">तपाईंको Claude प्लानमा Claude Code को डिक्टेसन: धेरै सटीक। अङ्ग्रेजी, फ्रेन्च, जर्मन, स्पेनिस, इटालियन, पोर्चुगिज, डच, टर्किस, रुसी, जापानी र अरू भाषा चल्छन्, तर अरबी चल्दैन: अरबीका लागि Buddy ले फोनकै पहिचानकर्ता प्रयोग गर्छ। तपाईं रोकिँदा शब्दहरू देखिन्छन्।</string>
+    <string name="setup_voice_input_claude">तपाईंको Claude प्लानमा Claude Code को डिक्टेसन: धेरै सटीक। अङ्ग्रेजी, फ्रेन्च, जर्मन, स्पेनिस, इटालियन, पोर्चुगिज, डच, टर्किस, रुसी, जापानी र अरू भाषा चल्छन्, तर अरबी चल्दैन: अरबीका लागि Eddie ले फोनकै पहिचानकर्ता प्रयोग गर्छ। तपाईं रोकिँदा शब्दहरू देखिन्छन्।</string>
     <string name="setup_voice_input_chatgpt">तपाईंको ChatGPT प्लानमा, Codex मार्फत ChatGPT को आवाज। जुनसुकै भाषा बुझ्छ, एउटै वाक्यमा मिसिए पनि। तपाईंका शब्द मात्र प्रयोग हुन्छन्: ChatGPT को बोलेको जवाफ म्युट हुन्छ र यसले केही चलाउन सक्दैन।</string>
     <string name="setup_voice_input_phone">तपाईंको फोनको बोली पहिचान (धेरैजसो फोनमा Google)। बोल्दै गर्दा शब्दहरू देखिन्छन्; तपाईंका भाषामध्ये कुन बोल्दै हुनुहुन्छ पत्ता लगाउँछ।</string>
-    <string name="setup_voice_input_parakeet">यही फोनमा चल्ने NVIDIA को Parakeet बोली मोडेल: निःशुल्क, र तपाईंले बोलेको कुरा कहिल्यै फोनबाट बाहिर जाँदैन। अङ्ग्रेजी र अरू 24 युरोपेली भाषामा धेरै सटीक, र ती आफैं छुट्याउँछ। अरबी, टर्किस वा जापानीका लागि होइन: तिनका लागि Buddy ले फोनकै पहिचानकर्ता प्रयोग गर्छ। तपाईंले बोल्न रोकेपछि शब्दहरू देखिन्छन्।</string>
+    <string name="setup_voice_input_parakeet">यही फोनमा चल्ने NVIDIA को Parakeet बोली मोडेल: निःशुल्क, र तपाईंले बोलेको कुरा कहिल्यै फोनबाट बाहिर जाँदैन। अङ्ग्रेजी र अरू 24 युरोपेली भाषामा धेरै सटीक, र ती आफैं छुट्याउँछ। अरबी, टर्किस वा जापानीका लागि होइन: तिनका लागि Eddie ले फोनकै पहिचानकर्ता प्रयोग गर्छ। तपाईंले बोल्न रोकेपछि शब्दहरू देखिन्छन्।</string>
     <string name="parakeet_low_memory">यो फोनमा %1$s मेमोरी छ। Parakeet लोड भएको बेला यसको करिब 1.2 GB प्रयोग गर्छ: च्याट वा बबल खुलेदेखि अन्तिम प्रयोगको ५ मिनेटपछिसम्म। त्यसैले Android ले यसलाई बन्द गर्न सक्छ।</string>
-    <string name="parakeet_source">NVIDIA को बोली मोडेल (CC BY 4.0), Hugging Face बाट। यो sherpa-onnx %1$s (Apache-2.0) र ONNX Runtime (MIT) सँग चल्छ, sherpa-onnx को GitHub रिलिजबाट। Buddy ले हरेक डाउनलोड यसको चेकसमसँग जाँच गर्छ।</string>
+    <string name="parakeet_source">NVIDIA को बोली मोडेल (CC BY 4.0), Hugging Face बाट। यो sherpa-onnx %1$s (Apache-2.0) र ONNX Runtime (MIT) सँग चल्छ, sherpa-onnx को GitHub रिलिजबाट। Eddie ले हरेक डाउनलोड यसको चेकसमसँग जाँच गर्छ।</string>
     <string name="setup_voice_output">आवाज आउटपुट</string>
     <string name="setup_voice_output_chatgpt">जवाफहरू ChatGPT को प्राकृतिक आवाजमा पढिन्छन् (तपाईंको ChatGPT प्लान, Codex मार्फत)। यो तपाईंको ChatGPT आवाज प्रयोगमा गनिन्छ; उपलब्ध नभएमा फोनको आवाजले पढ्छ।</string>
     <string name="setup_voice_output_phone">जवाफको भाषामा, तपाईंको फोनका टेक्स्ट-टु-स्पिच आवाजहरू।</string>
     <string name="setup_voice_output_elevenlabs">जवाफहरू तपाईंकै ElevenLabs खाताबाट ElevenLabs आवाजमा पढिन्छन् (यसको निःशुल्क प्लानमा मासिक केही मात्रा समावेश छ)। Claude को आफ्नै आवाज अरू एपहरूलाई दिइँदैन। ElevenLabs ले कुनै जवाफ पढ्न नसकेमा, त्रुटि देखिन्छ र फोनको आवाजले पढ्छ।</string>
     <string name="setup_voice_server">तपाईंको सर्भर</string>
-    <string name="setup_voice_output_server">जवाफहरू तपाईंको आफ्नै स्पिच सर्भरले वा OpenAI को स्पिच ढाँचा भएको कुनै पनि सेवाले पढ्छ। Buddy ले ठूलो स्वरमा पढ्ने कुरा त्यो ठेगानामा पठाइन्छ। कुनै जवाफ पढ्न नसकेमा, त्रुटि देखिन्छ र फोनको आवाजले पढ्छ।</string>
+    <string name="setup_voice_output_server">जवाफहरू तपाईंको आफ्नै स्पिच सर्भरले वा OpenAI को स्पिच ढाँचा भएको कुनै पनि सेवाले पढ्छ। Eddie ले ठूलो स्वरमा पढ्ने कुरा त्यो ठेगानामा पठाइन्छ। कुनै जवाफ पढ्न नसकेमा, त्रुटि देखिन्छ र फोनको आवाजले पढ्छ।</string>
     <string name="setup_tts_engine">टेक्स्ट-टु-स्पिच इन्जिन</string>
     <string name="setup_tts_system_default">सिस्टमको पूर्वनिर्धारित</string>
-    <string name="setup_tts_engine_info">Buddy ले जवाफ पढ्न प्रयोग गर्ने फोनको टेक्स्ट-टु-स्पिच इन्जिन। सिस्टमको पूर्वनिर्धारित राख्दा फोनको सेटिङमा छानिएको इन्जिन चल्छ; यहाँ एउटा छान्नुभयो भने Buddy ले सधैं त्यही प्रयोग गर्छ।</string>
+    <string name="setup_tts_engine_info">Eddie ले जवाफ पढ्न प्रयोग गर्ने फोनको टेक्स्ट-टु-स्पिच इन्जिन। सिस्टमको पूर्वनिर्धारित राख्दा फोनको सेटिङमा छानिएको इन्जिन चल्छ; यहाँ एउटा छान्नुभयो भने Eddie ले सधैं त्यही प्रयोग गर्छ।</string>
     <string name="voice_elevenlabs_sign_in">ElevenLabs मा साइन इन गर्नुहोस्</string>
     <string name="voice_elevenlabs_signed_in">ElevenLabs मा साइन इन भयो</string>
     <string name="voice_elevenlabs_cancel">साइन इन रद्द गर्नुहोस्</string>
-    <string name="voice_elevenlabs_signing_in">ElevenLabs को पेज खुल्छ: त्यहाँ स्वीकृत गरेर फर्किनुहोस्। त्यसले बनाउने की Buddy को इन्क्रिप्टेड भण्डारणमा रहन्छ।</string>
+    <string name="voice_elevenlabs_signing_in">ElevenLabs को पेज खुल्छ: त्यहाँ स्वीकृत गरेर फर्किनुहोस्। त्यसले बनाउने की Eddie को इन्क्रिप्टेड भण्डारणमा रहन्छ।</string>
     <string name="voice_elevenlabs_not_signed_in">ElevenLabs मा साइन इन भएको छैन</string>
     <string name="voice_elevenlabs_paste_key">बरु की पेस्ट गर्नुहोस्</string>
-    <string name="voice_elevenlabs_paste_info">elevenlabs.io → Developers → API keys बाट API की। Buddy ले यसलाई एजेन्टहरूको पहुँचबाहिर, आफ्नो इन्क्रिप्टेड भण्डारणमा राख्छ।</string>
+    <string name="voice_elevenlabs_paste_info">elevenlabs.io → Developers → API keys बाट API की। Eddie ले यसलाई एजेन्टहरूको पहुँचबाहिर, आफ्नो इन्क्रिप्टेड भण्डारणमा राख्छ।</string>
     <string name="voice_elevenlabs_save_key">की सेभ गर्नुहोस्</string>
     <string name="voice_elevenlabs_voice">ElevenLabs आवाज</string>
     <string name="voice_elevenlabs_pick">आवाज छान्नुहोस्</string>
     <string name="voice_elevenlabs_sign_out">ElevenLabs बाट साइन आउट गर्नुहोस्</string>
-    <string name="voice_elevenlabs_sign_out_info">Buddy ले की बिर्सन्छ। तपाईंले नमेटाएसम्म की आफैं तपाईंको ElevenLabs खातामा रहन्छ।</string>
+    <string name="voice_elevenlabs_sign_out_info">Eddie ले की बिर्सन्छ। तपाईंले नमेटाएसम्म की आफैं तपाईंको ElevenLabs खातामा रहन्छ।</string>
     <string name="voice_elevenlabs_failed">ElevenLabs ले यो पढ्न सकेन: %1$s</string>
     <string name="voice_server_set_up">आफ्नो सर्भर सेटअप गर्नुहोस्</string>
     <string name="voice_server_info">सर्भरको ठेगाना, /v1 सम्म। मोडेल र आवाज तपाईंको सर्भरले प्रयोग गर्ने नामहरू हुन्।</string>
@@ -828,7 +828,7 @@
     <string name="voice_server_voice">आवाज (alloy)</string>
     <string name="voice_server_save">सेभ गरेर सुन्नुहोस्</string>
     <string name="voice_server_failed">तपाईंको स्पिच सर्भरले यो पढ्न सकेन: %1$s</string>
-    <string name="setup_voice_sample">Hello! नमस्ते, म Buddy हुँ। मेरो आवाज यस्तो सुनिन्छ।</string>
+    <string name="setup_voice_sample">Hello! नमस्ते, म Eddie हुँ। मेरो आवाज यस्तो सुनिन्छ।</string>
     <string name="setup_languages">भाषाहरू</string>
     <string name="setup_languages_hint">तपाईंले बोल्ने भाषाहरू छान्न ट्याप गर्नुहोस्। पूर्वनिर्धारित बनाउन कुनै भाषा थिचिराख्नुहोस्। च्याटमा, भाषा बदल्न माइक छेउको भाषा कोड ट्याप गर्नुहोस्।</string>
     <string name="setup_sign_in_first">पहिले %1$s मा साइन इन गर्नुहोस्</string>
@@ -837,7 +837,7 @@
     <string name="setup_set_up_agent">%1$s सेटअप गर्नुहोस्</string>
     <string name="setup_remote_control">Remote Control</string>
     <string name="setup_remote_session">Claude Code सत्र</string>
-    <string name="setup_remote_session_info">फोन टूलहरूसहित Buddy भित्र चल्ने Claude Code सत्र। यो फोन वा जहाँसुकैबाट Claude एप (Code) मा यसलाई जारी राख्नुहोस्।</string>
+    <string name="setup_remote_session_info">फोन टूलहरूसहित Eddie भित्र चल्ने Claude Code सत्र। यो फोन वा जहाँसुकैबाट Claude एप (Code) मा यसलाई जारी राख्नुहोस्।</string>
     <string name="setup_remote_sign_in_first">पहिले Claude Code मा साइन इन गर्नुहोस्।</string>
     <string name="setup_remote_active">सक्रिय · Claude एपमा “%1$s”</string>
     <string name="setup_remote_starting">सुरु हुँदै…</string>
@@ -845,47 +845,47 @@
     <string name="setup_remote_open">Claude एपमा खोल्नुहोस्</string>
     <string name="setup_remote_open_failed">खोल्न सकिएन।</string>
     <string name="setup_codex_session">Codex सत्र</string>
-    <string name="setup_codex_session_info">फोन टूलहरूसहित Buddy भित्र चल्ने Codex। यो फोन वा कम्प्युटरमा ChatGPT एप (Codex) बाट प्रयोग गर्नुहोस्। Codex को स्यान्डबक्स यहाँ चल्दैन, त्यसैले Default permissions मा यसले हरेक कमान्डअघि सोध्छ।</string>
+    <string name="setup_codex_session_info">फोन टूलहरूसहित Eddie भित्र चल्ने Codex। यो फोन वा कम्प्युटरमा ChatGPT एप (Codex) बाट प्रयोग गर्नुहोस्। Codex को स्यान्डबक्स यहाँ चल्दैन, त्यसैले Default permissions मा यसले हरेक कमान्डअघि सोध्छ।</string>
     <string name="setup_codex_active">चलिरहेको · ChatGPT मा “localhost”</string>
     <string name="setup_codex_pair">डिभाइस पेयर गर्नुहोस्</string>
     <string name="setup_ssh">Termux बाट SSH</string>
-    <string name="setup_ssh_info">SSH मार्फत Termux बाट Buddy को Linux प्रयोग गर्नुहोस्। यही फोनका एपहरू मात्र, र की भएमा मात्र जोडिन सक्छन्।</string>
+    <string name="setup_ssh_info">SSH मार्फत Termux बाट Eddie को Linux प्रयोग गर्नुहोस्। यही फोनका एपहरू मात्र, र की भएमा मात्र जोडिन सक्छन्।</string>
     <string name="setup_ssh_active">चलिरहेको · पोर्ट %1$d</string>
-    <string name="setup_ssh_how">यो कमान्ड कपी गरेर १० मिनेटभित्र Termux मा एक पटक चलाउनुहोस्। त्यसपछि Buddy को Linux खोल्न Termux मा ssh buddy टाइप गर्नुहोस्।</string>
+    <string name="setup_ssh_how">यो कमान्ड कपी गरेर १० मिनेटभित्र Termux मा एक पटक चलाउनुहोस्। त्यसपछि Eddie को Linux खोल्न Termux मा ssh buddy टाइप गर्नुहोस्।</string>
     <string name="setup_old_chats_title">पुराना Termux च्याटहरू हटाउनुहोस्</string>
     <plurals name="setup_old_chats_body">
-        <item quantity="one">Buddy को आफ्नै Linux हुनुअघिको %1$d च्याट। एजेन्टहरूले यसलाई जारी राख्न सक्दैनन्।</item>
-        <item quantity="other">Buddy को आफ्नै Linux हुनुअघिका %1$d च्याटहरू। एजेन्टहरूले तिनलाई जारी राख्न सक्दैनन्।</item>
+        <item quantity="one">Eddie को आफ्नै Linux हुनुअघिको %1$d च्याट। एजेन्टहरूले यसलाई जारी राख्न सक्दैनन्।</item>
+        <item quantity="other">Eddie को आफ्नै Linux हुनुअघिका %1$d च्याटहरू। एजेन्टहरूले तिनलाई जारी राख्न सक्दैनन्।</item>
     </plurals>
     <plurals name="setup_old_chats_remove">
         <item quantity="one">%1$d पुरानो च्याट हटाउने?</item>
         <item quantity="other">%1$d पुराना च्याटहरू हटाउने?</item>
     </plurals>
-    <string name="setup_old_chats_remove_body">तिनलाई Buddy को च्याट सूचीबाट हटाउँछ। यो फिर्ता गर्न सकिँदैन।</string>
+    <string name="setup_old_chats_remove_body">तिनलाई Eddie को च्याट सूचीबाट हटाउँछ। यो फिर्ता गर्न सकिँदैन।</string>
     <string name="setup_remove">हटाउनुहोस्</string>
     <string name="setup_removed">हटाइयो।</string>
     <string name="setup_read_aloud">जवाफहरू ठूलो स्वरमा पढ्नुहोस्</string>
-    <string name="setup_read_aloud_info">Buddy ले एजेन्टहरूका जवाफ, तपाईंले आवाज मा छानेको आवाजमा ठूलो स्वरमा पढ्छ।</string>
+    <string name="setup_read_aloud_info">Eddie ले एजेन्टहरूका जवाफ, तपाईंले आवाज मा छानेको आवाजमा ठूलो स्वरमा पढ्छ।</string>
     <string name="setup_pause_media">पढ्दा मिडिया रोक्नुहोस्</string>
-    <string name="setup_pause_media_info">Buddy ले जवाफ पढ्दा बजिरहेको सङ्गीत वा भिडियो रोकिन्छ, र पछि फेरि बज्छ। Buddy ले आफूले रोकेको मात्र फेरि बजाउँछ, र बीचमा तपाईंले प्लेब्याक बदल्नुभयो भने बजाउँदैन। “जवाफहरू ठूलो स्वरमा पढ्नुहोस्” र सूचना पहुँच चाहिन्छ।</string>
+    <string name="setup_pause_media_info">Eddie ले जवाफ पढ्दा बजिरहेको सङ्गीत वा भिडियो रोकिन्छ, र पछि फेरि बज्छ। Eddie ले आफूले रोकेको मात्र फेरि बजाउँछ, र बीचमा तपाईंले प्लेब्याक बदल्नुभयो भने बजाउँदैन। “जवाफहरू ठूलो स्वरमा पढ्नुहोस्” र सूचना पहुँच चाहिन्छ।</string>
     <string name="setup_pause_listening">सुन्दा मिडिया रोक्नुहोस्</string>
-    <string name="setup_pause_listening_info">Buddy ले तपाईंलाई सुन्दा बजिरहेको सङ्गीत वा भिडियो रोकिन्छ, ताकि यसले भिडियो होइन तपाईंको आवाज सुनोस्, र पछि फेरि बज्छ। “पढ्दा मिडिया रोक्नुहोस्” पनि अन भएमा, जवाफ पढिसकेसम्म रोकिएकै रहन्छ। Buddy ले आफूले रोकेको मात्र फेरि बजाउँछ, र बीचमा तपाईंले प्लेब्याक बदल्नुभयो भने बजाउँदैन। सूचना पहुँच चाहिन्छ।</string>
+    <string name="setup_pause_listening_info">Eddie ले तपाईंलाई सुन्दा बजिरहेको सङ्गीत वा भिडियो रोकिन्छ, ताकि यसले भिडियो होइन तपाईंको आवाज सुनोस्, र पछि फेरि बज्छ। “पढ्दा मिडिया रोक्नुहोस्” पनि अन भएमा, जवाफ पढिसकेसम्म रोकिएकै रहन्छ। Eddie ले आफूले रोकेको मात्र फेरि बजाउँछ, र बीचमा तपाईंले प्लेब्याक बदल्नुभयो भने बजाउँदैन। सूचना पहुँच चाहिन्छ।</string>
     <string name="setup_app_permissions">एप अनुमतिहरू</string>
-    <string name="setup_app_permissions_info">हरेक एपका लागि छान्नुहोस्: विश्वास ले एजेन्टलाई पपअप बिना त्यहाँ काम गर्न दिन्छ; कडा भनेको पठाउने, तिर्ने, मेटाउने… अघि Buddy आफैंले तपाईंलाई सोध्छ।</string>
+    <string name="setup_app_permissions_info">हरेक एपका लागि छान्नुहोस्: विश्वास ले एजेन्टलाई पपअप बिना त्यहाँ काम गर्न दिन्छ; कडा भनेको पठाउने, तिर्ने, मेटाउने… अघि Eddie आफैंले तपाईंलाई सोध्छ।</string>
     <string name="setup_rules">सूचना नियमहरू</string>
     <string name="setup_rules_info">सूचना आउँदा एजेन्टलाई काम गर्न दिनुहोस्: सन्देशको जवाफ दिने, डेलिभरी क्यालेन्डरमा राख्ने…</string>
     <string name="setup_notice_reply">सूचनाबाट जवाफ दिनुहोस्</string>
-    <string name="setup_notice_reply_info">च्याटको जवाफ वा प्रश्नको सूचनामा जवाफ बटन आउँछ। यो जोडिएको घडीबाट र फोन लक हुँदा पनि काम गर्छ। यो खुला हुँदा, सूचना पहुँच भएको जुनसुकै एपले पनि Buddy लाई लेख्न सक्छ।</string>
+    <string name="setup_notice_reply_info">च्याटको जवाफ वा प्रश्नको सूचनामा जवाफ बटन आउँछ। यो जोडिएको घडीबाट र फोन लक हुँदा पनि काम गर्छ। यो खुला हुँदा, सूचना पहुँच भएको जुनसुकै एपले पनि Eddie लाई लेख्न सक्छ।</string>
     <string name="setup_dev_mode">नयाँ च्याटमा Linux टूलहरू</string>
     <string name="setup_dev_mode_info">Linux टूलहरूले एजेन्टलाई ~/.buddy/work मा कमान्ड चलाउन, प्याकेज इन्स्टल गर्न र फाइल सम्पादन गर्न दिन्छन्, जसले गर्दा यसले एप बनाउन सक्छ। नयाँ च्याटहरू यही सेटिङबाट सुरु हुन्छन्; हरेक च्याटले आफ्नो शीर्षकमुनि यो बदल्न सक्छ।</string>
-    <string name="setup_agents_tap">एजेन्टहरूलाई Buddy का स्क्रिन ट्याप गर्न दिनुहोस्</string>
-    <string name="setup_agents_tap_info">एजेन्टसँग Buddy परीक्षण गर्नका लागि (जस्तै फोन टूलहरूसहित Termux मा Claude Code)। त्यसपछि एजेन्टहरूले च्याट सूची, च्याट र यो सेटिङ स्क्रिन प्रयोग गर्न सक्छन्। तिनले के गर्न पाउँछन् भन्ने निर्णय गर्ने सबै कुरा तपाईंकै रहन्छ: बबल, स्वीकृति कार्ड, Linux टूल, च्याट विकल्प र तालिका, अनि एप अनुमति, की, नियम, स्किल, ब्याकग्राउन्ड मोड र ब्याकअपका स्क्रिनहरू।</string>
+    <string name="setup_agents_tap">एजेन्टहरूलाई Eddie का स्क्रिन ट्याप गर्न दिनुहोस्</string>
+    <string name="setup_agents_tap_info">एजेन्टसँग Eddie परीक्षण गर्नका लागि (जस्तै फोन टूलहरूसहित Termux मा Claude Code)। त्यसपछि एजेन्टहरूले च्याट सूची, च्याट र यो सेटिङ स्क्रिन प्रयोग गर्न सक्छन्। तिनले के गर्न पाउँछन् भन्ने निर्णय गर्ने सबै कुरा तपाईंकै रहन्छ: बबल, स्वीकृति कार्ड, Linux टूल, च्याट विकल्प र तालिका, अनि एप अनुमति, की, नियम, स्किल, ब्याकग्राउन्ड मोड र ब्याकअपका स्क्रिनहरू।</string>
     <string name="setup_dev_mode_warning">बन्द राख्नु नै राम्रो: चाहिने च्याटहरूमा मात्र Linux टूलहरू अन गर्नुहोस्। अन हुँदा, स्क्रिनको कुनै खराब सन्देश वा वेब पेजले एजेन्टलाई झुक्याएर कमान्ड चलाउन लगाउन खोज्न सक्छ। पठाउने, पोस्ट गर्ने, किन्ने र मेटाउने कामलाई स्वीकृति कार्डहरूले अझै सुरक्षित राख्छन्।</string>
     <string name="setup_licences">खुला स्रोत इजाजतपत्रहरू</string>
     <string name="setup_privacy_policy">गोपनीयता नीति</string>
     <string name="linux_download_corrupt">Alpine डाउनलोड बिग्रिएको छ (sha256 %1$s)</string>
     <string name="linux_move_failed">Alpine लाई ठाउँमा सार्न सकिएन</string>
-    <string name="linux_install_busy">Buddy को Linux मा अर्को इन्स्टल अझै चलिरहेको छ (जस्तै ब्याकग्राउन्ड ब्राउजरका लागि Chromium, वा कुनै एजेन्टका टूलहरू)। त्यो सकिएपछि फेरि प्रयास गर्नुहोस्।</string>
+    <string name="linux_install_busy">Eddie को Linux मा अर्को इन्स्टल अझै चलिरहेको छ (जस्तै ब्याकग्राउन्ड ब्राउजरका लागि Chromium, वा कुनै एजेन्टका टूलहरू)। त्यो सकिएपछि फेरि प्रयास गर्नुहोस्।</string>
     <string name="linux_download_failed_http">डाउनलोड असफल भयो: HTTP %1$d</string>
     <string name="linux_unsafe_path">आर्काइभमा असुरक्षित पाथ: %1$s</string>
     <string name="linux_symlink_failed">symlink %1$s: %2$s</string>
@@ -903,7 +903,7 @@
     <string name="terminal_session_ended_code">सत्र सकियो · exit %1$d</string>
     <string name="terminal_close">बन्द गर्नुहोस्</string>
     <string name="terminal_restart">फेरि सुरु गर्नुहोस्</string>
-    <string name="terminal_needs_linux">पहिले सेटिङमा Claude Code, Codex, OpenCode, Antigravity, Grok, Copilot वा Pi इन्स्टल गर्नुहोस्: त्यसले Buddy को Linux तयार गर्छ।</string>
+    <string name="terminal_needs_linux">पहिले सेटिङमा Claude Code, Codex, OpenCode, Antigravity, Grok, Copilot वा Pi इन्स्टल गर्नुहोस्: त्यसले Eddie को Linux तयार गर्छ।</string>
     <string name="terminal_start_failed">टर्मिनल सुरु गर्न सकिएन: %1$s</string>
     <string name="terminal_close_title">%1$s बन्द गर्ने?</string>
     <string name="terminal_close_running">यो अझै चलिरहेको छ। बन्द गर्दा यो र यसले सुरु गरेका सबै कुरा रोकिन्छन्।</string>
@@ -923,14 +923,14 @@
     <string name="monitor_title">सत्रहरू</string>
     <string name="monitor_subtitle">यो फोनका सबै Claude Code, Codex, OpenCode, Antigravity, Grok, Copilot र Pi सत्रहरू।</string>
     <string name="monitor_terminal_running">एउटा shell चलिरहेको छ · फर्कन ट्याप गर्नुहोस्</string>
-    <string name="monitor_terminal_idle">Buddy को Linux मा एउटा shell</string>
+    <string name="monitor_terminal_idle">Eddie को Linux मा एउटा shell</string>
     <string name="monitor_running_now">अहिले चलिरहेका</string>
     <string name="monitor_refresh">रिफ्रेस 3s</string>
     <string name="monitor_checking">जाँच गर्दै…</string>
     <string name="monitor_recent">हालैका</string>
     <string name="monitor_loading">लोड हुँदै…</string>
     <string name="monitor_nothing_running">केही चलिरहेको छैन।</string>
-    <string name="monitor_deleted_chat">मेटाइएको Buddy च्याट</string>
+    <string name="monitor_deleted_chat">मेटाइएको Eddie च्याट</string>
     <string name="monitor_background_session">ब्याकग्राउन्ड सत्र</string>
     <string name="monitor_terminal_session">टर्मिनल सत्र</string>
     <string name="monitor_tag_background">ब्याकग्राउन्ड</string>
@@ -940,8 +940,8 @@
     <string name="monitor_open_chat">च्याट खोल्नुहोस्</string>
     <string name="monitor_stop">रोक्नुहोस्</string>
     <string name="monitor_stop_title">यो %1$s सत्र रोक्ने?</string>
-    <string name="monitor_stop_background_body">यो ब्याकग्राउन्डमा चल्छ, जस्तै तपाईंले Claude एपबाट जारी राख्दै गरेको च्याट। Buddy लाई नियन्त्रण गरिरहेको सत्र पनि यही हुन सक्छ। रोक्दा त्यो कुराकानीको अहिलेको काम सकिन्छ।</string>
-    <string name="monitor_stop_terminal_body">यो तपाईंले अहिले टर्मिनलमा प्रयोग गरिरहेको सत्र हुन सक्छ। Buddy लाई नियन्त्रण गरिरहेको सत्र पनि यही हुन सक्छ। रोक्दा त्यो कुराकानीको अहिलेको काम सकिन्छ।</string>
+    <string name="monitor_stop_background_body">यो ब्याकग्राउन्डमा चल्छ, जस्तै तपाईंले Claude एपबाट जारी राख्दै गरेको च्याट। Eddie लाई नियन्त्रण गरिरहेको सत्र पनि यही हुन सक्छ। रोक्दा त्यो कुराकानीको अहिलेको काम सकिन्छ।</string>
+    <string name="monitor_stop_terminal_body">यो तपाईंले अहिले टर्मिनलमा प्रयोग गरिरहेको सत्र हुन सक्छ। Eddie लाई नियन्त्रण गरिरहेको सत्र पनि यही हुन सक्छ। रोक्दा त्यो कुराकानीको अहिलेको काम सकिन्छ।</string>
     <string name="monitor_stopping">रोकिँदैछ…</string>
     <string name="monitor_service_title">Claude Code ब्याकग्राउन्ड सेवा</string>
     <string name="monitor_service_meta">pid %1$d · %2$s देखि चलिरहेको · ब्याकग्राउन्ड सत्रहरू चलाउँछ</string>
@@ -954,7 +954,7 @@
     <string name="perms_mode_trust">विश्वास</string>
     <string name="perms_mode_hard">कडा</string>
     <string name="perms_mode_smart">स्मार्ट</string>
-    <string name="perms_modes_intro">विश्वास: एजेन्टले यहाँ स्वीकृति पपअप बिना आफैं काम गर्छ।\nकडा: तपाईंका बटन नियमहरूले निर्णय गर्छन्। पठाउने, तिर्ने, मेटाउने… का लागि कार्डमा तपाईंको स्वीकृति चाहिन्छ।\nस्मार्ट: नियमहरू, त्यसपछि छुट्टै समीक्षक AI ले बाँकी हरेक ट्याप तपाईंको अनुरोधसँग जाँच्छ।\nएजेन्टले Buddy कै बबल, कार्ड वा सेटिङ कहिल्यै ट्याप गर्न सक्दैन।</string>
+    <string name="perms_modes_intro">विश्वास: एजेन्टले यहाँ स्वीकृति पपअप बिना आफैं काम गर्छ।\nकडा: तपाईंका बटन नियमहरूले निर्णय गर्छन्। पठाउने, तिर्ने, मेटाउने… का लागि कार्डमा तपाईंको स्वीकृति चाहिन्छ।\nस्मार्ट: नियमहरू, त्यसपछि छुट्टै समीक्षक AI ले बाँकी हरेक ट्याप तपाईंको अनुरोधसँग जाँच्छ।\nएजेन्टले Eddie कै बबल, कार्ड वा सेटिङ कहिल्यै ट्याप गर्न सक्दैन।</string>
     <string name="perms_smart_reviewer">स्मार्ट समीक्षक</string>
     <string name="perms_reviewer_same">च्याटकै जस्तो</string>
     <string name="perms_reviewer_sign_in">पहिले %1$s मा साइन इन गर्नुहोस् (सेटिङ)।</string>
@@ -969,7 +969,7 @@
     <string name="perms_reset_suggested">सुझाव गरिएकोमा फर्काउनुहोस्</string>
     <string name="perms_rules_intro">कडा वा स्मार्ट मा भएका एपहरूका लागि। सुझावबाट छानिएको नियम त्यही एपमा लागू हुन्छ; टाइप गरिएको पाठ सबै एपमा लागू हुन्छ। नियम हटाउन त्यसलाई ट्याप गर्नुहोस्।</string>
     <string name="perms_builtin_title">भित्रै भएका जोखिमपूर्ण शब्दहरू</string>
-    <string name="perms_builtin_sub">पठाउनुहोस्, पोस्ट, तिर्नुहोस्, किन्नुहोस्, अर्डर, मेटाउनुहोस्, कल, लग आउट… Buddy अनुवाद भएका सबै भाषामा सधैं सोध्छ।</string>
+    <string name="perms_builtin_sub">पठाउनुहोस्, पोस्ट, तिर्नुहोस्, किन्नुहोस्, अर्डर, मेटाउनुहोस्, कल, लग आउट… Eddie अनुवाद भएका सबै भाषामा सधैं सोध्छ।</string>
     <string name="perms_always_ask">सधैं सोध्नुहोस्</string>
     <string name="perms_never_ask">कहिल्यै नसोध्नुहोस्</string>
     <string name="perms_ask">सोध्नुहोस्</string>
@@ -988,7 +988,7 @@
     <string name="tools_card_clipboard">तपाईंले पछिल्लो पटक कपी गरेको कुरा एजेन्टलाई पढ्न दिने?</string>
     <string name="tools_card_location">यो फोनको स्थान एजेन्टसँग सेयर गर्ने?</string>
     <string name="tools_photo_why">फोटो खिच्ने: %1$s</string>
-    <!-- A step that only the user's tap can start: while Buddy isn't in front, Android lets it open no screen by itself.
+    <!-- A step that only the user's tap can start: while Eddie isn't in front, Android lets it open no screen by itself.
          A card in the chat with this label (all caps), and a notification titled core_continue. The text of both is one
          of the lines below: what the tap does. -->
     <string name="tools_handoff_label">जारी राख्न ट्याप गर्नुहोस्</string>
@@ -1010,14 +1010,14 @@
     <!-- In the middle of the screen while Android looks for the location. -->
     <string name="tools_handoff_locating">स्थान लिँदै…</string>
     <!-- Android asks its own question about the calendar next. -->
-    <string name="tools_handoff_calendar">Buddy लाई आफ्नो क्यालेन्डर पढ्न दिनुहोस्</string>
+    <string name="tools_handoff_calendar">Eddie लाई आफ्नो क्यालेन्डर पढ्न दिनुहोस्</string>
     <!-- Short message when such a notification is tapped too late: the agent has gone on without it. -->
-    <string name="tools_handoff_over">Buddy अब यसको प्रतीक्षा गरिरहेको छैन।</string>
+    <string name="tools_handoff_over">Eddie अब यसको प्रतीक्षा गरिरहेको छैन।</string>
     <!-- Under such a step in the chat, when the user closed its card or didn't tap in time. -->
     <string name="tools_handoff_missed">सुरु भएन: यसका लागि तपाईंको ट्याप चाहिन्थ्यो।</string>
     <!-- Text of a "Tap to continue" notification while the user is still in the browser. %1$s = an agent or a service,
          e.g. Claude Code, ElevenLabs. -->
-    <string name="tools_handoff_signed_in">%1$s मा साइन इन भयो। Buddy मा फर्कनुहोस्।</string>
+    <string name="tools_handoff_signed_in">%1$s मा साइन इन भयो। Eddie मा फर्कनुहोस्।</string>
     <!-- The same, when the sign-in's page has to be opened first. %1$s = a service, e.g. ElevenLabs. -->
     <string name="tools_handoff_approve">ब्राउजरमा %1$s को साइन इन स्वीकृत गर्नुहोस्</string>
     <string name="tools_card_tap">“%1$s” ट्याप गर्ने</string>
@@ -1031,13 +1031,13 @@
     <string name="tools_status_checking_tap">यो ट्याप जाँच गर्दै…</string>
     <string name="tools_card_detail">%1$s:\n%2$s</string>
     <string name="tools_card_quote">“%1$s”</string>
-    <string name="tools_card_no_reviewer">कुनै समीक्षक साइन इन भएको छैन, त्यसैले Buddy ले तपाईंलाई सोध्छ।</string>
+    <string name="tools_card_no_reviewer">कुनै समीक्षक साइन इन भएको छैन, त्यसैले Eddie ले तपाईंलाई सोध्छ।</string>
     <string name="tools_card_reviewer_block">%1$s नगर्न सल्लाह दिन्छ: %2$s</string>
     <string name="tools_card_reviewer_ask">%1$s तपाईंलाई सोध्न भन्छ: %2$s</string>
     <string name="reviewer_failed">समीक्षकले जवाफ दिन सकेन (%1$s)</string>
     <string name="reviewer_no_answer">जवाफ छैन</string>
     <string name="reviewer_timed_out">समय सकियो</string>
-    <string name="helper_linux_missing">Buddy को Linux अझै इन्स्टल भएको छैन। यसलाई तयार गर्न सेटिङ खोल्नुहोस्।</string>
+    <string name="helper_linux_missing">Eddie को Linux अझै इन्स्टल भएको छैन। यसलाई तयार गर्न सेटिङ खोल्नुहोस्।</string>
     <string name="dictation_claude_sign_in">Claude आवाज प्रयोग गर्न सेटिङमा Claude Code मा साइन इन गर्नुहोस्।</string>
     <string name="dictation_codex_sign_in">ChatGPT आवाज प्रयोग गर्न सेटिङमा Codex मा साइन इन गर्नुहोस्।</string>
     <string name="dictation_starting">सुरु हुँदै…</string>
@@ -1069,11 +1069,11 @@
     <string name="dictation_request_timed_out">%1$s को समय सकियो</string>
     <string name="dictation_codex_stopped">Codex रोकियो: %1$s</string>
     <string name="dictation_no_details">विवरण छैन</string>
-    <string name="rules_service_label">Buddy सूचना नियमहरू</string>
+    <string name="rules_service_label">Eddie सूचना नियमहरू</string>
     <string name="rules_title">सूचना नियमहरू</string>
-    <string name="rules_intro">तपाईंले छानेको सूचना आउँदा, Buddy ले तपाईंले टाइप गर्ने सन्देशजस्तै तपाईंको निर्देशन एजेन्टलाई दिन्छ। कुनै नियमसँग नमिल्ने सूचनाहरू बेवास्ता गरिन्छन्।</string>
+    <string name="rules_intro">तपाईंले छानेको सूचना आउँदा, Eddie ले तपाईंले टाइप गर्ने सन्देशजस्तै तपाईंको निर्देशन एजेन्टलाई दिन्छ। कुनै नियमसँग नमिल्ने सूचनाहरू बेवास्ता गरिन्छन्।</string>
     <string name="rules_access_off_title">सूचना पहुँच बन्द छ</string>
-    <string name="rules_access_off_text">तपाईंका नियमहरूले हेर्ने सूचनाहरू देख्न Buddy लाई यो चाहिन्छ।</string>
+    <string name="rules_access_off_text">तपाईंका नियमहरूले हेर्ने सूचनाहरू देख्न Eddie लाई यो चाहिन्छ।</string>
     <string name="rules_access_restricted">स्विच खैरो छ (“प्रतिबन्धित सेटिङ”)? फाइलबाट इन्स्टल गरिएका एपहरूका लागि Android ले यो रोक्छ। एप जानकारी ट्याप गर्नुहोस्, अनि माथि दायाँको ⋮ → प्रतिबन्धित सेटिङहरूलाई अनुमति दिनुहोस्, र फेरि प्रयास गर्नुहोस्।</string>
     <string name="rules_access_turn_on">अन गर्नुहोस्</string>
     <string name="rules_run">नियमहरू चलाउनुहोस्</string>
@@ -1120,7 +1120,7 @@
     <string name="waiting_open_chat">च्याट खोल्नुहोस्</string>
     <string name="waiting_state_wrote_again">%1$s ले त्यसपछि फेरि लेख्नुभयो: यो जवाफ पुरानो हुन सक्छ।</string>
     <string name="waiting_state_answered">तपाईंले %1$s मा पहिल्यै जवाफ दिनुभयो।</string>
-    <string name="waiting_state_gone">सूचना हरायो: Buddy ले जवाफ कपी गर्छ र तपाईंलाई पेस्ट गर्न %1$s खोल्छ।</string>
+    <string name="waiting_state_gone">सूचना हरायो: Eddie ले जवाफ कपी गर्छ र तपाईंलाई पेस्ट गर्न %1$s खोल्छ।</string>
     <string name="waiting_sent">%1$s मा पठाइयो</string>
     <string name="waiting_copied">कपी भयो। %1$s मा पेस्ट गर्नुहोस्।</string>
     <string name="waiting_note_sent">✓ तपाईंको पर्खाइ सूचीबाट पठाइयो: %1$s</string>
@@ -1135,7 +1135,7 @@
     <string name="rules_from_hint">जोसुकै, वा अल्पविरामले छुट्याइएका नामहरू</string>
     <string name="rules_words">समावेश भएको (ऐच्छिक)</string>
     <string name="rules_words_hint">जुनसुकै, वा अल्पविरामले छुट्याइएका शब्दहरू</string>
-    <string name="rules_instruction">Buddy ले के गर्नुपर्छ?</string>
+    <string name="rules_instruction">Eddie ले के गर्नुपर्छ?</string>
     <string name="rules_instruction_hint">उदाहरण: मेरो शैलीमा जवाफ देऊ। हामी ८ देखि ६ बजेसम्म खुल्छौं, आइतबार बन्द।</string>
     <string name="rules_example_reply">मेरो लागि जवाफ</string>
     <string name="rules_example_reply_text">मेरो शैलीमा, छोटो र मिलनसार जवाफ देऊ।</string>
@@ -1158,11 +1158,11 @@
     <string name="rules_delete">मेटाउनुहोस्</string>
     <string name="rules_delete_title">यो नियम मेटाउने?</string>
     <string name="rules_need_app">पहिले एप छान्नुहोस्।</string>
-    <string name="rules_need_instruction">Buddy ले के गर्नुपर्छ लेख्नुहोस्।</string>
+    <string name="rules_need_instruction">Eddie ले के गर्नुपर्छ लेख्नुहोस्।</string>
     <string name="rules_access_title">सूचना पहुँचलाई अनुमति दिने?</string>
-    <string name="rules_access_what">Buddy ले हरेक नयाँ सूचना तपाईंका नियमहरूसँग जाँच्छ। एजेन्टहरूले अहिले देखिएका सूचनाहरू पनि पढ्न सक्छन्, जस्तै तपाईंले के आयो भनेर सोध्दा। यो पहुँचले Buddy लाई के बजिरहेको छ हेर्न, त्यसलाई रोक्न र फेरि सुरु गर्न पनि दिन्छ।</string>
-    <string name="rules_access_data">कुनै नियम मिलेमा, सूचनाको एप, पठाउने व्यक्ति र पाठ तपाईंको निर्देशनसहित नियमले तोकेको एजेन्टमा जान्छ। तपाईंका सूचनाहरू पढ्ने एजेन्टले हरेक सूचनाबाट यही कुरा पाउँछ। एजेन्टहरूले यो आफ्नो AI सेवामा पठाउँछन्। Buddy ले अरू कुनै सूचना राख्दैन, न पठाउँछ।</string>
-    <string name="rules_access_reply">Buddy ले सूचनाको जवाफ बटनबाट जवाफ दिन सक्छ। तपाईंले नियमका लागि “काउन्टडाउन” वा “नसोध” नछानेसम्म, यसले पहिले तपाईंलाई सोध्छ।</string>
+    <string name="rules_access_what">Eddie ले हरेक नयाँ सूचना तपाईंका नियमहरूसँग जाँच्छ। एजेन्टहरूले अहिले देखिएका सूचनाहरू पनि पढ्न सक्छन्, जस्तै तपाईंले के आयो भनेर सोध्दा। यो पहुँचले Eddie लाई के बजिरहेको छ हेर्न, त्यसलाई रोक्न र फेरि सुरु गर्न पनि दिन्छ।</string>
+    <string name="rules_access_data">कुनै नियम मिलेमा, सूचनाको एप, पठाउने व्यक्ति र पाठ तपाईंको निर्देशनसहित नियमले तोकेको एजेन्टमा जान्छ। तपाईंका सूचनाहरू पढ्ने एजेन्टले हरेक सूचनाबाट यही कुरा पाउँछ। एजेन्टहरूले यो आफ्नो AI सेवामा पठाउँछन्। Eddie ले अरू कुनै सूचना राख्दैन, न पठाउँछ।</string>
+    <string name="rules_access_reply">Eddie ले सूचनाको जवाफ बटनबाट जवाफ दिन सक्छ। तपाईंले नियमका लागि “काउन्टडाउन” वा “नसोध” नछानेसम्म, यसले पहिले तपाईंलाई सोध्छ।</string>
     <string name="rules_chat_shown">🔔 %1$s · %2$s: %3$s\n⚡ %4$s</string>
     <string name="rules_status_checking">तपाईंको नियमसँग जाँच गर्दै…</string>
     <string name="rules_channel_results">सूचना नियमहरू: नतिजा</string>
@@ -1175,7 +1175,7 @@
     <!-- ===== The background browser: its live view in a chat, its cards and Settings (Browser, BrowserTools, BrowserPanel, BrowserActivity) ===== -->
     <string name="browser_section">ब्याकग्राउन्ड ब्राउजर</string>
     <string name="browser_switch">ब्याकग्राउन्ड ब्राउजर</string>
-    <string name="browser_switch_info">Buddy भित्रको ब्राउजर, जुन एजेन्टहरूले तपाईंको फोन नओगटी वेब पेजका लागि प्रयोग गर्छन्। तपाईं च्याटमा यसलाई हेर्न र चलाउन सक्नुहुन्छ। पहिलो पटक, Buddy ले Chromium डाउनलोड गर्छ (करिब 300 MB)।</string>
+    <string name="browser_switch_info">Eddie भित्रको ब्राउजर, जुन एजेन्टहरूले तपाईंको फोन नओगटी वेब पेजका लागि प्रयोग गर्छन्। तपाईं च्याटमा यसलाई हेर्न र चलाउन सक्नुहुन्छ। पहिलो पटक, Eddie ले Chromium डाउनलोड गर्छ (करिब 300 MB)।</string>
     <string name="browser_state_installing">Chromium इन्स्टल हुँदैछ…</string>
     <string name="browser_state_starting">सुरु हुँदै…</string>
     <string name="browser_state_running">चलिरहेको</string>
@@ -1212,7 +1212,7 @@
     <string name="browser_card_enter">%1$s मा पठाउन Enter थिच्ने (ब्याकग्राउन्ड ब्राउजर)</string>
     <string name="browser_card_dialog">%1$s मा OK जवाफ दिने:\n“%2$s”</string>
     <string name="browser_guided_open">पेज खोल्नुहोस्</string>
-    <string name="browser_guided_tap">पेजमा यो गर्न Buddy को “%1$s” सूचना ट्याप गर्नुहोस्।</string>
+    <string name="browser_guided_tap">पेजमा यो गर्न Eddie को “%1$s” सूचना ट्याप गर्नुहोस्।</string>
     <string name="hub_tool_browser_open">ब्राउजर: %1$s खोल्दै</string>
     <string name="hub_tool_browser_read">ब्राउजर: पेज पढ्दै</string>
     <string name="hub_tool_browser_click">ब्राउजर: वस्तु %1$d ट्याप गर्दै</string>
@@ -1229,11 +1229,11 @@
     <string name="hub_tool_cancel_scheduled">तालिकामा राखिएको सन्देश रद्द गर्दै</string>
     <string name="later_title">%1$s का लागि एजेन्टको सन्देश</string>
     <string name="later_cancel">सन्देश रद्द गर्नुहोस्</string>
-    <string name="share_label">Buddy लाई सोध्नुहोस्</string>
-    <string name="share_title">Buddy सँग सेयर गर्नुहोस्</string>
+    <string name="share_label">Lokal Claude</string>
+    <string name="share_title">Eddie सँग सेयर गर्नुहोस्</string>
     <string name="share_new_chat">%1$s सँग नयाँ च्याट</string>
     <string name="share_linux_title">संलग्न गर्न धेरै ठूलो</string>
-    <string name="share_linux_text">%1$s: संलग्न फाइलको 25 MB सीमाभन्दा ठूलो। बरु यसलाई Buddy को Linux मा यो च्याटको फोल्डरमा सिधै पठाउने? एजेन्टले unzip जस्ता टूलका लागि यसको पाथ पाउँछ।</string>
+    <string name="share_linux_text">%1$s: संलग्न फाइलको 25 MB सीमाभन्दा ठूलो। बरु यसलाई Eddie को Linux मा यो च्याटको फोल्डरमा सिधै पठाउने? एजेन्टले unzip जस्ता टूलका लागि यसको पाथ पाउँछ।</string>
     <string name="share_linux_send">Linux मा पठाउनुहोस्</string>
     <string name="usage_five">५ घण्टा %1$d%% · %2$s मा रिसेट</string>
     <string name="usage_week">साप्ताहिक %1$d%% · %2$s मा रिसेट</string>
@@ -1252,20 +1252,20 @@
     <string name="usage_resets_line">%1$s रिसेट हुन्छ (%2$s)</string>
     <string name="usage_auto_heading">स्वतः का अरू एजेन्टहरू</string>
     <string name="usage_not_said">कति बाँकी छ भन्दैन</string>
-    <string name="check_title">Buddy जाँच</string>
-    <string name="check_info">Buddy को हरेक भाग अहिले जाँच्छ र बिग्रिएको कुरा कसरी ठीक गर्ने भन्छ</string>
+    <string name="check_title">Eddie जाँच</string>
+    <string name="check_info">Eddie को हरेक भाग अहिले जाँच्छ र बिग्रिएको कुरा कसरी ठीक गर्ने भन्छ</string>
     <string name="check_running">जाँच गर्दै…</string>
     <string name="check_all_ok">सबै ठीक छ</string>
     <string name="check_notifications">सूचना पहुँच</string>
     <string name="check_notifications_bad">तपाईंका सूचना नियमहरूलाई यो चाहिन्छ, र यो बन्द छ।</string>
     <string name="check_battery">ब्याट्री अप्टिमाइजेसन</string>
-    <string name="check_battery_bad">Buddy का लागि अन छ: Android ले यसलाई ब्याकग्राउन्डमा रोक्न सक्छ, र तालिका अनुसारका काम नचल्न सक्छन्।</string>
-    <string name="check_linux">Buddy को Linux</string>
+    <string name="check_battery_bad">Eddie का लागि अन छ: Android ले यसलाई ब्याकग्राउन्डमा रोक्न सक्छ, र तालिका अनुसारका काम नचल्न सक्छन्।</string>
+    <string name="check_linux">Eddie को Linux</string>
     <string name="check_linux_ok">%1$.1f सेकेन्डमा सुरु हुन्छ</string>
     <string name="check_linux_bad">सुरु हुँदैन: %1$s</string>
     <string name="check_linux_missing">अझै इन्स्टल भएको छैन। सेटिङमा तयार गर्नुहोस्।</string>
-    <string name="check_helper">Buddy को सहायक</string>
-    <string name="check_helper_bad">Linux मा Buddy को यो संस्करणभन्दा पुरानो प्रति छ।</string>
+    <string name="check_helper">Eddie को सहायक</string>
+    <string name="check_helper_bad">Linux मा Eddie को यो संस्करणभन्दा पुरानो प्रति छ।</string>
     <string name="check_server">फोन टूल सर्भर</string>
     <string name="check_server_bad">127.0.0.1:%1$d मा जवाफ दिइरहेको छैन।</string>
     <string name="check_agent_version">संस्करण %1$s</string>
@@ -1308,12 +1308,12 @@
     <string name="chat_earlier_gone">अघिल्ला सन्देशहरू अब राखिँदैनन्: एउटा च्याटले पछिल्ला %1$d मात्र राख्छ।</string>
     <string name="rules_recheck">फेरि जाँच गर्नुहोस्</string>
     <string name="setup_help">सहायता</string>
-    <string name="setup_help_info">GitHub मा Buddy को प्रयोगकर्ता गाइड। Buddy कसरी चल्छ भनेर तपाईं कुनै पनि एजेन्टलाई सोध्न पनि सक्नुहुन्छ।</string>
+    <string name="setup_help_info">GitHub मा Eddie को प्रयोगकर्ता गाइड। Eddie कसरी चल्छ भनेर तपाईं कुनै पनि एजेन्टलाई सोध्न पनि सक्नुहुन्छ।</string>
     <string name="signin_api_key">बरु API की प्रयोग गर्नुहोस्</string>
     <string name="signin_api_base_bad">https:// (वा यही फोन वा आफ्नै नेटवर्कमा http://) बाट सुरु हुने ठेगाना हाल्नुहोस्</string>
     <string name="account_plan_api_key_at">%1$s मा चल्छ</string>
     <string name="models_via">%2$s मार्फत %1$s</string>
-    <string name="signin_api_keys">Buddy मा सेभ गरिएका सेवाहरू</string>
+    <string name="signin_api_keys">Eddie मा सेभ गरिएका सेवाहरू</string>
     <string name="api_keys_add">सेवा थप्नुहोस्</string>
     <string name="api_keys_use">यो सेवा प्रयोग गर्नुहोस्</string>
     <string name="api_keys_use_info">बन्द: की सेभ नै रहन्छ, तर कुनै च्याट वा एजेन्टले प्रयोग गर्दैन।</string>
@@ -1328,13 +1328,13 @@
     <string name="search_messages">सन्देशहरू: %1$d</string>
     <string name="mcp_title">MCP सर्भरहरू</string>
     <string name="mcp_row_none">तपाईंका आफ्नै सर्भरका टूलहरू</string>
-    <string name="mcp_intro">आफ्नै MCP सर्भरहरू जोड्नुहोस्, र हरेक एजेन्टले फोनका टूलहरूसँगै तिनका टूलहरू पाउँछ। सर्भरमा यसको ठेगानाद्वारा, इन्टरनेट वा आफ्नै नेटवर्कबाट पुगिन्छ। कीहरू यो फोनमा इन्क्रिप्ट गरेर राखिन्छन् र एजेन्टहरूसम्म कहिल्यै पुग्दैनन्: Buddy ले हरेक कलमा थप्छ।</string>
+    <string name="mcp_intro">आफ्नै MCP सर्भरहरू जोड्नुहोस्, र हरेक एजेन्टले फोनका टूलहरूसँगै तिनका टूलहरू पाउँछ। सर्भरमा यसको ठेगानाद्वारा, इन्टरनेट वा आफ्नै नेटवर्कबाट पुगिन्छ। कीहरू यो फोनमा इन्क्रिप्ट गरेर राखिन्छन् र एजेन्टहरूसम्म कहिल्यै पुग्दैनन्: Eddie ले हरेक कलमा थप्छ।</string>
     <string name="mcp_none">अझै कुनै सर्भर छैन।</string>
     <string name="mcp_add">सर्भर थप्नुहोस्</string>
     <string name="mcp_import">सूची आयात गर्नुहोस्</string>
     <string name="mcp_export">सूची कपी गर्नुहोस्</string>
     <string name="mcp_exported">कीहरू बिना कपी भयो।</string>
-    <string name="mcp_note">यी टूलहरू तपाईंको फोनबाहिर चल्छन्, त्यसैले Buddy का स्वीकृति कार्डहरूले तिनलाई समेट्दैनन्: विश्वास गर्ने सर्भर मात्र थप्नुहोस्। सूचना नियम चल्दा यिनको प्रयोग हुँदैन।</string>
+    <string name="mcp_note">यी टूलहरू तपाईंको फोनबाहिर चल्छन्, त्यसैले Eddie का स्वीकृति कार्डहरूले तिनलाई समेट्दैनन्: विश्वास गर्ने सर्भर मात्र थप्नुहोस्। सूचना नियम चल्दा यिनको प्रयोग हुँदैन।</string>
     <string name="mcp_name_hint">नाम (अक्षर र अङ्क)</string>
     <string name="mcp_url_hint">ठेगाना (https://…/mcp)</string>
     <string name="mcp_key_hint">की वा टोकन (ऐच्छिक)</string>
@@ -1384,7 +1384,7 @@
     <string name="skills_title">स्किलहरू</string>
     <string name="skills_row_none">एजेन्टहरूले साझा गर्ने निर्देशनहरू</string>
     <string name="skills_intro">स्किलहरू भनेका कुनै प्रकारको कामका लागि एजेन्टले पालना गर्ने निर्देशन हुन्: लेखन शैली, चेकलिस्ट, कुनै एपका चरणहरू। काम मिल्दा, वा सन्देश बक्समा / टाइप गरेर छान्दा Claude Code, Codex र OpenCode ले यिनको प्रयोग गर्छन्। यी SKILL.md ढाँचामा हुन्छन्, त्यसैले Claude वा ChatGPT का स्किलहरू पनि यहाँ चल्छन्।</string>
-    <string name="skills_need_linux">स्किलहरू Buddy को Linux मा रहन्छन्: पहिले एजेन्ट सेटअप गर्नुहोस्।</string>
+    <string name="skills_need_linux">स्किलहरू Eddie को Linux मा रहन्छन्: पहिले एजेन्ट सेटअप गर्नुहोस्।</string>
     <string name="skills_none">अझै कुनै स्किल छैन।</string>
     <string name="skills_import">आयात गर्नुहोस्</string>
     <string name="skills_write">लेख्नुहोस्</string>
@@ -1399,7 +1399,7 @@
     <string name="skills_need_all">विवरण र निर्देशनहरू थप्नुहोस्।</string>
     <string name="skills_added">/%1$s थपियो।</string>
     <string name="skills_need_name">यसलाई नाम दिनुहोस्।</string>
-    <string name="skills_buddys">यो स्किल Buddy सँगै आउँछ र Buddy सँगै अपडेट हुन्छ।</string>
+    <string name="skills_buddys">यो स्किल Eddie सँगै आउँछ र Eddie सँगै अपडेट हुन्छ।</string>
     <string name="skills_use">यो स्किल प्रयोग गर्नुहोस्</string>
     <string name="skills_use_info">बन्द: यो सेभ नै रहन्छ, तर कुनै एजेन्टले यो पाउँदैन।</string>
     <string name="skills_off">बन्द</string>
@@ -1409,7 +1409,7 @@
     <string name="skills_exists">%1$s नामको स्किल पहिल्यै छ।</string>
     <string name="skills_bad_file">त्यो स्किल होइन: यसलाई नामसहितको SKILL.md चाहिन्छ।</string>
     <string name="skills_slash_none">त्यो नामको स्किल छैन। स्किल थप्न ट्याप गर्नुहोस्।</string>
-    <string name="github_intro">Linux टूलहरूका लागि GitHub मा साइन इन गर्नुहोस्: Buddy ले आफ्नो Linux मा git र GitHub CLI इन्स्टल गर्छ, तिनलाई तपाईंको खातामा साइन इन गर्छ, र git लाई तपाईंको नाम र निजी noreply इमेलमा सेट गर्छ।</string>
+    <string name="github_intro">Linux टूलहरूका लागि GitHub मा साइन इन गर्नुहोस्: Eddie ले आफ्नो Linux मा git र GitHub CLI इन्स्टल गर्छ, तिनलाई तपाईंको खातामा साइन इन गर्छ, र git लाई तपाईंको नाम र निजी noreply इमेलमा सेट गर्छ।</string>
     <string name="github_risk">त्यसपछि Linux टूलहरू भएका च्याटका एजेन्टहरूले तपाईंको खाताबाट clone, commit र push गर्न, र issue तथा pull request खोल्न सक्छन्। तिनलाई push वा पोस्ट गर्ने कुनै पनि कुराअघि पहिले तपाईंलाई सोध्न भनिएको छ।</string>
     <string name="github_sign_in">GitHub बाट साइन इन गर्नुहोस्</string>
     <string name="github_installing">git र GitHub CLI इन्स्टल गर्दै…</string>
@@ -1421,24 +1421,24 @@
     <string name="github_signed_in">\@%1$s को रूपमा साइन इन भयो</string>
     <string name="github_signed_in_info">Linux टूलहरू भएका च्याटका एजेन्टहरूले यो खातासँग git र gh प्रयोग गर्न सक्छन्।</string>
     <string name="github_sign_out_title">GitHub बाट साइन आउट गर्ने?</string>
-    <string name="github_sign_out_text">Buddy को Linux मा भएका git र GitHub CLI ले तपाईंको खाताको पहुँच गुमाउँछन्।</string>
+    <string name="github_sign_out_text">Eddie को Linux मा भएका git र GitHub CLI ले तपाईंको खाताको पहुँच गुमाउँछन्।</string>
     <string name="backup_title">ब्याकअप र सार्ने</string>
     <string name="backup_row">तपाईंका च्याट र सेटिङ एउटै फाइलमा</string>
-    <string name="backup_intro">तपाईंका च्याट, सेटिङ, नियम, तस्बिर, स्किल, एजेन्टका प्रोजेक्ट र हरेक कुराकानीबाट तिनले राखेका कुरा Downloads/Buddy मा एउटा फाइलमा सेभ गर्छ। यहीँ वा अर्को फोनमा रिस्टोर गर्नुहोस्।</string>
+    <string name="backup_intro">तपाईंका च्याट, सेटिङ, नियम, तस्बिर, स्किल, एजेन्टका प्रोजेक्ट र हरेक कुराकानीबाट तिनले राखेका कुरा Downloads/Eddie मा एउटा फाइलमा सेभ गर्छ। यहीँ वा अर्को फोनमा रिस्टोर गर्नुहोस्।</string>
     <string name="backup_left_out">साइन इन र API कीहरू यसमा हुँदैनन्: रिस्टोरपछि फेरि साइन इन गरेर कीहरू थप्नुहोस्। प्रोजेक्टहरूले आफ्ना बिल्ड फोल्डरहरू छोड्छन्।</string>
     <string name="backup_now">अहिले ब्याकअप गर्नुहोस्</string>
     <string name="backup_restore">ब्याकअपबाट रिस्टोर गर्नुहोस्</string>
     <string name="backup_restore_title">यो ब्याकअप रिस्टोर गर्ने?</string>
-    <string name="backup_restore_text">यो फोनका तपाईंका च्याट र सेटिङ ब्याकअपकाले बदलिन्छन्। सकिएपछि Buddy फेरि सुरु हुन्छ।</string>
+    <string name="backup_restore_text">यो फोनका तपाईंका च्याट र सेटिङ ब्याकअपकाले बदलिन्छन्। सकिएपछि Eddie फेरि सुरु हुन्छ।</string>
     <string name="backup_making">ब्याकअप गर्दै… (प्रोजेक्टहरूमा केही समय लाग्न सक्छ)</string>
     <string name="backup_restoring">रिस्टोर गर्दै…</string>
-    <string name="backup_made">Downloads/Buddy/%1$s मा सेभ भयो।</string>
-    <string name="backup_restored">रिस्टोर भयो। Buddy अब फेरि सुरु हुन्छ।</string>
-    <string name="backup_restored_no_linux">तपाईंका च्याट र सेटिङ रिस्टोर भए। यसको Linux भाग (स्किल, प्रोजेक्ट, एजेन्टका रेकर्ड) लाई Buddy को Linux चाहिन्छ: एजेन्ट सेटअप गरेर फेरि रिस्टोर गर्नुहोस्। Buddy अब फेरि सुरु हुन्छ।</string>
+    <string name="backup_made">Downloads/Eddie/%1$s मा सेभ भयो।</string>
+    <string name="backup_restored">रिस्टोर भयो। Eddie अब फेरि सुरु हुन्छ।</string>
+    <string name="backup_restored_no_linux">तपाईंका च्याट र सेटिङ रिस्टोर भए। यसको Linux भाग (स्किल, प्रोजेक्ट, एजेन्टका रेकर्ड) लाई Eddie को Linux चाहिन्छ: एजेन्ट सेटअप गरेर फेरि रिस्टोर गर्नुहोस्। Eddie अब फेरि सुरु हुन्छ।</string>
     <string name="backup_failed">काम गरेन: %1$s</string>
-    <string name="backup_not_one">त्यो फाइल Buddy ब्याकअप होइन।</string>
+    <string name="backup_not_one">त्यो फाइल Eddie ब्याकअप होइन।</string>
     <string name="chat_incognito">इन्कग्निटो</string>
-    <string name="chat_incognito_info">Buddy फेरि सुरु हुँदा यो च्याट, यसको एजेन्टले राखेका कुरासहित मेटिन्छ।</string>
+    <string name="chat_incognito_info">Eddie फेरि सुरु हुँदा यो च्याट, यसको एजेन्टले राखेका कुरासहित मेटिन्छ।</string>
     <string name="chat_linux_files_keep">च्याटपछि पनि Linux टूलहरूमा पठाइएका फाइलहरू राख्नुहोस्</string>
     <string name="chat_linux_files_keep_info">च्याट मेटिँदा, तिनीहरू सँगै मेटिनुको सट्टा ~/.buddy/work/incoming मा सर्छन्</string>
     <string name="chat_lite">लाइट मोड</string>
@@ -1452,12 +1452,12 @@
     <string name="hub_compacted">कुराकानी छोट्याइयो: %1$s → %2$s टोकन</string>
     <string name="signin_api_models_none">सेवाले कुनै मोडेलको सूची दिएन।</string>
     <string name="setup_step_signin_api_key">वा आफ्नै API की वा मोडेल सर्भर प्रयोग गर्नुहोस्: सेटिङ → एजेन्ट र मोडेलहरू → जडान थप्नुहोस्।</string>
-    <string name="setup_step_signin_others">%1$s तपाईंको पूर्वनिर्धारित एजेन्ट हो, तर यी तयार छन्: %2$s। तीमध्ये एउटालाई पूर्वनिर्धारित बनाउनुहोस् र Buddy तुरुन्तै चल्छ।</string>
+    <string name="setup_step_signin_others">%1$s तपाईंको पूर्वनिर्धारित एजेन्ट हो, तर यी तयार छन्: %2$s। तीमध्ये एउटालाई पूर्वनिर्धारित बनाउनुहोस् र Eddie तुरुन्तै चल्छ।</string>
     <string name="setup_switch_default">पूर्वनिर्धारित बदल्नुहोस्</string>
     <string name="setup_switch_default_title">पूर्वनिर्धारित एजेन्ट</string>
-    <string name="signin_api_key_on">%1$s Buddy मा सेभ गरिएका सेवाहरूमा चल्छ: च्याटको मोडेल सूचीमा मोडेल छान्नुहोस्, वा सेटिङ → एजेन्ट र मोडेलहरू मा यसको पूर्वनिर्धारित।</string>
-    <string name="signin_api_key_on_plan">च्याटहरूले Buddy मा सेभ गरिएका सेवाका मोडेलहरू पनि प्रयोग गर्न सक्छन् (च्याटको मोडेल सूचीमा छान्नुहोस्)। आवाज र प्लानका अरू सुविधाहरूले तपाईंको प्लान प्रयोग गर्छन्।</string>
-    <string name="signin_services_also">%1$s च्याटहरूले Buddy मा सेभ गरिएका सेवाका मोडेलहरू पनि प्रयोग गर्न सक्छन्: च्याटको मोडेल सूचीमा छान्नुहोस्।</string>
+    <string name="signin_api_key_on">%1$s Eddie मा सेभ गरिएका सेवाहरूमा चल्छ: च्याटको मोडेल सूचीमा मोडेल छान्नुहोस्, वा सेटिङ → एजेन्ट र मोडेलहरू मा यसको पूर्वनिर्धारित।</string>
+    <string name="signin_api_key_on_plan">च्याटहरूले Eddie मा सेभ गरिएका सेवाका मोडेलहरू पनि प्रयोग गर्न सक्छन् (च्याटको मोडेल सूचीमा छान्नुहोस्)। आवाज र प्लानका अरू सुविधाहरूले तपाईंको प्लान प्रयोग गर्छन्।</string>
+    <string name="signin_services_also">%1$s च्याटहरूले Eddie मा सेभ गरिएका सेवाका मोडेलहरू पनि प्रयोग गर्न सक्छन्: च्याटको मोडेल सूचीमा छान्नुहोस्।</string>
     <string name="fdroid_download_note">यी F-Droid बाट होइन, तिनका निर्माताबाट आउँछन्, त्यसैले F-Droid ले तिनलाई जाँचेको छैन।</string>
     <string name="api_keys_local_info">आफ्नै सर्भर (Ollama, LM Studio, llama.cpp) का लागि: API की खाली छोड्नुहोस्। PC मा, localhost को सट्टा Wi-Fi मा त्यसको ठेगाना राख्नुहोस्, जस्तै http://192.168.1.20:11434/v1।</string>
     <string name="main_section_pinned">पिन गरिएका</string>
@@ -1477,7 +1477,7 @@
     <string name="chat_rename_hint">खाली: यसको पहिलो सन्देश</string>
     <string name="chat_rename_save">सेभ गर्नुहोस्</string>
     <string name="onphone_title">यो फोनका मोडेलहरू</string>
-    <string name="onphone_intro">मोडेल डाउनलोड गर्नुहोस् र Buddy ले यसलाई फोनमै चलाउँछ: फोनबाट केही बाहिर जाँदैन, र इन्टरनेट बिना चल्छ। साना मोडेलले सजिला अनुरोध (ब्याट्री, टाइमर, एपमा छिटो हेराइ) सम्हाल्छन् र लामा काममा गल्ती गर्छन्। OpenCode च्याटको मोडेल मेनुमा, यो फोनमा अन्तर्गत छान्नुहोस्; ती च्याटले लाइट मोड प्रयोग गर्छन्।</string>
+    <string name="onphone_intro">मोडेल डाउनलोड गर्नुहोस् र Eddie ले यसलाई फोनमै चलाउँछ: फोनबाट केही बाहिर जाँदैन, र इन्टरनेट बिना चल्छ। साना मोडेलले सजिला अनुरोध (ब्याट्री, टाइमर, एपमा छिटो हेराइ) सम्हाल्छन् र लामा काममा गल्ती गर्छन्। OpenCode च्याटको मोडेल मेनुमा, यो फोनमा अन्तर्गत छान्नुहोस्; ती च्याटले लाइट मोड प्रयोग गर्छन्।</string>
     <string name="onphone_runs_on">यसमा चल्छ</string>
     <string name="onphone_dev_auto">स्वतः</string>
     <string name="onphone_dev_npu">NPU</string>
@@ -1538,7 +1538,7 @@
     <string name="preload_now">प्रिलोड गर्नुहोस्</string>
     <string name="preload_again">फेरि</string>
     <string name="preload_problem">प्रिलोड पूरा भएन: %1$s</string>
-    <string name="preload_auto">स्क्रिन बन्द भएर फोन चार्ज हुँदा Buddy ले आफैं पनि प्रिलोड गर्छ।</string>
+    <string name="preload_auto">स्क्रिन बन्द भएर फोन चार्ज हुँदा Eddie ले आफैं पनि प्रिलोड गर्छ।</string>
     <string name="ready_tokens">%2$s मध्ये %1$s टोकन</string>
     <string name="ready_takeover">तपाईं जुनसुकै बेला च्याट सुरु गर्न सक्नुहुन्छ: पहिले त्यसैको काम हुन्छ।</string>
     <string name="ready_busy">मोडेलले अहिले एउटा च्याटमा जवाफ दिँदैछ।</string>
@@ -1584,10 +1584,10 @@
     <string name="onphone_delete_part">डाउनलोड भएको भाग हटाउनुहोस् (%1$s)</string>
     <string name="onphone_delete_title">%s हटाउने?</string>
     <string name="onphone_delete_text">यो फोनबाट मेटिन्छ। तपाईं जुनसुकै बेला फेरि डाउनलोड गर्न सक्नुहुन्छ।</string>
-    <string name="onphone_source">इन्जिन GitHub बाट llama.cpp को आधिकारिक Android बिल्ड (%s) हो; मोडेलहरू Hugging Face बाट आउँछन्। Buddy ले हरेक डाउनलोड यसको चेकसमसँग जाँच्छ।</string>
+    <string name="onphone_source">इन्जिन GitHub बाट llama.cpp को आधिकारिक Android बिल्ड (%s) हो; मोडेलहरू Hugging Face बाट आउँछन्। Eddie ले हरेक डाउनलोड यसको चेकसमसँग जाँच्छ।</string>
     <string name="onphone_service">यो फोनमा</string>
     <string name="onphone_note_gemma_e2b">Google को। Snapdragon NPU मा छिटो: सजिला, एक चरणका अनुरोधका लागि।</string>
-    <string name="onphone_note_gemma_e2b_buddy">Buddy का लाइट टूलहरूसँग फोन चलाउन प्रशिक्षित Gemma 4 E2B: तपाईंका एपहरूमा कामका लागि।</string>
+    <string name="onphone_note_gemma_e2b_buddy">Eddie का लाइट टूलहरूसँग फोन चलाउन प्रशिक्षित Gemma 4 E2B: तपाईंका एपहरूमा कामका लागि।</string>
     <string name="onphone_note_gemma_e4b">Google को। ठूलो र E2B भन्दा करिब आधा गतिको। धेरै खाली मेमोरी चाहिन्छ।</string>
     <string name="onphone_note_qwen_2b">Alibaba को। सबैभन्दा सानो डाउनलोड, र जवाफ दिन सबैभन्दा छिटो।</string>
     <string name="onphone_free_title">मेमोरी खाली गर्नुहोस्</string>
@@ -1598,7 +1598,7 @@
     <string name="onphone_untested_title">यो फोनमा %1$s चलाएर हेर्ने?</string>
     <string name="onphone_untested_chip">अहिलेसम्म Snapdragon 8 Gen 3 भएका फोनमा मात्र चलाएर हेरिएको छ। यो फोनको चिपमा सुरु नहुन वा ढिलो चल्न सक्छ। चलाएर हेर्नुभयो भने, कस्तो भयो GitHub मा हामीलाई भन्नुहोस्।</string>
     <string name="onphone_untested_memory">अहिलेसम्म 16 GB मेमोरी भएका फोनमा मात्र चलाएर हेरिएको छ। त्योभन्दा कममा सुरु नहुन वा ढिलो चल्न सक्छ। चलाएर हेर्नुभयो भने, कस्तो भयो GitHub मा हामीलाई भन्नुहोस्।</string>
-    <string name="onphone_note_qwen4">Alibaba को। अरूभन्दा धेरै ठूलो र ढिलो, एप बनाउने जस्ता लामा कामका लागि। Buddy कै इन्जिनमा चल्छ।</string>
+    <string name="onphone_note_qwen4">Alibaba को। अरूभन्दा धेरै ठूलो र ढिलो, एप बनाउने जस्ता लामा कामका लागि। Eddie कै इन्जिनमा चल्छ।</string>
     <string name="onphone_note_qwen_4b">Alibaba को। ठूलो र 2B भन्दा करिब आधा गतिको।</string>
     <string name="hub_still_reading_phone">अझै काम गर्दै… यो फोनको मोडेललाई केही समय चाहिन्छ, विशेषगरी पहिलो जवाफमा।</string>
     <string name="onphone_too_hot">फोन अहिले मोडेल चलाउन धेरै तातो छ। केही मिनेट चिसो हुन दिनुहोस्, अनि फेरि प्रयास गर्नुहोस्।</string>
@@ -1623,7 +1623,7 @@
     <string name="tool_share">सेयर</string>
     <string name="tool_share_info">पाठ वा फाइलसहित Android को सेयर विकल्प खोल्छ</string>
     <string name="tool_save_to_downloads">डाउनलोडमा सेभ गर्नुहोस्</string>
-    <string name="tool_save_to_downloads_info">Buddy को Linux बाट फाइल तपाईंको Downloads फोल्डरमा कपी गर्छ</string>
+    <string name="tool_save_to_downloads_info">Eddie को Linux बाट फाइल तपाईंको Downloads फोल्डरमा कपी गर्छ</string>
     <string name="tool_device_status">फोनको स्थिति</string>
     <string name="tool_device_status_info">ब्याट्री, नेटवर्क, मिति र समय, खाली भण्डारण</string>
     <string name="tool_notifications">सूचनाहरू पढ्नुहोस्</string>
@@ -1639,7 +1639,7 @@
     <string name="tool_media">मिडिया नियन्त्रण</string>
     <string name="tool_media_info">सङ्गीत र भिडियो बजाउँछ, रोक्छ वा छोड्छ</string>
     <string name="tool_clipboard_read">क्लिपबोर्ड पढ्नुहोस्</string>
-    <string name="tool_clipboard_read_info">तपाईंले पछिल्लो पटक कपी गरेको पढ्छ; Buddy ले हरेक पटक सोध्छ</string>
+    <string name="tool_clipboard_read_info">तपाईंले पछिल्लो पटक कपी गरेको पढ्छ; Eddie ले हरेक पटक सोध्छ</string>
     <string name="tool_clipboard_write">क्लिपबोर्डमा कपी गर्नुहोस्</string>
     <string name="tool_clipboard_write_info">तपाईंलाई पेस्ट गर्न क्लिपबोर्डमा पाठ राख्छ</string>
     <string name="tool_set_alarm">अलार्म राख्नुहोस्</string>
@@ -1692,7 +1692,7 @@
     <string name="setup_face_too_big">त्यो एनिमेसन 16 MB भन्दा ठूलो छ, त्यसैले बबलले स्थिर तस्बिरको रूपमा देखाउँछ।</string>
     <string name="routines_title">रुटिनहरू</string>
     <string name="shortcut_talk">बोल्नुहोस्</string>
-    <string name="shortcut_talk_long">Buddy सँग बोल्नुहोस्</string>
+    <string name="shortcut_talk_long">Eddie सँग बोल्नुहोस्</string>
     <string name="shortcut_bubble">बबल</string>
     <string name="shortcut_bubble_long">बबल देखाउनुहोस्</string>
     <string name="hub_tool_routine">रुटिनहरू हेर्दै</string>
@@ -1726,23 +1726,23 @@
     <string name="computers_title">एजेन्टहरूले काम गर्न सक्ने कम्प्युटरहरू</string>
     <string name="computers_intro">एजेन्टहरूले तपाईंले टर्मिनलमा गरेजस्तै SSH मार्फत तपाईंका आफ्नै कम्प्युटरमा कमान्ड चलाउँछन्। कमान्डहरू पहिले कार्डमा देखिन्छन्।</string>
     <string name="computers_mode_each">हरेक कमान्डअघि सोध्छ</string>
-    <string name="computers_remove_text">एजेन्टहरू अब त्यहाँ पुग्न सक्दैनन्। तपाईंले त्यहाँबाट नहटाएसम्म Buddy को की यसको authorized_keys मा रहन्छ।</string>
+    <string name="computers_remove_text">एजेन्टहरू अब त्यहाँ पुग्न सक्दैनन्। तपाईंले त्यहाँबाट नहटाएसम्म Eddie को की यसको authorized_keys मा रहन्छ।</string>
     <string name="computers_add">कम्प्युटर थप्नुहोस्</string>
-    <string name="computers_need_linux">कम्प्युटर थप्न Buddy का Linux टूलहरू चाहिन्छन्: पहिले सेटिङमा इन्स्टल गर्नुहोस्।</string>
+    <string name="computers_need_linux">कम्प्युटर थप्न Eddie का Linux टूलहरू चाहिन्छन्: पहिले सेटिङमा इन्स्टल गर्नुहोस्।</string>
     <string name="computers_name">नाम</string>
     <string name="computers_name_default">मेरो PC</string>
     <string name="computers_host">ठेगाना (Tailscale नाम वा IP)</string>
     <string name="computers_user">त्यो कम्प्युटरको प्रयोगकर्ता</string>
     <string name="computers_port">SSH पोर्ट</string>
     <string name="computers_key_info">यो लाइन कम्प्युटरको ~/.ssh/authorized_keys मा थप्नुहोस् (Windows मा: OpenSSH Server अन गर्नुहोस्, अनि तपाईंको प्रयोगकर्ता फोल्डरमा उही फाइल, वा एडमिन खाताका लागि administrators_authorized_keys):</string>
-    <string name="computers_key_making">Buddy को की बनाउँदै…</string>
-    <string name="computers_key_failed">Buddy ले आफ्नो की बनाउन सकेन: %1$s</string>
+    <string name="computers_key_making">Eddie को की बनाउँदै…</string>
+    <string name="computers_key_failed">Eddie ले आफ्नो की बनाउन सकेन: %1$s</string>
     <string name="computers_copy_key">की कपी गर्नुहोस्</string>
     <string name="computers_key_copied">की कपी भयो</string>
     <string name="computers_check_add">जाँचेर थप्नुहोस्</string>
     <string name="computers_fill_in">नाम, ठेगाना र प्रयोगकर्ता भर्नुहोस्।</string>
-    <string name="computers_checking">कम्प्युटरले Buddy लाई भित्र आउन दिन्छ कि जाँच गर्दै…</string>
-    <string name="computers_check_failed">यसले Buddy लाई भित्र आउन दिएन:\n%1$s</string>
+    <string name="computers_checking">कम्प्युटरले Eddie लाई भित्र आउन दिन्छ कि जाँच गर्दै…</string>
+    <string name="computers_check_failed">यसले Eddie लाई भित्र आउन दिएन:\n%1$s</string>
     <string name="computers_added">%1$s थपियो</string>
     <string name="tools_card_computer">%1$s मा चलाउने:\n%2$s</string>
     <string name="activity_computer">%1$s मा</string>
@@ -1757,7 +1757,7 @@
     <string name="cmd_sheet_ended">यो च्याटले अहिले काम गरिरहेको छैन।</string>
     <string name="cmd_sheet_processes">%1$s अन्तर्गत चलिरहेका</string>
     <string name="cmd_sheet_loading">हेर्दै…</string>
-    <string name="cmd_sheet_no_agent">%1$s अहिले Buddy को Linux मा चलिरहेको छैन।</string>
+    <string name="cmd_sheet_no_agent">%1$s अहिले Eddie को Linux मा चलिरहेको छैन।</string>
     <string name="cmd_sheet_none">अहिले %1$s अन्तर्गत केही चलिरहेको छैन।</string>
     <string name="cmd_sheet_proc_line">pid %1$d · %2$s देखि चलिरहेको · CPU %3$s</string>
     <string name="cmd_sheet_proc_line_idle">pid %1$d · %2$s देखि चलिरहेको</string>
@@ -1767,10 +1767,10 @@
     <string name="cmd_sheet_stop_title">यो प्रोसेस रोक्ने?</string>
     <string name="cmd_sheet_stop_text">यो र यसले सुरु गरेका कुरा रोकिन्छन्। %1$s काम गरिरहन्छ र यो असफल भएको देख्छ।</string>
     <string name="walk_button">नभएका कुरा सेटअप गर्नुहोस् (%1$d)</string>
-    <string name="walk_step">%1$s (%3$d मध्ये %2$d): अनुमति दिएर Buddy मा फर्किनुहोस्</string>
+    <string name="walk_step">%1$s (%3$d मध्ये %2$d): अनुमति दिएर Eddie मा फर्किनुहोस्</string>
     <string name="walk_all_set">सबै तयार</string>
     <string name="walk_left_title">अझै बाँकी</string>
-    <string name="walk_left_text">यी अझै बन्द छन्: %1$s। Buddy यिनबिना पनि चल्छ, तर कम सुविधासहित।</string>
+    <string name="walk_left_text">यी अझै बन्द छन्: %1$s। Eddie यिनबिना पनि चल्छ, तर कम सुविधासहित।</string>
     <string name="walk_again">फेरि एकपटक हेर्नुहोस्</string>
     <string name="walk_notify">सूचनाहरू</string>
     <string name="walk_exact">अलार्म र रिमाइन्डरहरू</string>
@@ -1788,9 +1788,9 @@
     <string name="schedule_events_info">यीमध्ये कुनै भएमा पनि सन्देश पठाइन्छ, कम्तीमा १० मिनेटको फरकमा।</string>
     <string name="schedule_wifi_any">जुनसुकै नेटवर्क</string>
     <string name="schedule_wifi_location">नेटवर्क छान्न स्थानलाई अनुमति दिनुहोस्: Android ले स्थान पहुँच भएका एपलाई मात्र Wi-Fi नाम देखाउँछ।</string>
-    <string name="schedule_wifi_named_note">यसका लागि ब्याकग्राउन्ड मोड चाहिन्छ। त्यो नभए, Buddy खुला नहुँदा Android ले नेटवर्कको नाम लुकाउँछ र यो चल्दैन।</string>
+    <string name="schedule_wifi_named_note">यसका लागि ब्याकग्राउन्ड मोड चाहिन्छ। त्यो नभए, Eddie खुला नहुँदा Android ले नेटवर्कको नाम लुकाउँछ र यो चल्दैन।</string>
     <string name="schedule_bt_any">जुनसुकै डिभाइस</string>
-    <string name="schedule_bt_allow">नजिकका डिभाइसलाई अनुमति दिनुहोस्: Android ले यसैबाट मात्र Buddy लाई ब्लुटुथ डिभाइसबारे बताउँछ।</string>
+    <string name="schedule_bt_allow">नजिकका डिभाइसलाई अनुमति दिनुहोस्: Android ले यसैबाट मात्र Eddie लाई ब्लुटुथ डिभाइसबारे बताउँछ।</string>
     <string name="schedule_bt_none">पेयर गरिएका डिभाइस छैनन्।</string>
     <string name="schedule_unlock_from">सबैभन्दा चाँडो समय</string>
     <string name="schedule_unlock_from_info">यो समयअघिको अनलक गनिँदैन, त्यसैले राति फोन हेर्दा दिनको काम खर्च हुँदैन।</string>
@@ -1845,7 +1845,7 @@
     <string name="agents_add">जडान थप्नुहोस्</string>
     <string name="agents_installed">इन्स्टल भएका एजेन्टहरू</string>
     <string name="agents_not_installed">%1$s, इन्स्टल भएको छैन</string>
-    <string name="agents_installed_info">यी Buddy भित्र चल्ने एजेन्टहरूका आफ्नै प्रोग्राम हुन्। त्यसैले तपाईंका Claude र ChatGPT प्लान यहाँ चल्छन्।</string>
+    <string name="agents_installed_info">यी Eddie भित्र चल्ने एजेन्टहरूका आफ्नै प्रोग्राम हुन्। त्यसैले तपाईंका Claude र ChatGPT प्लान यहाँ चल्छन्।</string>
     <string name="agents_installed_hint">एजेन्टलाई इन्स्टल, साइन इन, अपडेट गर्न वा हटाउन त्यसमा ट्याप गर्नुहोस्।</string>
     <string name="agents_more">थप</string>
     <string name="agents_github_none">जोडिएको छैन</string>
@@ -1868,7 +1868,7 @@
     <string name="conn_fact_opencode_account">खाता र साइन इन चाहिँदैन: OpenCode इन्स्टल भएपछि चल्छन्।</string>
     <string name="conn_fact_opencode_privacy">केही निःशुल्क मोडेलले तपाईंले पठाएको कुरा राख्छन् र मोडेल सुधार्न प्रयोग गर्छन्। कुन-कुन भनेर OpenCode को Zen पेजले बताउँछ।</string>
     <string name="conn_agy_free">Antigravity को निःशुल्क प्लान</string>
-    <string name="conn_fact_agy_get">Google को $0 प्लान, हरेक हप्ता भरिने कोटासहित। Buddy कै प्रयोगमा करिब 300 अनुरोधपछि रोकियो र करिब एक हप्तापछि फर्कियो। कोटा Google ले तोक्छ र बदल्न सक्छ।</string>
+    <string name="conn_fact_agy_get">Google को $0 प्लान, हरेक हप्ता भरिने कोटासहित। Eddie कै प्रयोगमा करिब 300 अनुरोधपछि रोकियो र करिब एक हप्तापछि फर्कियो। कोटा Google ले तोक्छ र बदल्न सक्छ।</string>
     <string name="conn_fact_agy_account">तपाईं Google खाताबाट साइन इन गर्नुहुन्छ।</string>
     <string name="conn_fact_agy_privacy">Google ले तपाईंले पठाएको कुरा आफ्ना उत्पादन सुधार्न प्रयोग गर्छ, र Google का मानिसहरूले पढ्न सक्छन्। गोप्य कुरा नपठाउनुहोस्।</string>
     <string name="conn_google_sub">Google बाट साइन इन गर्नुहोस्</string>
@@ -1903,7 +1903,7 @@
     <string name="conn_signed_in">साइन इन भयो</string>
     <string name="conn_ready">तयार</string>
     <string name="conn_add_foot">प्लानमा साइन इन गर्दा, त्यसको एजेन्ट छैन भने पहिले इन्स्टल हुन्छ।</string>
-    <string name="conn_keys_lead">प्रयोग अनुसार बिल गर्ने सेवाको की, कीकै खातामा। Buddy ले कीहरू फोनमा इन्क्रिप्ट गरेर राख्छ, र एजेन्टहरूले कहिल्यै देख्दैनन्।</string>
+    <string name="conn_keys_lead">प्रयोग अनुसार बिल गर्ने सेवाको की, कीकै खातामा। Eddie ले कीहरू फोनमा इन्क्रिप्ट गरेर राख्छ, र एजेन्टहरूले कहिल्यै देख्दैनन्।</string>
     <string name="conn_keys_many">एउटै कीमा धेरै मोडेल</string>
     <string name="conn_keys_makers">मोडेल बनाउने कम्पनीबाटै</string>
     <string name="conn_keys_fast">छिटो</string>
@@ -1925,18 +1925,18 @@
     <string name="conn_servers_yours">तपाईंका सर्भरहरू</string>
     <string name="conn_servers_title">तपाईंको आफ्नै मोडेल सर्भर</string>
     <string name="conn_servers_what">OpenAI को ढाँचा बोल्ने कुनै पनि सर्भर: %1$s र अरू।</string>
-    <string name="conn_servers_address">यसको ठेगाना हाल्नुहोस् र Buddy ले यसले दिने मोडेलहरू लोड गर्छ। कम्प्युटरको सर्भरका लागि, त्यो localhost होइन, तपाईंको नेटवर्कमा कम्प्युटरको ठेगाना हो।</string>
+    <string name="conn_servers_address">यसको ठेगाना हाल्नुहोस् र Eddie ले यसले दिने मोडेलहरू लोड गर्छ। कम्प्युटरको सर्भरका लागि, त्यो localhost होइन, तपाईंको नेटवर्कमा कम्प्युटरको ठेगाना हो।</string>
     <string name="conn_servers_private">निजी: तपाईंले पठाएको कुरा तपाईंको सर्भरमा जान्छ र तपाईंकै नेटवर्कमा रहन्छ।</string>
     <string name="conn_servers_key">तपाईंको सर्भरले नमागेसम्म की चाहिँदैन।</string>
     <string name="conn_servers_start">यसको सामान्य ठेगाना भरिएको:</string>
     <string name="conn_servers_add">सर्भर थप्नुहोस्</string>
-    <string name="conn_or_choice_info">साइन इन गर्नुहोस् र OpenRouter ले Buddy का लागि छुट्टै की बनाउँछ: कपी गर्नुपर्दैन। वा OpenRouter मा बनाएको की पेस्ट गर्नुहोस्।</string>
+    <string name="conn_or_choice_info">साइन इन गर्नुहोस् र OpenRouter ले Eddie का लागि छुट्टै की बनाउँछ: कपी गर्नुपर्दैन। वा OpenRouter मा बनाएको की पेस्ट गर्नुहोस्।</string>
     <string name="conn_or_sign_in">OpenRouter बाट साइन इन गर्नुहोस्</string>
     <string name="conn_or_paste">की पेस्ट गर्नुहोस्</string>
-    <string name="conn_or_needs_service_title">Buddy को सेवा बन्द छ</string>
+    <string name="conn_or_needs_service_title">Eddie को सेवा बन्द छ</string>
     <string name="conn_or_busy">OpenRouter बाट की लिँदै…</string>
-    <string name="conn_or_page_done">तपाईं Buddy मा फर्कन सक्नुहुन्छ।</string>
-    <string name="conn_or_page_expired">यो साइन इनको म्याद सकियो वा पहिल्यै प्रयोग भयो। Buddy मा फेरि सुरु गर्नुहोस्।</string>
+    <string name="conn_or_page_done">तपाईं Eddie मा फर्कन सक्नुहुन्छ।</string>
+    <string name="conn_or_page_expired">यो साइन इनको म्याद सकियो वा पहिल्यै प्रयोग भयो। Eddie मा फेरि सुरु गर्नुहोस्।</string>
     <string name="conn_or_failed">OpenRouter साइन इन असफल भयो: %1$s</string>
     <string name="conn_or_no_free">OpenRouter ले अहिले कुनै निःशुल्क मोडेल देखाएन, त्यसैले यसका सूचीहरूले सबै मोडेल देखाउँछन्। निःशुल्कहरू “:free” मा सकिन्छन्।</string>
     <string name="conn_status_signed_in">साइन इन भयो</string>
@@ -1948,16 +1948,16 @@
     <string name="conn_status_no_tools">टूल प्रयोग गर्न सक्दैन</string>
     <string name="conn_balance_left">%1$s बाँकी</string>
     <string name="conn_free_left">आज निःशुल्क मोडेलका %1$d अनुरोध बाँकी।</string>
-    <string name="conn_or_own_key">OpenRouter ले Buddy का लागि छुट्टै की बनायो। Buddy को पहुँच हटाउन OpenRouter को Keys पेजमा त्यो मेटाउनुहोस्।</string>
+    <string name="conn_or_own_key">OpenRouter ले Eddie का लागि छुट्टै की बनायो। Eddie को पहुँच हटाउन OpenRouter को Keys पेजमा त्यो मेटाउनुहोस्।</string>
     <string name="conn_checked">जोड्दा जाँचियो</string>
     <string name="conn_checking">जाँच गर्दै…</string>
     <string name="conn_not_checked">अझै जाँचिएको छैन।</string>
     <string name="conn_check_answers">मोडेलले जवाफ दिन्छ</string>
     <string name="conn_check_tools">यसले टूल कल गर्न सक्छ, त्यसैले फोन चलाउन सक्छ</string>
     <string name="conn_check_tools_failed">भन्दा पनि यसले टूल कल गरेन</string>
-    <string name="conn_no_tools_warning">%1$s ले जवाफ दियो, तर Buddy ले परीक्षण गर्दा टूल कल गर्न सकेन। यसरी यसले फोन चलाउन सक्दैन।</string>
-    <string name="conn_check_fits">Buddy का टूल र निर्देशनहरू (करिब %1$s टोकन) यसको %2$s मेमोरीमा अटाउँछन्। एजेन्टको आफ्नै प्रम्प्ट त्यसमाथि थपिन्छ।</string>
-    <string name="conn_check_fits_not">Buddy का टूल र निर्देशनहरू मात्र (करिब %1$s टोकन) पनि यसको %2$s मेमोरीमा अटाउँदैनन्।</string>
+    <string name="conn_no_tools_warning">%1$s ले जवाफ दियो, तर Eddie ले परीक्षण गर्दा टूल कल गर्न सकेन। यसरी यसले फोन चलाउन सक्दैन।</string>
+    <string name="conn_check_fits">Eddie का टूल र निर्देशनहरू (करिब %1$s टोकन) यसको %2$s मेमोरीमा अटाउँछन्। एजेन्टको आफ्नै प्रम्प्ट त्यसमाथि थपिन्छ।</string>
+    <string name="conn_check_fits_not">Eddie का टूल र निर्देशनहरू मात्र (करिब %1$s टोकन) पनि यसको %2$s मेमोरीमा अटाउँदैनन्।</string>
     <string name="conn_check_no_model">जाँच गर्ने कुनै मोडेल यसले देखाउँदैन।</string>
     <string name="conn_check_no_call">यसले टूल कल गर्नुको सट्टा शब्दमा जवाफ दियो।</string>
     <string name="conn_checked_how">%1$s, %2$s ले सोध्ने तरिकाले, %3$s</string>
@@ -1986,7 +1986,7 @@
     <string name="signin_pi_paste_hint">पेजले देखाउने कोड</string>
     <string name="signin_pi_send_code">कोड पठाउनुहोस्</string>
     <string name="signin_pi_enter_code">यो कोड पेजमा हाल्नुहोस् (खोल्दा कपी हुन्छ):</string>
-    <string name="signin_pi_copy_code">पेजमा साइन इन गर्नुहोस्, अनि त्यसले देखाउने कोड कपी गरेर फर्किनुहोस्: बाँकी Buddy ले गर्छ।</string>
+    <string name="signin_pi_copy_code">पेजमा साइन इन गर्नुहोस्, अनि त्यसले देखाउने कोड कपी गरेर फर्किनुहोस्: बाँकी Eddie ले गर्छ।</string>
     <string name="signin_pi_checking">जाँच गर्दै…</string>
     <string name="signin_pi_signed_in">Pi %1$s बाट साइन इन भयो</string>
     <string name="signin_pi_failed">साइन इन भएन:\n%1$s</string>
@@ -1994,10 +1994,10 @@
     <string name="chat_attach_big_to_linux">संलग्न गर्न धेरै ठूलो: बरु यो च्याटका Linux टूलहरूमा पठाउँदै। पुगेपछि, फाइलहरू (च्याट विकल्पहरू) मा हेर्नुहोस्।</string>
     <string name="chat_attach_in_linux">Linux टूलहरूमा</string>
     <string name="files_title">फाइलहरू</string>
-    <string name="files_row_info">Buddy को Linux मा के छ: जुनसुकै आकारका फाइल अपलोड गर्नुहोस्, खोल्नुहोस्, सेयर वा मेटाउनुहोस्</string>
-    <string name="chat_files_row">Buddy को Linux मा प्रोजेक्ट र यो च्याटका फाइलहरू</string>
+    <string name="files_row_info">Eddie को Linux मा के छ: जुनसुकै आकारका फाइल अपलोड गर्नुहोस्, खोल्नुहोस्, सेयर वा मेटाउनुहोस्</string>
+    <string name="chat_files_row">Eddie को Linux मा प्रोजेक्ट र यो च्याटका फाइलहरू</string>
     <string name="chat_files_row_size">प्रोजेक्ट र यो च्याटका फाइलहरू · यो च्याटमा %1$s पठाइयो</string>
-    <string name="files_intro">Buddy को Linux मा के छ, जहाँ Linux टूलहरू भएका एजेन्टहरूले काम गर्छन्। तिनका लागि फोल्डरमा फाइल अपलोड गर्नुहोस्, वा तिनले बनाएको कुरा निकाल्नुहोस्।</string>
+    <string name="files_intro">Eddie को Linux मा के छ, जहाँ Linux टूलहरू भएका एजेन्टहरूले काम गर्छन्। तिनका लागि फोल्डरमा फाइल अपलोड गर्नुहोस्, वा तिनले बनाएको कुरा निकाल्नुहोस्।</string>
     <string name="files_projects">कार्यक्षेत्र</string>
     <string name="files_projects_info">एजेन्टहरूले काम गर्ने ठाउँ, हरेक प्रोजेक्टको एउटा फोल्डर</string>
     <string name="files_projects_shared_info">प्रोजेक्ट फोल्डर नभएका सबै च्याटजस्तै, यो च्याटले यहाँ काम गर्छ</string>
@@ -2048,11 +2048,11 @@
     <string name="files_show_more">थप देखाउनुहोस् (%1$d बाँकी)</string>
     <string name="files_list_failed">यो फोल्डर देखाउन सकिँदैन: %1$s</string>
     <string name="files_link">%1$s को लिङ्क</string>
-    <string name="files_link_info">Buddy को Linux भित्र बनाइएको लिङ्क। Buddy ले यहाँ लिङ्कहरू कहिल्यै खोल्दैन वा पछ्याउँदैन: यसले देखाउने ठाउँ यी फोल्डरबाहिर हुन सक्छ।</string>
+    <string name="files_link_info">Eddie को Linux भित्र बनाइएको लिङ्क। Eddie ले यहाँ लिङ्कहरू कहिल्यै खोल्दैन वा पछ्याउँदैन: यसले देखाउने ठाउँ यी फोल्डरबाहिर हुन सक्छ।</string>
     <string name="files_open">खोल्नुहोस्</string>
     <string name="files_share">सेयर गर्नुहोस्</string>
     <string name="files_save">डाउनलोडमा सेभ गर्नुहोस्</string>
-    <string name="files_apk_install">Buddy ले एप इन्स्टल गर्न सक्दैन। यो एप इन्स्टल गर्न, यसलाई आफ्नो फोनको फाइल एपमा Downloads/Buddy बाट खोल्नुहोस्।</string>
+    <string name="files_apk_install">Eddie ले एप इन्स्टल गर्न सक्दैन। यो एप इन्स्टल गर्न, यसलाई आफ्नो फोनको फाइल एपमा Downloads/Eddie बाट खोल्नुहोस्।</string>
     <string name="files_show_downloads">डाउनलोडमा देखाउनुहोस्</string>
     <string name="files_rename">नाम बदल्नुहोस्</string>
     <string name="files_delete">मेटाउनुहोस्</string>
@@ -2076,8 +2076,8 @@
     <string name="files_delete_failed">सबै मेटाउन सकिएन। %1$s</string>
     <string name="files_saving">%1$s लाई डाउनलोडमा सेभ गर्दै… %2$s</string>
     <plurals name="files_saved_many">
-        <item quantity="one">%1$d फाइल Downloads/Buddy मा सेभ भयो।</item>
-        <item quantity="other">%1$d फाइलहरू Downloads/Buddy मा सेभ भए।</item>
+        <item quantity="one">%1$d फाइल Downloads/Eddie मा सेभ भयो।</item>
+        <item quantity="other">%1$d फाइलहरू Downloads/Eddie मा सेभ भए।</item>
     </plurals>
     <string name="files_save_failed">%1$s सेभ गर्न सकिएन: %2$s</string>
     <string name="files_rename_failed">%1$s को नाम बदल्न सकिएन: %2$s</string>
@@ -2156,7 +2156,7 @@
     <string name="team_card_change">टिम बदल्ने?</string>
     <string name="hub_tool_team_start">टिम प्रस्ताव गर्दै</string>
     <string name="tool_team_start">टिम सुरु गर्नुहोस्</string>
-    <string name="tool_team_start_info">च्याटको एजेन्टले तपाईंले मागेअनुसार Buddy को टिम सेटअप खोल्छ; तपाईंले त्यहाँ टिम सुरु गर्नुहोस् ट्याप गरेपछि टिम सुरु हुन्छ</string>
+    <string name="tool_team_start_info">च्याटको एजेन्टले तपाईंले मागेअनुसार Eddie को टिम सेटअप खोल्छ; तपाईंले त्यहाँ टिम सुरु गर्नुहोस् ट्याप गरेपछि टिम सुरु हुन्छ</string>
     <string name="team_card_add">%2$s मा %1$s थप्ने</string>
     <string name="team_card_remove">%1$s हटाउने</string>
     <string name="team_note_renamed">%1$s अब %2$s हो</string>
@@ -2215,16 +2215,16 @@
     <string name="signin_opencode_signed_in">OpenCode मा साइन इन भयो: %1$s</string>
     <string name="signin_opencode_account_note">तपाईंको OpenCode खाताले तपाईंको Go प्लानका मोडेल, र तपाईंको खातामा बिल हुने Zen का मोडेल ल्याउँछ। ती मोडेल मेनुमा थपिन्छन्। OpenCode Console मा तपाईंको संस्थाका निर्देशन, स्किल र टूलहरू पनि सँगै आउँछन्।</string>
     <string name="signin_opencode_needs_update">साइन इन गर्न OpenCode 2.3 वा नयाँ चाहिन्छ। पहिले अपडेट जाँच गर्नुहोस्।</string>
-    <string name="signin_approve_opencode">पेजमा %1$s देखिएको जाँच गर्नुहोस्, अनि स्वीकृत गर्नुहोस्। Buddy आफैं फर्किन्छ।</string>
-    <string name="signin_remote_opencode">जुनसुकै डिभाइसमा तलको लिङ्क खोल्नुहोस्, OpenCode मा साइन इन गर्नुहोस् र कोड स्वीकृत गर्नुहोस्। Buddy ले आफैं पूरा गर्छ।</string>
+    <string name="signin_approve_opencode">पेजमा %1$s देखिएको जाँच गर्नुहोस्, अनि स्वीकृत गर्नुहोस्। Eddie आफैं फर्किन्छ।</string>
+    <string name="signin_remote_opencode">जुनसुकै डिभाइसमा तलको लिङ्क खोल्नुहोस्, OpenCode मा साइन इन गर्नुहोस् र कोड स्वीकृत गर्नुहोस्। Eddie ले आफैं पूरा गर्छ।</string>
     <string name="signin_opencode_sign_out">OpenCode बाट साइन आउट गर्नुहोस्</string>
     <string name="signin_opencode_sign_out_title">OpenCode बाट साइन आउट गर्ने?</string>
-    <string name="signin_opencode_sign_out_text">तपाईंले फेरि साइन इन नगरेसम्म Zen का मोडेल, र Go की बिनाका Go का मोडेल Buddy मा चल्दैनन्। निःशुल्क मोडेलहरू रहन्छन्। यसले टर्मिनलमा थपिएको OpenCode खाता पनि हटाउँछ।</string>
+    <string name="signin_opencode_sign_out_text">तपाईंले फेरि साइन इन नगरेसम्म Zen का मोडेल, र Go की बिनाका Go का मोडेल Eddie मा चल्दैनन्। निःशुल्क मोडेलहरू रहन्छन्। यसले टर्मिनलमा थपिएको OpenCode खाता पनि हटाउँछ।</string>
     <string name="signin_opencode_sign_out_failed">साइन आउट पूरा भएन। %1$s</string>
     <string name="go_key_add">OpenCode Go की थप्नुहोस्</string>
     <string name="go_key_change">OpenCode Go की बदल्नुहोस्</string>
     <string name="go_key_title">OpenCode Go की</string>
-    <string name="go_key_info">आफ्नो OpenCode Console बाट API की पेस्ट गर्नुहोस्। Buddy ले यो OpenCode लाई दिन्छ, जसले यसलाई Buddy को Linux मा राख्छ: Go का मोडेलहरू OpenCode मार्फत मात्र चल्छन्। Buddy ले कुनै प्रति राख्दैन, र ब्याकअपमा यो समावेश हुँदैन।</string>
+    <string name="go_key_info">आफ्नो OpenCode Console बाट API की पेस्ट गर्नुहोस्। Eddie ले यो OpenCode लाई दिन्छ, जसले यसलाई Eddie को Linux मा राख्छ: Go का मोडेलहरू OpenCode मार्फत मात्र चल्छन्। Eddie ले कुनै प्रति राख्दैन, र ब्याकअपमा यो समावेश हुँदैन।</string>
     <string name="go_key_hint">तपाईंको OpenCode की</string>
     <string name="go_key_wrong">त्यो की जस्तो देखिँदैन।</string>
     <string name="go_key_saving">OpenCode लाई की दिँदै…</string>
@@ -2234,7 +2234,7 @@
     <string name="go_key_on">OpenCode Go की सेभ भयो।</string>
     <string name="go_key_remove">की हटाउनुहोस्</string>
     <string name="go_key_remove_title">OpenCode Go की हटाउने?</string>
-    <string name="go_key_remove_text">Buddy ले आफ्नो की OpenCode बाट निकाल्छ। त्यसपछि Go का मोडेलहरूलाई तपाईंको OpenCode खाता वा टर्मिनलमा थपिएको Go की चाहिन्छ।</string>
+    <string name="go_key_remove_text">Eddie ले आफ्नो की OpenCode बाट निकाल्छ। त्यसपछि Go का मोडेलहरूलाई तपाईंको OpenCode खाता वा टर्मिनलमा थपिएको Go की चाहिन्छ।</string>
     <string name="go_key_remove_failed">OpenCode ले की हटाएन। %1$s</string>
     <string name="go_key_removed">OpenCode Go की हटाइयो।</string>
     <string name="conn_opencode_go">OpenCode Go</string>
@@ -2242,12 +2242,12 @@
     <string name="conn_opencode_account_in">OpenCode खाता साइन इन भयो</string>
     <string name="models_opencode_zen">OpenCode Zen (तपाईंको खातामा बिल हुने)</string>
     <string name="agents_opencode_account">OpenCode खाता</string>
-    <string name="backup_opencode_left_out">OpenCode का च्याट रेकर्डहरू यसमा छैनन्: Buddy ले तिनबाट OpenCode का साइन इन निकाल्न सकेन।</string>
-    <string name="backup_opencode_kept">OpenCode का च्याट रेकर्डहरू रिस्टोर भएनन्: Buddy ले तिनबाट साइन इन निकाल्न सकेन। OpenCode इन्स्टल गरेर फेरि रिस्टोर गर्नुहोस्।</string>
-    <string name="backup_opencode_not_restored">OpenCode का च्याट रेकर्डहरू रिस्टोर भएनन्: Buddy ले तिनबाट साइन इन निकालेर यो फोनकै राख्न सकेन।</string>
+    <string name="backup_opencode_left_out">OpenCode का च्याट रेकर्डहरू यसमा छैनन्: Eddie ले तिनबाट OpenCode का साइन इन निकाल्न सकेन।</string>
+    <string name="backup_opencode_kept">OpenCode का च्याट रेकर्डहरू रिस्टोर भएनन्: Eddie ले तिनबाट साइन इन निकाल्न सकेन। OpenCode इन्स्टल गरेर फेरि रिस्टोर गर्नुहोस्।</string>
+    <string name="backup_opencode_not_restored">OpenCode का च्याट रेकर्डहरू रिस्टोर भएनन्: Eddie ले तिनबाट साइन इन निकालेर यो फोनकै राख्न सकेन।</string>
     <string name="storage_title">भण्डारण</string>
-    <string name="storage_row">Buddy ले यो फोनमा के राख्छ, र तपाईं के खाली गर्न सक्नुहुन्छ</string>
-    <string name="storage_uses">Buddy ले %1$s प्रयोग गर्छ</string>
+    <string name="storage_row">Eddie ले यो फोनमा के राख्छ, र तपाईं के खाली गर्न सक्नुहुन्छ</string>
+    <string name="storage_uses">Eddie ले %1$s प्रयोग गर्छ</string>
     <string name="storage_free">फोनमा %1$s खाली</string>
     <string name="storage_measuring">नाप्दै… अहिलेसम्म %1$s</string>
     <string name="storage_measuring_short">नाप्दै…</string>
@@ -2265,19 +2265,19 @@
     <string name="storage_caches">डाउनलोड क्यासहरू</string>
     <string name="storage_caches_info">npm, pip र Gradle डाउनलोडहरू। चाहिँदा फेरि डाउनलोड हुन्छन्।</string>
     <string name="storage_tmp">Linux अस्थायी फाइलहरू</string>
-    <string name="storage_tmp_info">Buddy को Linux मा /tmp</string>
+    <string name="storage_tmp_info">Eddie को Linux मा /tmp</string>
     <string name="storage_steps">चरणका तस्बिरहरू</string>
     <string name="storage_steps_info">हरेक च्याटका पछिल्ला ३ कामका लागि चरणहरू हेर्नुहोस् ले देखाउने कुरा</string>
     <string name="storage_backups">ब्याकअपहरू</string>
     <plurals name="storage_backups_count">
-        <item quantity="one">Downloads/Buddy मा %1$d ब्याकअप, माथि गनिएको छैन</item>
-        <item quantity="other">Downloads/Buddy मा %1$d ब्याकअपहरू, माथि गनिएका छैनन्</item>
+        <item quantity="one">Downloads/Eddie मा %1$d ब्याकअप, माथि गनिएको छैन</item>
+        <item quantity="other">Downloads/Eddie मा %1$d ब्याकअपहरू, माथि गनिएका छैनन्</item>
     </plurals>
-    <string name="storage_backups_info">Downloads/Buddy मा, यही फोनमा बनाइएका</string>
+    <string name="storage_backups_info">Downloads/Eddie मा, यही फोनमा बनाइएका</string>
     <string name="storage_backup_delete">यो ब्याकअप मेटाउने?</string>
     <string name="storage_projects_info">प्रोजेक्ट र च्याटका आफ्नै फोल्डरहरू</string>
     <string name="storage_agent_info">प्रोग्राम, सेटिङ र कुराकानीहरू</string>
-    <string name="storage_rest">Buddy को Linux र बाँकी</string>
+    <string name="storage_rest">Eddie को Linux र बाँकी</string>
     <string name="storage_rest_info">एप, यसको Linux, सेटिङ र माथि नदेखाइएका सबै कुरा। यहाँबाट मेटिँदैन।</string>
     <string name="storage_open">खोल्नुहोस्</string>
     <string name="storage_clear">खाली गर्नुहोस्</string>
@@ -2376,7 +2376,7 @@
     <string name="auto_state_no_time">सीमामा पुग्यो, समय दिइएन</string>
     <string name="auto_state_not_set_up">सेटअप भएको छैन</string>
     <string name="auto_sheet_title">स्वतः का एजेन्टहरू</string>
-    <string name="auto_sheet_footer">समयहरू हरेक एजेन्टको आफ्नै सन्देशबाट आउँछन्। समय नदिनेलाई Buddy पर्खँदा हरेक घण्टा फेरि प्रयास गरिन्छ।</string>
+    <string name="auto_sheet_footer">समयहरू हरेक एजेन्टको आफ्नै सन्देशबाट आउँछन्। समय नदिनेलाई Eddie पर्खँदा हरेक घण्टा फेरि प्रयास गरिन्छ।</string>
     <string name="auto_untick_running">%1$s ले अहिलेको काम सक्छ। तपाईंको अर्को सन्देश %2$s मा जान्छ।</string>
     <string name="auto_untick_running_none">%1$s ले अहिलेको काम सक्छ। तपाईंको अर्को सन्देशका लागि अर्को एजेन्टमा टिक लगाउनुहोस्।</string>
     <string name="auto_pick_model">बरु मोडेल छान्नुहोस्</string>
@@ -2384,16 +2384,16 @@
     <string name="auto_chip_waiting">स्वतः · पर्खँदै</string>
     <string name="auto_note_before">स्वतः: %1$s सीमामा पुग्यो, करिब %2$s मा फर्किन्छ। %3$s सँग जारी राख्दै।</string>
     <string name="auto_note_before_no_time">स्वतः: %1$s सीमामा पुग्यो। %2$s सँग जारी राख्दै।</string>
-    <string name="auto_note_all_out">स्वतः: सबै निःशुल्क एजेन्ट सीमामा पुगे। %1$s करिब %2$s मा फर्किन्छ, र त्यसपछि Buddy त्यसैसँग जारी राख्छ।</string>
-    <string name="auto_note_all_out_mixed">स्वतः: सबै निःशुल्क एजेन्ट सीमामा पुगे। %1$s करिब %2$s मा फर्किन्छ, र Buddy ले अरूलाई हरेक घण्टा प्रयास गर्छ। पहिले फर्किनेसँग जारी राख्छ।</string>
-    <string name="auto_note_all_out_hourly">स्वतः: सबै निःशुल्क एजेन्ट सीमामा पुगे। कसैले समय दिएन, त्यसैले Buddy ले हरेक घण्टा प्रयास गर्छ र पहिले फर्किनेसँग जारी राख्छ।</string>
+    <string name="auto_note_all_out">स्वतः: सबै निःशुल्क एजेन्ट सीमामा पुगे। %1$s करिब %2$s मा फर्किन्छ, र त्यसपछि Eddie त्यसैसँग जारी राख्छ।</string>
+    <string name="auto_note_all_out_mixed">स्वतः: सबै निःशुल्क एजेन्ट सीमामा पुगे। %1$s करिब %2$s मा फर्किन्छ, र Eddie ले अरूलाई हरेक घण्टा प्रयास गर्छ। पहिले फर्किनेसँग जारी राख्छ।</string>
+    <string name="auto_note_all_out_hourly">स्वतः: सबै निःशुल्क एजेन्ट सीमामा पुगे। कसैले समय दिएन, त्यसैले Eddie ले हरेक घण्टा प्रयास गर्छ र पहिले फर्किनेसँग जारी राख्छ।</string>
     <string name="auto_note_busy">स्वतः: %1$s अहिले धेरै व्यस्त छ। %2$s सँग जारी राख्दै।</string>
     <string name="auto_note_unavailable">स्वतः: %1$s उपलब्ध छैन। %2$s सँग जारी राख्दै।</string>
     <string name="auto_skip">अर्को</string>
     <string name="auto_skip_desc">अर्को एजेन्टमा जानुहोस्</string>
     <string name="auto_note_skipped">स्वतः: %1$s ले जवाफ दिन ढिलो गर्‍यो, त्यसैले तपाईंले छोड्नुभयो। %2$s सँग जारी राख्दै।</string>
     <string name="auto_note_skipped_after">स्वतः: %1$s ले जवाफ दिन ढिलो गर्‍यो, त्यसैले तपाईंले छोड्नुभयो। %2$s ले त्यहीँबाट जारी राख्छ र यसका चरणहरू दोहोर्‍याउँदैन।</string>
-    <string name="auto_note_all_busy">स्वतः: अहिले सबै निःशुल्क एजेन्ट व्यस्त वा सीमामा छन्। Buddy ले हरेक मिनेट फेरि प्रयास गर्छ र पहिले जवाफ दिनेसँग जारी राख्छ।</string>
+    <string name="auto_note_all_busy">स्वतः: अहिले सबै निःशुल्क एजेन्ट व्यस्त वा सीमामा छन्। Eddie ले हरेक मिनेट फेरि प्रयास गर्छ र पहिले जवाफ दिनेसँग जारी राख्छ।</string>
     <string name="auto_waiting_card">स्वतः ले खाली एजेन्ट पर्खिरहेको छ।</string>
     <string name="auto_last_tried">पछिल्लो प्रयास %1$s।</string>
     <string name="auto_stop_waiting">पर्खन बन्द गर्नुहोस्</string>
@@ -2411,10 +2411,10 @@
     <string name="account_tagline_muse">तपाईंको Meta खाता वा API की प्रयोग गर्छ</string>
     <string name="models_default_vibe">Vibe को पूर्वनिर्धारित मोडेल</string>
     <string name="models_default_muse">Muse Code को पूर्वनिर्धारित मोडेल</string>
-    <string name="setup_step_signin_vibe">आफ्नो Mistral खाताबाट, वा Buddy मा पेस्ट गरिएको Mistral API कीबाट। Mistral को निःशुल्क प्लान पनि चल्छ।</string>
-    <string name="setup_step_signin_muse">आफ्नो Meta खाताबाट (ब्राउजर खुल्छ; त्यहाँ कोड पुष्टि गर्नुहोस्) वा Buddy मा पेस्ट गरिएको Meta API कीबाट।</string>
-    <string name="setup_step_install_vibe">Buddy ले आफ्नै सानो Linux र %1$s डाउनलोड गर्छ (Python सहित करिब 180 MB)।</string>
-    <string name="setup_step_install_muse">Buddy ले आफ्नै सानो Linux र Meta बाट %1$s डाउनलोड गर्छ (करिब 480 MB)।</string>
+    <string name="setup_step_signin_vibe">आफ्नो Mistral खाताबाट, वा Eddie मा पेस्ट गरिएको Mistral API कीबाट। Mistral को निःशुल्क प्लान पनि चल्छ।</string>
+    <string name="setup_step_signin_muse">आफ्नो Meta खाताबाट (ब्राउजर खुल्छ; त्यहाँ कोड पुष्टि गर्नुहोस्) वा Eddie मा पेस्ट गरिएको Meta API कीबाट।</string>
+    <string name="setup_step_install_vibe">Eddie ले आफ्नै सानो Linux र %1$s डाउनलोड गर्छ (Python सहित करिब 180 MB)।</string>
+    <string name="setup_step_install_muse">Eddie ले आफ्नै सानो Linux र Meta बाट %1$s डाउनलोड गर्छ (करिब 480 MB)।</string>
     <string name="agents_on_vibe">तपाईंको Mistral API कीमा</string>
     <string name="agents_on_mistral">तपाईंको Mistral खातामा</string>
     <string name="agents_on_muse">तपाईंको Meta खातामा</string>
@@ -2425,35 +2425,35 @@
     <string name="onboarding_brain_vibe">तपाईंको Mistral खाता वा API की प्रयोग गर्छ (Mistral को निःशुल्क प्लान पनि चल्छ)।</string>
     <string name="onboarding_brain_muse">तपाईंको Meta खाता वा Meta API की प्रयोग गर्छ।</string>
     <string name="onboarding_agent_sign_in_vibe">आफ्नो Mistral खाताबाट साइन इन गर्नुहोस्, वा Mistral API की पेस्ट गर्नुहोस्।</string>
-    <string name="onboarding_agent_sign_in_muse">आफ्नो Meta खाताबाट साइन इन गर्नुहोस्: ब्राउजर खुल्छ; त्यहाँ कोड पुष्टि गर्नुहोस् र Buddy आफैं फर्किन्छ। Meta API की पनि चल्छ।</string>
-    <string name="onboarding_agent_download_vibe">एक पटक करिब 180 MB डाउनलोड हुन्छ (Buddy को Linux, Python र Mistral Vibe)।</string>
-    <string name="onboarding_agent_download_muse">एक पटक करिब 480 MB डाउनलोड हुन्छ (Buddy को Linux र Meta को Muse Code)।</string>
-    <string name="signin_install_sub_vibe">तपाईंको Mistral API कीसहित Buddy भित्र Mistral Vibe चलाउँछ (Mistral को निःशुल्क प्लान पनि चल्छ)।</string>
-    <string name="signin_install_sub_muse">तपाईंको Meta खाता वा Meta API कीसहित Buddy भित्र Meta को Muse Code चलाउँछ।</string>
-    <string name="signin_install_size_vibe">एक पटक करिब 180 MB डाउनलोड हुन्छ: Buddy को Linux, Python र Mistral Vibe। इन्स्टल भएपछि करिब 600 MB लिन्छ। सकेसम्म Wi-Fi प्रयोग गर्नुहोस्।</string>
-    <string name="signin_install_size_muse">एक पटक करिब 480 MB डाउनलोड हुन्छ: Buddy को Linux र Meta को Muse Code। सकेसम्म Wi-Fi प्रयोग गर्नुहोस्।</string>
+    <string name="onboarding_agent_sign_in_muse">आफ्नो Meta खाताबाट साइन इन गर्नुहोस्: ब्राउजर खुल्छ; त्यहाँ कोड पुष्टि गर्नुहोस् र Eddie आफैं फर्किन्छ। Meta API की पनि चल्छ।</string>
+    <string name="onboarding_agent_download_vibe">एक पटक करिब 180 MB डाउनलोड हुन्छ (Eddie को Linux, Python र Mistral Vibe)।</string>
+    <string name="onboarding_agent_download_muse">एक पटक करिब 480 MB डाउनलोड हुन्छ (Eddie को Linux र Meta को Muse Code)।</string>
+    <string name="signin_install_sub_vibe">तपाईंको Mistral API कीसहित Eddie भित्र Mistral Vibe चलाउँछ (Mistral को निःशुल्क प्लान पनि चल्छ)।</string>
+    <string name="signin_install_sub_muse">तपाईंको Meta खाता वा Meta API कीसहित Eddie भित्र Meta को Muse Code चलाउँछ।</string>
+    <string name="signin_install_size_vibe">एक पटक करिब 180 MB डाउनलोड हुन्छ: Eddie को Linux, Python र Mistral Vibe। इन्स्टल भएपछि करिब 600 MB लिन्छ। सकेसम्म Wi-Fi प्रयोग गर्नुहोस्।</string>
+    <string name="signin_install_size_muse">एक पटक करिब 480 MB डाउनलोड हुन्छ: Eddie को Linux र Meta को Muse Code। सकेसम्म Wi-Fi प्रयोग गर्नुहोस्।</string>
     <string name="signin_title_vibe">Mistral Vibe मा साइन इन गर्नुहोस्</string>
-    <string name="signin_sub_vibe">आफ्नो Mistral खाता प्रयोग गर्नुहोस्: ब्राउजर खुल्छ, तपाईं साइन इन गर्नुहुन्छ, र Buddy ले Vibe का लागि API की आफैं लिन्छ। वा आफूले बनाएको की पेस्ट गर्नुहोस्। Mistral को निःशुल्क प्लान पनि चल्छ।</string>
-    <string name="signin_remote_vibe">जुनसुकै डिभाइसमा तलको लिङ्क खोलेर आफ्नो Mistral खातामा साइन इन गर्नुहोस्। Buddy ले आफैं पूरा गर्छ।</string>
-    <string name="signin_approve_vibe">पेजमा आफ्नो Mistral खातामा साइन इन गर्नुहोस्। Buddy ले की लिन्छ र आफैं फर्किन्छ।</string>
+    <string name="signin_sub_vibe">आफ्नो Mistral खाता प्रयोग गर्नुहोस्: ब्राउजर खुल्छ, तपाईं साइन इन गर्नुहुन्छ, र Eddie ले Vibe का लागि API की आफैं लिन्छ। वा आफूले बनाएको की पेस्ट गर्नुहोस्। Mistral को निःशुल्क प्लान पनि चल्छ।</string>
+    <string name="signin_remote_vibe">जुनसुकै डिभाइसमा तलको लिङ्क खोलेर आफ्नो Mistral खातामा साइन इन गर्नुहोस्। Eddie ले आफैं पूरा गर्छ।</string>
+    <string name="signin_approve_vibe">पेजमा आफ्नो Mistral खातामा साइन इन गर्नुहोस्। Eddie ले की लिन्छ र आफैं फर्किन्छ।</string>
     <string name="signin_with_mistral">Mistral बाट साइन इन गर्नुहोस्</string>
     <string name="signin_title_muse">Muse Code मा साइन इन गर्नुहोस्</string>
-    <string name="signin_sub_muse">आफ्नो Meta खाता प्रयोग गर्नुहोस्: ब्राउजर कोडसहित खुल्छ; त्यहाँ पुष्टि गर्नुहोस् र Buddy आफैं फर्किन्छ। वा Meta API की पेस्ट गर्नुहोस्।</string>
+    <string name="signin_sub_muse">आफ्नो Meta खाता प्रयोग गर्नुहोस्: ब्राउजर कोडसहित खुल्छ; त्यहाँ पुष्टि गर्नुहोस् र Eddie आफैं फर्किन्छ। वा Meta API की पेस्ट गर्नुहोस्।</string>
     <string name="signin_with_meta">Meta बाट साइन इन गर्नुहोस्</string>
     <string name="signin_key_change">अर्को की प्रयोग गर्नुहोस्</string>
-    <string name="signin_remote_muse">जुनसुकै डिभाइसमा तलको लिङ्क खोल्नुहोस्, आफ्नो Meta खातामा साइन इन गर्नुहोस् र कोड पुष्टि गर्नुहोस्। Buddy ले आफैं पूरा गर्छ।</string>
+    <string name="signin_remote_muse">जुनसुकै डिभाइसमा तलको लिङ्क खोल्नुहोस्, आफ्नो Meta खातामा साइन इन गर्नुहोस् र कोड पुष्टि गर्नुहोस्। Eddie ले आफैं पूरा गर्छ।</string>
     <string name="signin_key_title_vibe">Mistral API की</string>
     <string name="signin_key_title_muse">Meta API की</string>
-    <string name="signin_key_info_vibe">की लिनुहोस् ले खोल्ने पेजमा की बनाउनुहोस्, कपी गरेर यहाँ पेस्ट गर्नुहोस्। यो Buddy को Linux मा, Vibe कै फाइल (~/.vibe/.env) मा रहन्छ।</string>
-    <string name="signin_key_info_muse">की लिनुहोस् ले खोल्ने पेज (dev.meta.ai) मा की बनाउनुहोस्, कपी गरेर यहाँ पेस्ट गर्नुहोस्। Muse Code ले यसलाई Buddy को Linux (~/.config/muse/auth.json) मा राख्छ।</string>
+    <string name="signin_key_info_vibe">की लिनुहोस् ले खोल्ने पेजमा की बनाउनुहोस्, कपी गरेर यहाँ पेस्ट गर्नुहोस्। यो Eddie को Linux मा, Vibe कै फाइल (~/.vibe/.env) मा रहन्छ।</string>
+    <string name="signin_key_info_muse">की लिनुहोस् ले खोल्ने पेज (dev.meta.ai) मा की बनाउनुहोस्, कपी गरेर यहाँ पेस्ट गर्नुहोस्। Muse Code ले यसलाई Eddie को Linux (~/.config/muse/auth.json) मा राख्छ।</string>
     <string name="signin_key_get">की लिनुहोस्</string>
     <string name="signin_key_hint">की पेस्ट गर्नुहोस्</string>
     <string name="signin_key_wrong">त्यो की जस्तो देखिँदैन। खाली ठाउँ बिना पूरै की पेस्ट गर्नुहोस्।</string>
     <string name="signin_key_busy">पहिले साइन इन पूरा वा रद्द गर्नुहोस्, अनि की सेभ गर्नुहोस्।</string>
     <string name="signin_key_failed">की सेभ भएन:\n%1$s</string>
-    <string name="signin_key_timeout">एक मिनेटभन्दा बढी लाग्यो, त्यसैले Buddy ले रोक्यो।</string>
+    <string name="signin_key_timeout">एक मिनेटभन्दा बढी लाग्यो, त्यसैले Eddie ले रोक्यो।</string>
     <string name="signin_key_saved_vibe">तपाईंको Mistral API कीमा चल्छ। खर्च Mistral मा त्यो कीको प्लानमा भर पर्छ।</string>
-    <string name="signin_vibe_account">तपाईंको Mistral खाताबाट साइन इन भयो: Buddy ले त्यसबाट Vibe का लागि API की लियो। खर्च Mistral मा तपाईंको प्लानमा भर पर्छ।</string>
+    <string name="signin_vibe_account">तपाईंको Mistral खाताबाट साइन इन भयो: Eddie ले त्यसबाट Vibe का लागि API की लियो। खर्च Mistral मा तपाईंको प्लानमा भर पर्छ।</string>
     <string name="signin_key_saved_muse">तपाईंले थपेको Meta API कीमा चल्छ।</string>
     <string name="signin_muse_account">तपाईंको Meta खातामा चल्छ।</string>
     <string name="voice_bar_delete">रेकर्डिङ मेटाउनुहोस्</string>
@@ -2472,16 +2472,16 @@
     <string name="account_tagline_hermes">तपाईंले जोड्ने प्लान वा API की प्रयोग गर्छ</string>
     <string name="models_default_hermes">Hermes को पूर्वनिर्धारित मोडेल</string>
     <string name="setup_step_signin_hermes">आफ्नो ChatGPT वा Claude प्लानबाट साइन इन गर्नुहोस्, वा अर्को प्रदायक वा API की जोड्नुहोस्।</string>
-    <string name="setup_step_install_hermes">Buddy ले आफ्नै सानो Linux र %1$s डाउनलोड गर्छ (Python सहित करिब 210 MB)।</string>
+    <string name="setup_step_install_hermes">Eddie ले आफ्नै सानो Linux र %1$s डाउनलोड गर्छ (Python सहित करिब 210 MB)।</string>
     <string name="onboarding_brain_hermes">तपाईंको ChatGPT वा Claude प्लान, वा API की प्रयोग गर्छ। यसले सिकेको कुरा सम्झन्छ र आफ्नै सीपहरू बनाउँछ।</string>
     <string name="onboarding_agent_sign_in_hermes">आफ्नो ChatGPT वा Claude प्लानबाट साइन इन गर्नुहोस्, वा अर्को प्रदायक वा API की जोड्नुहोस्।</string>
-    <string name="onboarding_agent_download_hermes">एक पटक करिब 210 MB डाउनलोड हुन्छ (Buddy को Linux, Python र Hermes)।</string>
-    <string name="signin_install_sub_hermes">तपाईंले जोड्ने प्रदायकसँग Buddy भित्र Hermes चलाउँछ: तपाईंको ChatGPT वा Claude प्लान, वा API की।</string>
-    <string name="signin_install_size_hermes">एक पटक करिब 210 MB डाउनलोड हुन्छ: Buddy को Linux, Python र Hermes। इन्स्टल भएपछि करिब 450 MB लिन्छ, र इन्स्टल गर्न केही मिनेट लाग्छ। सकेसम्म Wi-Fi प्रयोग गर्नुहोस्।</string>
+    <string name="onboarding_agent_download_hermes">एक पटक करिब 210 MB डाउनलोड हुन्छ (Eddie को Linux, Python र Hermes)।</string>
+    <string name="signin_install_sub_hermes">तपाईंले जोड्ने प्रदायकसँग Eddie भित्र Hermes चलाउँछ: तपाईंको ChatGPT वा Claude प्लान, वा API की।</string>
+    <string name="signin_install_size_hermes">एक पटक करिब 210 MB डाउनलोड हुन्छ: Eddie को Linux, Python र Hermes। इन्स्टल भएपछि करिब 450 MB लिन्छ, र इन्स्टल गर्न केही मिनेट लाग्छ। सकेसम्म Wi-Fi प्रयोग गर्नुहोस्।</string>
     <string name="signin_hermes_ready">Hermes तयार छ</string>
     <string name="signin_hermes_connect_text">Hermes का आफ्नै मोडेल छैनन्। आफ्नो ChatGPT वा Claude प्लानबाट साइन इन गर्नुहोस्, वा API की वा अर्को प्रदायक जोड्नुहोस्, र Hermes ले त्यही प्रयोग गर्छ।</string>
     <string name="signin_hermes_other">अर्को प्रदायक (Hermes को आफ्नै सेटअप)</string>
-    <string name="signin_hermes_sign_out_text">Hermes भित्र जोडिएका सबै प्रदायकबाट साइन आउट हुन्छ, र तिनका API की हटाइन्छन्। यसको मेमोरी, सीप र च्याटहरू रहन्छन्, Buddy मा सेभ गरिएका सेवाहरू पनि।</string>
+    <string name="signin_hermes_sign_out_text">Hermes भित्र जोडिएका सबै प्रदायकबाट साइन आउट हुन्छ, र तिनका API की हटाइन्छन्। यसको मेमोरी, सीप र च्याटहरू रहन्छन्, Eddie मा सेभ गरिएका सेवाहरू पनि।</string>
     <string name="signin_hermes_chatgpt_code">कोडसहित ChatGPT, जुनसुकै डिभाइसमा</string>
     <string name="conn_hermes">तपाईंको प्लान, Hermes मा</string>
     <string name="conn_hermes_sub">ChatGPT, Claude वा Hermes ले काम गर्ने अर्को प्रदायक</string>
@@ -2523,7 +2523,7 @@
     <string name="work_now">अहिले</string>
     <string name="work_other_screen">तत्त्व %1$s तपाईंको स्क्रिनमा छ। यो च्याटले आफ्नै पृष्ठभूमि स्क्रिनमा मात्र ट्याप गर्न सक्छ।</string>
     <string name="work_missing_element">तत्त्व %1$s अब स्क्रिनमा छैन।</string>
-    <string name="work_protected">Buddy को यो भागमा तपाईंले मात्र ट्याप गर्न सक्नुहुन्छ।</string>
+    <string name="work_protected">Eddie को यो भागमा तपाईंले मात्र ट्याप गर्न सक्नुहुन्छ।</string>
     <string name="work_app_missing">त्यो नामको कुनै एप इन्स्टल गरिएको छैन।</string>
     <string name="work_background">पृष्ठभूमिमा सुरु भयो</string>
     <string name="work_repeat">%1$s ×%2$d</string>
@@ -2594,15 +2594,15 @@
     <string name="web_confirm_change">%1$s बाट गरिएको यो परिवर्तनलाई अनुमति दिने हो?</string>
     <string name="web_unchanged">परिवर्तन लागू भएन।</string>
 
-    <!-- ===== Buddy Code: what it runs in the background for ===== -->
+    <!-- ===== Eddie Code: what it runs in the background for ===== -->
 
-    <!-- Buddy Code (the Google Play app) runs in the background only for a reason, and its notification names it: these
-         are the reasons, each a short line; several are joined with a dot. The full Buddy doesn't show them. -->
-    <!-- %1$s = the names of the chats, or of the sessions outside Buddy, that work now. -->
+    <!-- Eddie Code (the Google Play app) runs in the background only for a reason, and its notification names it: these
+         are the reasons, each a short line; several are joined with a dot. The full Eddie doesn't show them. -->
+    <!-- %1$s = the names of the chats, or of the sessions outside Eddie, that work now. -->
     <string name="core_why_run">चल्दै छ: %1$s</string>
     <!-- An approval card or a question waits for the user. -->
     <string name="core_why_card">तपाईंको जवाफ पर्खँदै</string>
-    <!-- The switch core_terminal_switch is on: agents in the user's own terminals (Termux) can use Buddy's phone tools. -->
+    <!-- The switch core_terminal_switch is on: agents in the user's own terminals (Termux) can use Eddie's phone tools. -->
     <string name="core_why_tools">तपाईंका आफ्नै टर्मिनलका लागि फोन टूलहरू अन छन्</string>
     <!-- A scheduled task whose time has come. %1$s = the name of its chat. -->
     <string name="core_why_schedule">तालिका अनुसारको काम: %1$s</string>
@@ -2610,7 +2610,7 @@
     <string name="core_why_rule">सूचना नियम: %1$s</string>
     <!-- A schedule starts on an event of the phone: the charger, Wi-Fi, a Bluetooth device, the first unlock. -->
     <string name="core_why_events">काम सुरु गर्ने घटना पर्खँदै</string>
-    <!-- Settings, Other devices is on: paired devices can open Buddy's page. -->
+    <!-- Settings, Other devices is on: paired devices can open Eddie's page. -->
     <string name="core_why_devices">अरू डिभाइसहरू जोडिन सक्छन्</string>
     <!-- "Phone tools on Tailscale" (setup_tailnet) is on. Tailscale is a name. -->
     <string name="core_why_tailscale">Tailscale मा फोन टूलहरू अन छन्</string>
@@ -2620,71 +2620,71 @@
     <string name="core_why_remote">Remote Control: %1$s</string>
     <!-- The background browser (browser_section) is being downloaded and installed. -->
     <string name="core_why_browser">ब्याकग्राउन्ड ब्राउजर इन्स्टल गर्दै</string>
-    <!-- A backup of Buddy is being made, then one is being restored. -->
+    <!-- A backup of Eddie is being made, then one is being restored. -->
     <string name="core_why_backup">ब्याकअप बनाउँदै</string>
     <string name="core_why_restore">ब्याकअप रिस्टोर गर्दै</string>
-    <!-- Files on their way into Buddy's Linux. Linux is a name. -->
+    <!-- Files on their way into Eddie's Linux. Linux is a name. -->
     <string name="core_why_files_linux">फाइलहरू Linux मा कपी गर्दै</string>
-    <!-- Files copied to the phone's Downloads folder, then files being deleted in Buddy's Files. -->
+    <!-- Files copied to the phone's Downloads folder, then files being deleted in Eddie's Files. -->
     <string name="core_why_files_save">फाइलहरू डाउनलोडमा सेभ गर्दै</string>
     <string name="core_why_files_delete">फाइलहरू मेटाउँदै</string>
-    <!-- A shell runs in Buddy's Terminal. -->
+    <!-- A shell runs in Eddie's Terminal. -->
     <string name="core_why_terminal">टर्मिनल खुला छ</string>
     <!-- The user signs in on a page in the browser. %1$s = an agent or a service, e.g. Codex, GitHub. -->
     <string name="core_why_signin">%1$s मा साइन इन गर्दै</string>
-    <!-- Buddy reads an agent's reply aloud. -->
+    <!-- Eddie reads an agent's reply aloud. -->
     <string name="core_why_speech">जवाफ पढेर सुनाउँदै</string>
     <!-- Nothing is left to do: the notification goes in a few seconds. -->
     <string name="core_why_ending">सकिन लाग्यो</string>
-    <!-- Title of a notification: Android didn't let Buddy go on in the background. Its text names what waits (the lines
-         above, or one of tools_handoff_*, in the full Buddy too). A tap opens Buddy or that step, and the work goes on. -->
+    <!-- Title of a notification: Android didn't let Eddie go on in the background. Its text names what waits (the lines
+         above, or one of tools_handoff_*, in the full Eddie too). A tap opens Eddie or that step, and the work goes on. -->
     <string name="core_continue">जारी राख्न ट्याप गर्नुहोस्</string>
     <!-- Settings, phone tools in your own sessions: a switch under the command to copy. On: the tools work also while
-         Buddy isn't on screen. -->
-    <string name="core_terminal_switch">Buddy खुला नहुँदा पनि</string>
-    <string name="core_terminal_switch_info">त्यसपछि तपाईंका आफ्नै टर्मिनलका एजेन्टहरूले जुनसुकै बेला फोन टूलहरू प्रयोग गर्न सक्छन्। यो अन रहुन्जेल एउटा सूचना देखिइरहन्छ। अफ हुँदा: Buddy खुला वा काम गरिरहेको बेला मात्र तिनले जवाफ पाउँछन्।</string>
+         Eddie isn't on screen. -->
+    <string name="core_terminal_switch">Eddie खुला नहुँदा पनि</string>
+    <string name="core_terminal_switch_info">त्यसपछि तपाईंका आफ्नै टर्मिनलका एजेन्टहरूले जुनसुकै बेला फोन टूलहरू प्रयोग गर्न सक्छन्। यो अन रहुन्जेल एउटा सूचना देखिइरहन्छ। अफ हुँदा: Eddie खुला वा काम गरिरहेको बेला मात्र तिनले जवाफ पाउँछन्।</string>
     <!-- In a chat's schedule, above the button core_battery_allow. -->
-    <string name="core_battery_schedule">Buddy का लागि ब्याट्री अप्टिमाइजेसन अन छ। कामको समयमा Buddy खुला छैन भने, तपाईंले सूचनामा ट्याप नगरेसम्म Android ले त्यसलाई रोक्न सक्छ।</string>
+    <string name="core_battery_schedule">Eddie का लागि ब्याट्री अप्टिमाइजेसन अन छ। कामको समयमा Eddie खुला छैन भने, तपाईंले सूचनामा ट्याप नगरेसम्म Android ले त्यसलाई रोक्न सक्छ।</string>
     <!-- Button: opens Android's own question. -->
     <string name="core_battery_allow">ब्याट्री अप्टिमाइजेसन अफ गर्नुहोस्</string>
     <!-- A sheet when a notification rule is switched on. "Android asks you next" = Android's own question follows. -->
-    <string name="core_battery_rules">Buddy का लागि ब्याट्री अप्टिमाइजेसन अन छ। मिल्ने सूचना आउँदा Buddy खुला छैन भने, तपाईंले सूचनामा ट्याप नगरेसम्म Android ले नियमलाई रोक्न सक्छ। अब Android ले तपाईंलाई सोध्छ।</string>
+    <string name="core_battery_rules">Eddie का लागि ब्याट्री अप्टिमाइजेसन अन छ। मिल्ने सूचना आउँदा Eddie खुला छैन भने, तपाईंले सूचनामा ट्याप नगरेसम्म Android ले नियमलाई रोक्न सक्छ। अब Android ले तपाईंलाई सोध्छ।</string>
 
     <!-- ===== Settings, Storage: the automatic cleanup and its notifications ===== -->
-    <!-- Settings, Storage: a switch. Once a day Buddy clears the download caches of its Linux by itself. -->
+    <!-- Settings, Storage: a switch. Once a day Eddie clears the download caches of its Linux by itself. -->
     <string name="maint_title">स्वचालित सफाइ</string>
     <!-- Under maint_title. npm and pip are programs' names. -->
     <string name="maint_info">दिनको एक पटक npm र pip का डाउनलोडहरू हटाउँछ</string>
     <!-- Under the switch while it is on. %1$s = a size, e.g. 500 MB. npm, pip and Node.js are names. "Compiled files" = what Node.js keeps to start programs faster. -->
-    <string name="maint_details">Buddy मा केही नचलेको बेला, npm र pip का डाउनलोडहरूले मिलेर %1$s भन्दा बढी ठाउँ लिए हटाइन्छन्, र Node.js का कम्पाइल गरिएका फाइलहरू ७ दिनपछि। चाहिँदा प्रोग्रामहरूले फेरि डाउनलोड गर्छन् वा बनाउँछन्। समय Android ले छान्छ।</string>
-    <!-- A switch: a notification when Buddy uses much more storage than before. -->
+    <string name="maint_details">Eddie मा केही नचलेको बेला, npm र pip का डाउनलोडहरूले मिलेर %1$s भन्दा बढी ठाउँ लिए हटाइन्छन्, र Node.js का कम्पाइल गरिएका फाइलहरू ७ दिनपछि। चाहिँदा प्रोग्रामहरूले फेरि डाउनलोड गर्छन् वा बनाउँछन्। समय Android ले छान्छ।</string>
+    <!-- A switch: a notification when Eddie uses much more storage than before. -->
     <string name="maint_growth">छिटो बढ्दा बताउने</string>
     <!-- Under maint_growth. %1$s = a size, 1 GB. -->
-    <string name="maint_rate">Buddy एक दिनमा %1$s भन्दा बढी बढ्दा। करिब हरेक ३ घण्टामा जाँचिन्छ।</string>
+    <string name="maint_rate">Eddie एक दिनमा %1$s भन्दा बढी बढ्दा। करिब हरेक ३ घण्टामा जाँचिन्छ।</string>
     <!-- A switch: a notification when downloads are left after a cleanup. -->
     <string name="maint_residue">के बाँकी छ बताउने</string>
     <!-- Under maint_residue. %1$s = a size, e.g. 250 MB. -->
     <string name="maint_residue_info">सफाइपछि पनि npm र pip का डाउनलोडहरूले %1$s भन्दा बढी ठाउँ लिँदा।</string>
-    <!-- Above a choice of sizes (5 GB, 8 GB...) and maint_off: a notification when Buddy uses more than that. -->
-    <string name="maint_limit">Buddy ले यसभन्दा बढी प्रयोग गर्दा बताउने</string>
+    <!-- Above a choice of sizes (5 GB, 8 GB...) and maint_off: a notification when Eddie uses more than that. -->
+    <string name="maint_limit">Eddie ले यसभन्दा बढी प्रयोग गर्दा बताउने</string>
     <!-- The first choice under maint_limit: no notification. Short. -->
     <string name="maint_off">बन्द</string>
     <!-- In place of the list of cleanups, before the first one. -->
     <string name="maint_empty">अहिलेसम्म सफाइ भएको छैन।</string>
-    <!-- A notification. %1$s = what Buddy uses, %2$s = the size picked under maint_limit. -->
-    <string name="maint_alert">Buddy ले %1$s प्रयोग गर्छ, तपाईंले तोकेको %2$s भन्दा बढी।</string>
+    <!-- A notification. %1$s = what Eddie uses, %2$s = the size picked under maint_limit. -->
+    <string name="maint_alert">Eddie ले %1$s प्रयोग गर्छ, तपाईंले तोकेको %2$s भन्दा बढी।</string>
     <!-- The switch maint_title couldn't be turned on. -->
     <string name="maint_failed">अन गर्न सकिएन: Android ले दैनिक काम स्वीकार गरेन।</string>
     <!-- A notification. %1$s = a size, %2$s = a time, e.g. 3 hr. -->
-    <string name="maint_grew">Buddy %2$s मा %1$s बढ्यो।</string>
+    <string name="maint_grew">Eddie %2$s मा %1$s बढ्यो।</string>
     <!-- A notification after a cleanup. %1$s = a size. -->
     <string name="maint_left">npm र pip का डाउनलोडहरूले अझै %1$s लिन्छन्।</string>
     <!-- Beside the switches above when their notifications can't show. -->
     <string name="maint_blocked">भण्डारणका सूचनाहरू Android को सेटिङमा बन्द छन्।</string>
     <!-- In the list of cleanups, after its date: it didn't run, or stopped, and is tried again later. -->
-    <string name="maint_defer">सारियो: Buddy व्यस्त थियो</string>
-    <!-- Under maint_read, when Buddy's growth in a day isn't known. -->
-    <string name="maint_gap">अघिल्लो जाँच धेरै अघि भएकाले Buddy कति छिटो बढ्दै छ भन्न सकिँदैन।</string>
-    <!-- Before a date and the size Buddy had then: the last time it was measured. -->
+    <string name="maint_defer">सारियो: Eddie व्यस्त थियो</string>
+    <!-- Under maint_read, when Eddie's growth in a day isn't known. -->
+    <string name="maint_gap">अघिल्लो जाँच धेरै अघि भएकाले Eddie कति छिटो बढ्दै छ भन्न सकिँदैन।</string>
+    <!-- Before a date and the size Eddie had then: the last time it was measured. -->
     <string name="maint_read">अघिल्लो जाँच</string>
 </resources>

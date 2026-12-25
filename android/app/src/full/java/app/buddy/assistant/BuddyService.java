@@ -40,6 +40,8 @@ public class BuddyService extends ScreenService {
     void connected() {
         bubble.show();
         bubble.setLocked(keyguardLocked());
+        EddieService.start(this); // the server now learns that it may operate the phone
+        EddieEdge.refresh(this);
         // Restoring a pending card can expand the panel. It must already know whether the phone is locked.
         BuddyCore.get().connected(this);
         PhoneControl.changed();

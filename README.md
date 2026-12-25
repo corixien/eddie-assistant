@@ -15,9 +15,9 @@ Android (fork of [Buddy](https://github.com/ghorbelhamdi/buddy-android)) and a L
 | --- | --- |
 | `server/` | Eddie selbst: Chat, Gehirn, Erinnerungen, Wächter, Anrufe, Tresor und Browser |
 | `desktop/` | PC-App (Windows): Figur am Rand, kleiner Chat, große App, PC-Bedienung; kann selbst Server sein |
-| `android/` | Handy-App auf Basis von Buddy |
+| `android/` | Handy-App auf Basis von Buddy, siehe [docs/HANDY.md](docs/HANDY.md) |
 | `shared/` | Protokoll zwischen Server und Apps |
-| `install/` | Einrichtung eines Linux-Servers |
+| `install/` | Einrichtung eines Linux-Servers, Bau der Handy-App |
 
 ## Schnell ausprobieren (PC als Server)
 

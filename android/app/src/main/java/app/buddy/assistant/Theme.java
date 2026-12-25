@@ -14,7 +14,7 @@ import android.view.Window;
 final class Theme {
     static final String[][] ACCENTS = {
             {"#D97757", "Coral"}, {"#4F8BFF", "Ocean"}, {"#3FB98A", "Mint"},
-            {"#9A7CFF", "Violet"}, {"#E5678F", "Rose"}, {"#E0A43A", "Amber"},
+            {"#8B6CFF", "Violet"}, {"#E5678F", "Rose"}, {"#E0A43A", "Amber"},
     };
     static final String[][] SURFACES = {{"warm", "Warm"}, {"neutral", "Neutral"}, {"black", "Black"}};
     static final String[][] MODES = {{"system", "System"}, {"light", "Light"}, {"dark", "Dark"}};
@@ -68,7 +68,7 @@ final class Theme {
             // Buddy 3: soft layered surfaces (BG < CARD < CARD2); NAV is the floating nav pill
             switch (surface) {
                 case "neutral":
-                    set(0xFF121212, 0xFF1D1D1C, 0xFF2A2A29, 0xFF242423, 0xFF0B0B0B);
+                    set(0xFF0A0A0B, 0xFF141416, 0xFF202024, 0xFF18181B, 0xFF040405);
                     break;
                 case "black":
                     set(0xFF000000, 0xFF151413, 0xFF262420, 0xFF1C1B19, 0xFF000000);
@@ -76,18 +76,18 @@ final class Theme {
                 default: // warm, the original tone
                     set(0xFF121110, 0xFF1D1B19, 0xFF2A2724, 0xFF24221F, 0xFF0F0E0D);
             }
-            Ui.TEXT = 0xFFF3EFE8;
-            Ui.TEXT2 = 0xFFC9C3B9;
-            Ui.MUTED = 0xFFA39D93;
+            Ui.TEXT = 0xFFEDEDEE;
+            Ui.TEXT2 = 0xFFC4C4CA;
+            Ui.MUTED = 0xFF8F8F97;
             Ui.OK = 0xFF5CC08A;
             Ui.ERR = 0xFFF0A090;
             Ui.USER = blend(accent, Ui.BG, 0.32f);
         } else {
-            if ("neutral".equals(surface)) set(0xFFF4F4F3, 0xFFFFFFFF, 0xFFEAEAE8, 0xFFFFFFFF, 0xFF1C1C1C);
+            if ("neutral".equals(surface)) set(0xFFF7F7F8, 0xFFFFFFFF, 0xFFEBEBEF, 0xFFFFFFFF, 0xFF1C1C1F);
             else set(0xFFF6F2EC, 0xFFFFFFFF, 0xFFEEE7DE, 0xFFFFFFFF, 0xFF24211E);
-            Ui.TEXT = 0xFF1F1B17;
-            Ui.TEXT2 = 0xFF4A443D;
-            Ui.MUTED = 0xFF6B635A;
+            Ui.TEXT = 0xFF18181B;
+            Ui.TEXT2 = 0xFF45454C;
+            Ui.MUTED = 0xFF66666E;
             Ui.OK = 0xFF2F9E66;
             Ui.ERR = 0xFFC5483A;
             Ui.USER = blend(accent, Ui.CARD, 0.22f);

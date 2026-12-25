@@ -503,7 +503,7 @@ final class Prefs {
 
     /** Whether the floating bubble is shown. When off, it still appears for approval cards. */
     static boolean bubbleEnabled(Context c) {
-        return sp(c).getBoolean("bubble", true);
+        return sp(c).getBoolean("bubble", false); // Eddie has his own handle (EddieEdge)
     }
 
     static void setBubbleEnabled(Context c, boolean on) {
@@ -723,7 +723,7 @@ final class Prefs {
         if (android.os.Build.VERSION.SDK_INT >= 31 && accentFromWallpaper(c)) { // (the check here too: for lint)
             return c.getColor(android.R.color.system_accent1_500) | 0xFF000000;
         }
-        return sp(c).getInt("accent", 0xFFD97757);
+        return sp(c).getInt("accent", 0xFF8B6CFF);
     }
 
     static void setAccent(Context c, int color) {
@@ -777,7 +777,7 @@ final class Prefs {
 
     /** Surface style: "warm", "neutral" or "black" (black applies in dark mode only). */
     static String surface(Context c) {
-        return sp(c).getString("surface", "warm");
+        return sp(c).getString("surface", "neutral");
     }
 
     static void setSurface(Context c, String s) {

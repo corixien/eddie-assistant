@@ -34,10 +34,10 @@ final class Edition {
      * Buddy's apps (Ids.ours): their windows are off-limits to agents, none may be allowed without asking, and their
      * calls never pause the phone. Buddy Code's and Buddy MCP's count too, as they can be installed beside this one.
      */
-    static final String[] OWN_APPS = {"app.buddy.assistant", "app.buddy.code", "app.buddy.mcp"};
+    static final String[] OWN_APPS = {"app.eddie.assistant", "app.buddy.code", "app.buddy.mcp"};
 
     /** The one of them with the chats the screen's agents answer in: they may bring the user back to it (open_app). */
-    static final String CHAT_APP = "app.buddy.assistant";
+    static final String CHAT_APP = "app.eddie.assistant";
 
     /**
      * CoreService runs only while something needs it, with a notification that says what (CoreService.Why). Not here:
@@ -63,8 +63,8 @@ final class Edition {
     static final String MSG_MARK = "User message from the Buddy bubble:";
 
     /** What Help opens. */
-    static final String GUIDE_URL = Ui.REPO + "/blob/main/docs/GUIDE.md";
-    static final String PRIVACY_URL = Ui.REPO + "/blob/main/docs/PRIVACY.md";
+    static final String GUIDE_URL = Ui.REPO + "/blob/main/docs/HANDY.md";
+    static final String PRIVACY_URL = Ui.REPO + "/blob/main/docs/SICHERHEIT.md";
     /** Where reports of a reply go: only Buddy Code has them. */
     static final String REPORT_URL = null;
 

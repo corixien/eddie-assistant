@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The texts only the full Buddy shows (app/src/full), from app/src/main/res/values-ko/strings.xml. -->
+<!-- The texts only the full Eddie shows (app/src/full), from app/src/main/res/values-ko/strings.xml. -->
 <resources>
-    <string name="service_label">Buddy 어시스턴트</string>
-    <string name="service_description">Buddy 채팅 버블을 표시하고, 이 휴대전화의 Buddy 안에서 실행되는, 선택한 에이전트(Claude Code, Codex, OpenCode, Antigravity, Grok, Copilot 또는 Pi)가 화면을 읽고 대신 탭, 입력, 스크롤할 수 있게 해요. 에이전트가 직접 자신의 AI 서비스(Anthropic, OpenAI, Google, xAI, GitHub 또는 선택한 OpenCode나 Pi 모델의 제공업체)로 보내는 내용 외에는 아무것도 휴대전화 밖으로 나가지 않아요.</string>
+    <string name="service_label">Eddie 어시스턴트</string>
+    <string name="service_description">Eddie 채팅 버블을 표시하고, 이 휴대전화의 Eddie 안에서 실행되는, 선택한 에이전트(Claude Code, Codex, OpenCode, Antigravity, Grok, Copilot 또는 Pi)가 화면을 읽고 대신 탭, 입력, 스크롤할 수 있게 해요. 에이전트가 직접 자신의 AI 서비스(Anthropic, OpenAI, Google, xAI, GitHub 또는 선택한 OpenCode나 Pi 모델의 제공업체)로 보내는 내용 외에는 아무것도 휴대전화 밖으로 나가지 않아요.</string>
 
     <!-- ===== First run (OnboardingActivity), the Chats home screen (MainActivity), updates, appearance ===== -->
     <string name="onboarding_access_privacy_local">로컬 모델에서는 에이전트가 화면에서 읽은 내용이 AI 회사가 아니라 내 서버로 가요. 보내기, 게시, 구매, 삭제 전에는 항상 먼저 확인을 받아요.</string>
-    <!-- Guide, step: turn on Buddy's accessibility service. -->
+    <!-- Guide, step: turn on Eddie's accessibility service. -->
     <string name="onboarding_access_title">Buddy가 보고 탭할 수 있게 하기</string>
     <string name="onboarding_access_done">접근성이 켜져 있어요.</string>
     <string name="onboarding_access_text">Buddy의 접근성 서비스는 버블을 표시하고, 무언가를 요청했을 때만 에이전트가 화면을 읽고 탭하고 입력할 수 있게 해요.</string>
     <string name="onboarding_access_privacy">%1$s가 답하기 위해 %2$s에 보내는 내용 외에는 아무것도 휴대전화 밖으로 나가지 않아요. 보내기, 게시, 구매, 삭제는 항상 먼저 승인을 요청해요.</string>
     <string name="onboarding_access_privacy_both">Claude Code와 Codex가 답하기 위해 Anthropic과 OpenAI에 보내는 내용 외에는 아무것도 휴대전화 밖으로 나가지 않아요. 보내기, 게시, 구매, 삭제는 항상 먼저 승인을 요청해요.</string>
     <string name="onboarding_access_privacy_opencode">%1$s가 답하기 위해 모델 제공업체에 보내는 내용 외에는 아무것도 휴대전화 밖으로 나가지 않아요. 보내기, 게시, 구매, 삭제는 항상 먼저 승인을 요청해요.</string>
-    <string name="onboarding_access_list_hint">목록에서 ‘다운로드한 앱’(또는 ‘설치된 앱’) → ‘Buddy 어시스턴트’로 이동해 켜세요.</string>
+    <string name="onboarding_access_list_hint">목록에서 ‘다운로드한 앱’(또는 ‘설치된 앱’) → ‘Eddie 어시스턴트’로 이동해 켜세요.</string>
     <string name="onboarding_access_open">접근성 설정 열기</string>
     <string name="onboarding_access_greyed_title">스위치가 회색인가요?</string>
     <string name="onboarding_access_greyed_text">Android는 파일로 설치한 앱에서 이 설정을 차단해요. 아래의 ‘앱 정보’를 탭한 다음 오른쪽 위 ⋮ → ‘제한된 설정 허용’을 탭하고 다시 시도하세요.</string>
@@ -32,34 +32,34 @@
     <string name="onboarding_try_prompt_quoted">“%1$s”</string>
     <string name="onboarding_try_tip">팁: 버블은 다른 앱 위에 떠 있어요. ✕로 끌어다 놓으면 숨길 수 있어요.</string>
     <string name="onboarding_try_now">지금 해 보기</string>
-    <string name="main_setup_next_accessibility">다음: Buddy 접근성 서비스 열기</string>
+    <string name="main_setup_next_accessibility">다음: Eddie 접근성 서비스 열기</string>
     <!-- Notification shown after the bubble is dragged away to hide it. -->
     <string name="notice_channel_name">숨긴 버블</string>
     <string name="notice_hidden_title">Buddy가 숨겨져 있어요</string>
     <string name="notice_hidden_text">탭하면 버블이 다시 표시돼요.</string>
     <string name="notice_open_chats">채팅 열기</string>
-    <!-- Buddy's own updates (GitHub version): notification, update sheet and messages. -->
-    <string name="update_channel_name">Buddy 업데이트</string>
-    <string name="update_available_title">Buddy %1$s 버전이 나왔어요</string>
+    <!-- Eddie's own updates (GitHub version): notification, update sheet and messages. -->
+    <string name="update_channel_name">Eddie 업데이트</string>
+    <string name="update_available_title">Eddie %1$s 버전이 나왔어요</string>
     <string name="update_notification_text">현재 버전: %1$s. 탭하면 새로운 기능을 확인하고 업데이트할 수 있어요. 채팅은 그대로 남아요.</string>
     <string name="update_action">업데이트</string>
     <string name="update_mute">알리지 않기</string>
     <string name="update_muted">더 이상 업데이트 알림을 보내지 않아요. ‘설정’의 ‘업데이트 알림’에서 다시 켤 수 있어요.</string>
     <string name="update_checking">업데이트 확인 중…</string>
     <string name="update_check_failed">GitHub에 연결할 수 없어요. 나중에 다시 시도하세요.</string>
-    <string name="update_up_to_date">최신 버전(Buddy %1$s)을 사용 중이에요.</string>
+    <string name="update_up_to_date">최신 버전(Eddie %1$s)을 사용 중이에요.</string>
     <string name="update_sheet_text">현재 버전: %1$s. 업데이트해도 채팅, 설정, 로그인 정보는 그대로 유지돼요.</string>
     <string name="update_later">나중에</string>
     <string name="update_downloading">다운로드 중…</string>
     <string name="update_needs_permission">Buddy가 앱을 설치할 수 있도록 ‘알 수 없는 앱 설치’를 허용한 다음 ‘업데이트’를 다시 탭하세요.</string>
-    <string name="update_error_no_apk">이 릴리스에는 아직 buddy.apk가 없어요.</string>
+    <string name="update_error_no_apk">이 릴리스에는 아직 eddie.apk가 없어요.</string>
     <string name="update_error_download">다운로드에 실패했어요(%1$s).</string>
     <string name="update_error_not_newer">다운로드한 파일이 더 새로운 Buddy가 아니라서 열지 않았어요.</string>
-    <string name="update_failed_manual">%1$s %2$s에서 직접 받거나(buddy.apk), Obtainium으로 자동 업데이트를 받을 수도 있어요(%3$s 참고).</string>
+    <string name="update_failed_manual">%1$s %2$s에서 직접 받거나(eddie.apk), Obtainium으로 자동 업데이트를 받을 수도 있어요(%3$s 참고).</string>
 
     <!-- ===== The bubble, its hold menu, chat panel and approval cards (Bubble, RadialMenu, ControlIndicator) ===== -->
     <!-- Floating bubble, read by TalkBack. -->
-    <string name="bubble_face_description">Buddy. 탭하면 열리고, 길게 누르면 메뉴가 나와요</string>
+    <string name="bubble_face_description">Eddie. 탭하면 열리고, 길게 누르면 메뉴가 나와요</string>
     <string name="bubble_show_actions">메뉴 표시</string>
     <!-- Status pill beside the bubble: at most two lines, about 250dp wide; longer text is cut off with "…". -->
     <string name="bubble_pill_waiting_answer">답변을 기다리고 있어요</string>
@@ -85,7 +85,7 @@
     <string name="bubble_tip_stop_voice">팁: 버블을 길게 누르면 음성을 멈출 수 있어요</string>
     <string name="bubble_tip_hold_menu">팁: 버블을 길게 누르면 일시중지, 중지, 지시 추가를 할 수 있어요</string>
     <string name="bubble_stopping">중지하는 중…</string>
-    <string name="bubble_nothing_running">Buddy 채팅에서 실행 중인 작업이 없어요.</string>
+    <string name="bubble_nothing_running">Eddie 채팅에서 실행 중인 작업이 없어요.</string>
     <string name="bubble_nothing_running_chat">이 채팅에서 실행 중인 작업이 없어요.</string>
     <string name="bubble_allow_mic_tap_mic">Buddy에서 마이크를 허용한 다음 마이크를 다시 탭하세요.</string>
     <string name="bubble_allow_mic_tap_bubble">Buddy에서 마이크를 허용한 다음 버블을 다시 탭하세요.</string>
@@ -141,8 +141,8 @@
     <string name="steps_done">완료</string>
     <string name="steps_failed">실패</string>
     <string name="steps_stopped">중지됨</string>
-    <string name="hub_tool_update_download">Buddy 업데이트 다운로드 중</string>
-    <string name="hub_tool_update_check">Buddy 업데이트 확인 중</string>
+    <string name="hub_tool_update_download">Eddie 업데이트 다운로드 중</string>
+    <string name="hub_tool_update_check">Eddie 업데이트 확인 중</string>
     <!-- Accessibility disclosure, shown before Android's accessibility settings open (required by Google Play) -->
     <string name="ui_a11y_title">Buddy가 접근성을 사용하는 방식</string>
     <string name="ui_a11y_what">Buddy는 Android 접근성 서비스를 사용해 다른 앱에서 요청한 작업을 수행해요. 화면에 표시된 내용을 읽고, 대신 탭하고 입력하고 스크롤해요. 플로팅 버블을 표시하는 데에도 사용해요.</string>
@@ -151,7 +151,7 @@
     <string name="ui_a11y_asks">보내기, 게시, 구매, 삭제를 하기 전에는 Buddy가 승인을 요청해요. 이 서비스는 Android 접근성 설정에서 언제든지 끌 수 있어요.</string>
 
     <!-- ===== Settings, the built-in Linux, terminal and sessions (SetupActivity, Linux, Terminal*, MonitorActivity) ===== -->
-    <string name="setup_step_a11y_title">Buddy 접근성 서비스 켜기</string>
+    <string name="setup_step_a11y_title">Eddie 접근성 서비스 켜기</string>
     <string name="setup_step_a11y_body">버블을 표시하고, Buddy가 대신 화면을 읽고 탭하고 입력할 수 있게 해요.</string>
     <string name="setup_step_a11y_restricted">스위치가 회색(‘제한된 설정’)인가요? Android는 파일로 설치한 앱에서 이 설정을 차단해요. ‘앱 정보’를 탭한 다음 오른쪽 위 ⋮ → ‘제한된 설정 허용’을 탭하고 다시 시도하세요.</string>
     <string name="setup_open_settings">설정 열기</string>
@@ -168,11 +168,11 @@
     <string name="phone_control">휴대전화 제어</string>
     <string name="phone_control_info">에이전트가 화면을 읽고 탭하고 입력하도록 허용하고 플로팅 버블을 표시합니다. 이 기능을 꺼도 채팅과 첨부 파일은 사용할 수 있습니다.</string>
     <string name="chat_only">채팅만 사용하며 계속하기</string>
-    <string name="phone_control_off">Buddy 설정에서 휴대전화 제어가 꺼져 있습니다.</string>
+    <string name="phone_control_off">Eddie 설정에서 휴대전화 제어가 꺼져 있습니다.</string>
     <string name="setup_chat_bubble">채팅 버블</string>
     <string name="setup_chat_bubble_info">다른 앱 위에 떠 있어요. ✕로 끌어다 놓으면 숨길 수 있지만, 에이전트가 승인을 받아야 할 때는 승인 카드가 계속 나타나요.</string>
     <string name="setup_bubble_hide_in_app">Buddy가 열려 있는 동안 숨기기</string>
-    <string name="setup_bubble_hide_in_app_info">Buddy 자체 화면 위에는 버블이 뜨지 않아요. 승인 카드나 질문이 있으면 거기에도 나타나고, Buddy를 나가면 다시 보여요.</string>
+    <string name="setup_bubble_hide_in_app_info">Eddie 자체 화면 위에는 버블이 뜨지 않아요. 승인 카드나 질문이 있으면 거기에도 나타나고, Buddy를 나가면 다시 보여요.</string>
     <string name="setup_tap_action">버블을 탭하면</string>
     <string name="setup_tap_panel">채팅 패널</string>
     <string name="setup_tap_talk">말하기</string>
@@ -194,7 +194,7 @@
     <string name="setup_update_notices">업데이트 알림</string>
     <string name="setup_update_notices_info">Buddy가 하루에 한 번 GitHub를 확인하고 새 버전이 나오면 알려 줘요.</string>
     <string name="setup_check_updates">업데이트 확인</string>
-    <string name="setup_check_updates_info">현재 버전: Buddy %1$s. 아무 에이전트에게나 “업데이트해 줘”라고 말해도 돼요.</string>
+    <string name="setup_check_updates_info">현재 버전: Eddie %1$s. 아무 에이전트에게나 “업데이트해 줘”라고 말해도 돼요.</string>
     <string name="setup_ask_new_apps">새 앱마다 묻기</string>
     <string name="setup_ask_new_apps_info">에이전트가 %1$s에서 설정하지 않은 앱에서 처음 작업할 때, Buddy가 그 앱에서 알아서 작업해도 되는지 먼저 물어봐야 하는지 묻고 그 앱에 대한 답을 기억합니다. 묻기 모드인 채팅에서만 해당하며, 항상 묻는 은행·결제 앱, 설정, 앱 스토어는 제외됩니다.</string>
 
@@ -203,10 +203,10 @@
     <string name="tools_status_tap_install">‘설치’를 탭한 다음 확인하세요</string>
     <string name="tools_status_tap_update">‘업데이트’를 탭한 다음 확인하세요</string>
     <string name="tools_status_installed">설치됨</string>
-    <string name="tools_status_downloading">Buddy %1$s 다운로드 중…</string>
+    <string name="tools_status_downloading">Eddie %1$s 다운로드 중…</string>
     <!-- Notification rules -->
     <string name="card_label_countdown">곧 자동 승인</string>
-    <string name="rules_log_no_service">Buddy 접근성 서비스가 꺼져 있음</string>
+    <string name="rules_log_no_service">Eddie 접근성 서비스가 꺼져 있음</string>
     <string name="bubble_browser_thumb">백그라운드 브라우저 실시간 화면. 탭하면 전체 화면으로 열립니다.</string>
     <string name="bubble_browser_thumb_hide">숨기기</string>
     <string name="check_a11y">접근성 서비스</string>
@@ -233,7 +233,7 @@
     <string name="background_start_now">지금 시작</string>
     <string name="background_failed">실패했어요: %1$s</string>
     <string name="background_needs_linux">백그라운드 모드에는 Buddy의 Linux가 필요해요. 먼저 에이전트를 설치하세요.</string>
-    <string name="background_needs_service">먼저 Buddy 접근성 서비스를 켜세요.</string>
+    <string name="background_needs_service">먼저 Eddie 접근성 서비스를 켜세요.</string>
     <string name="background_no_dialog">Buddy가 제시간에 페어링 대화상자를 찾지 못했어요. 다시 시도하세요.</string>
     <string name="background_remove">해제</string>
     <string name="background_remove_text">Buddy가 페어링 정보를 지우고 도우미를 중지해요. 채팅은 다시 실제 화면에서 작업해요.</string>
@@ -250,7 +250,7 @@
     <string name="chat_bg_more">설정 더 보기</string>
     <string name="chat_bg_connected_info">백그라운드 채팅의 에이전트가 자체 화면에서 작업할 수 있습니다.</string>
     <string name="chat_bg_needs_control">휴대전화 제어가 필요해요</string>
-    <string name="chat_bg_needs_control_info">에이전트는 ‘휴대전화 제어’로 숨겨진 화면을 읽고 탭하는데, 지금은 실행되고 있지 않아요. Buddy 설정에서 켜면 백그라운드 모드가 다시 작동해요.</string>
+    <string name="chat_bg_needs_control_info">에이전트는 ‘휴대전화 제어’로 숨겨진 화면을 읽고 탭하는데, 지금은 실행되고 있지 않아요. Eddie 설정에서 켜면 백그라운드 모드가 다시 작동해요.</string>
     <string name="chat_bg_setup_info">휴대전화를 사용하는 동안 에이전트가 자체 화면에서 앱을 다룹니다. 설정은 1분 정도 걸리며 Wi-Fi가 필요합니다.</string>
     <string name="background_security">‘무선 디버깅’을 켜면 페어링된 기기가 이 휴대전화를 제어할 수 있어요. Buddy는 이 휴대전화에서 자기 자신만 페어링하고, 도우미도 이 휴대전화 안의 연결만 받아요.</string>
     <string name="chat_background_info">에이전트는 전용 화면을 쓰고, 나는 휴대전화를 계속 쓸 수 있어요. 로그인처럼 직접 해야 하는 단계는 내 화면으로 와요.</string>
@@ -263,7 +263,7 @@
     <string name="background_shell_ask">명령어마다 먼저 묻기</string>
     <string name="background_shell_ask_info">승인 카드가 명령어를 먼저 보여 줘요. 이게 없으면 속은 에이전트와 내 휴대전화 사이를 막아 주는 것이 없어요. 명령어는 승인 카드까지 탭할 수 있어요.</string>
     <string name="background_install">Android 대화상자 없이 앱 설치</string>
-    <string name="background_install_info">Buddy의 Linux에 있는 앱은 Buddy의 카드에서 예라고 답하면 도우미가 설치합니다. Android 설치 프로그램이 열리지 않으므로 그 카드가 유일한 확인입니다. Buddy 자체 업데이트도 업데이트를 탭한 뒤 같은 방식으로 설치됩니다. 도우미가 실행 중이어야 합니다.</string>
+    <string name="background_install_info">Buddy의 Linux에 있는 앱은 Buddy의 카드에서 예라고 답하면 도우미가 설치합니다. Android 설치 프로그램이 열리지 않으므로 그 카드가 유일한 확인입니다. Eddie 자체 업데이트도 업데이트를 탭한 뒤 같은 방식으로 설치됩니다. 도우미가 실행 중이어야 합니다.</string>
     <string name="tools_card_install">Android 자체 대화상자 없이 이 휴대전화에 설치할까요?\n\n%1$s</string>
     <string name="tools_card_shell">휴대전화에서 실행:\n%1$s</string>
     <string name="activity_shell">휴대전화 명령어 실행 중</string>
@@ -274,7 +274,7 @@
     <string name="tool_install_apk_info">에이전트가 만든 앱의 Android 설치 프로그램을 열어요. ‘설치’는 직접 탭해요</string>
     <string name="tool_wait_for_install">설치 기다리기</string>
     <string name="tool_wait_for_install_info">앱 설치나 업데이트를 마칠 때까지 기다려요</string>
-    <string name="tool_update_buddy">Buddy 업데이트</string>
+    <string name="tool_update_buddy">Eddie 업데이트</string>
     <string name="tool_update_buddy_info">새 Buddy가 있는지 확인하고 업데이트를 열어요</string>
     <string name="tool_phone_shell">휴대전화 명령어</string>
     <string name="tool_phone_shell_info">휴대전화에서 명령어를 실행해요. 백그라운드 모드의 휴대전화 명령어 스위치도 켜야 해요</string>

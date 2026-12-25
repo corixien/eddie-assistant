@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The texts only the full Buddy shows (app/src/full), from app/src/main/res/values/strings.xml. -->
+<!-- The texts only the full Eddie shows (app/src/full), from app/src/main/res/values/strings.xml. -->
 <resources>
-    <string name="service_label">Buddy assistant</string>
-    <string name="service_description">Shows the Buddy chat bubble and lets the agent you choose (Claude Code, Codex, OpenCode, Antigravity, Grok, Copilot or Pi), running inside Buddy on this phone, read the screen and tap, type and scroll for you. Nothing leaves the phone except what the agent itself sends to its AI service (Anthropic, OpenAI, Google, xAI, GitHub or the provider of your OpenCode or Pi model).</string>
+    <string name="service_label">Eddie assistant</string>
+    <string name="service_description">Shows the Eddie chat bubble and lets the agent you choose (Claude Code, Codex, OpenCode, Antigravity, Grok, Copilot or Pi), running inside Eddie on this phone, read the screen and tap, type and scroll for you. Nothing leaves the phone except what the agent itself sends to its AI service (Anthropic, OpenAI, Google, xAI, GitHub or the provider of your OpenCode or Pi model).</string>
 
     <!-- ===== First run (OnboardingActivity), the Chats home screen (MainActivity), updates, appearance ===== -->
     <string name="onboarding_access_privacy_local">With a local model, what the agent reads on your screen goes to your own server, not to an AI company. Sending, posting, buying and deleting always ask for your OK first.</string>
-    <!-- Guide, step: turn on Buddy's accessibility service. -->
-    <string name="onboarding_access_title">Let Buddy see and tap</string>
+    <!-- Guide, step: turn on Eddie's accessibility service. -->
+    <string name="onboarding_access_title">Let Eddie see and tap</string>
     <string name="onboarding_access_done">Accessibility is on.</string>
-    <string name="onboarding_access_text">Buddy\'s accessibility service shows the bubble and lets the agent read the screen, tap and type, only when you ask it to do something.</string>
+    <string name="onboarding_access_text">Eddie\'s accessibility service shows the bubble and lets the agent read the screen, tap and type, only when you ask it to do something.</string>
     <!-- %1$s = the agent's name (Claude Code or Codex); %2$s = the company it sends to (Anthropic or OpenAI). -->
     <string name="onboarding_access_privacy">Nothing leaves the phone except what %1$s sends to %2$s to answer you. Sending, posting, buying and deleting always ask for your OK first.</string>
     <!-- Fills %2$s of onboarding_access_privacy for Pi ("… what Pi sends to the provider you connect to it …"). -->
@@ -18,8 +18,8 @@
     <string name="onboarding_access_privacy_both">Nothing leaves the phone except what Claude Code and Codex send to Anthropic and OpenAI to answer you. Sending, posting, buying and deleting always ask for your OK first.</string>
     <!-- Same as onboarding_access_privacy, for OpenCode. %1$s = OpenCode. The model's provider = whichever AI company runs the chosen model. -->
     <string name="onboarding_access_privacy_opencode">Nothing leaves the phone except what %1$s sends to the model\'s provider to answer you. Sending, posting, buying and deleting always ask for your OK first.</string>
-    <!-- Path in Android's Accessibility settings. "Downloaded apps" = that section's name on Android (use Android's wording in your language); "Buddy assistant" = Buddy's service name (service_label). -->
-    <string name="onboarding_access_list_hint">In the list: Downloaded apps → Buddy assistant → turn it on.</string>
+    <!-- Path in Android's Accessibility settings. "Downloaded apps" = that section's name on Android (use Android's wording in your language); "Eddie assistant" = Eddie's service name (service_label). -->
+    <string name="onboarding_access_list_hint">In the list: Downloaded apps → Eddie assistant → turn it on.</string>
     <string name="onboarding_access_open">Open accessibility settings</string>
     <!-- Android 13+ greys out the switch for apps installed from a file. Title of a help box and a help question. -->
     <string name="onboarding_access_greyed_title">Switch greyed out?</string>
@@ -27,20 +27,20 @@
     <string name="onboarding_access_greyed_text">Android blocks this for apps installed from a file. Tap App info (below), then ⋮ in the top right → Allow restricted settings, and try again.</string>
     <!-- Numbered steps, one per line. Same names as in onboarding_access_greyed_text. -->
     <string name="onboarding_access_restricted_steps">1. Tap App info below.\n2. Tap ⋮ in the top right → Allow restricted settings.\n3. Come back and open accessibility settings again.</string>
-    <!-- Button: opens Android's App info page for Buddy. Use Android's name for that page. -->
+    <!-- Button: opens Android's App info page for Eddie. Use Android's name for that page. -->
     <string name="onboarding_app_info">App info</string>
     <!-- Guide, step: how much the agent asks before acting. -->
     <string name="onboarding_safety_title">How much should it ask?</string>
     <!-- Ends with a colon: the two options follow. -->
-    <string name="onboarding_safety_text">Messaging, social, shopping, payment and banking apps always need your OK before Buddy sends, posts, buys or deletes. For your other apps:</string>
+    <string name="onboarding_safety_text">Messaging, social, shopping, payment and banking apps always need your OK before Eddie sends, posts, buys or deletes. For your other apps:</string>
     <string name="onboarding_safety_ask_title">Ask me first</string>
     <string name="onboarding_safety_ask_text">The agent asks before anything risky, like changing a setting. Safer, but more popups.</string>
     <string name="onboarding_safety_auto_title">Work on its own</string>
     <string name="onboarding_safety_auto_text">No popups: the agent just does what you asked, like turning on a camera or a light.</string>
-    <!-- "Settings → App permissions" = Buddy's own screens. "Trust" and "Hard" = names of approval modes; use the same translations as those mode labels. -->
-    <string name="onboarding_safety_note">You can change this per app any time: Settings → Safety and approvals → App permissions. Set an app to Trust to let the agent work there without popups, or to Hard so Buddy itself asks you.</string>
+    <!-- "Settings → App permissions" = Eddie's own screens. "Trust" and "Hard" = names of approval modes; use the same translations as those mode labels. -->
+    <string name="onboarding_safety_note">You can change this per app any time: Settings → Safety and approvals → App permissions. Set an app to Trust to let the agent work there without popups, or to Hard so Eddie itself asks you.</string>
     <!-- "Settings" = Android's Settings app. -->
-    <string name="onboarding_try_text">Try a first task. Buddy will open Settings and read it for you.</string>
+    <string name="onboarding_try_text">Try a first task. Eddie will open Settings and read it for you.</string>
     <!-- Example request: shown on this screen and put in the chat's input box, ready to send to the agent. "Settings" = Android's Settings app. -->
     <string name="onboarding_try_prompt">Open Settings and tell me my Android version</string>
     <!-- onboarding_try_prompt in quotation marks (%1$s). Use your language's quotation marks. -->
@@ -48,33 +48,33 @@
     <!-- ✕ = the close target that appears while dragging the bubble. -->
     <string name="onboarding_try_tip">Tip: the bubble floats over other apps. Drag it onto the ✕ to hide it.</string>
     <string name="onboarding_try_now">Try it now</string>
-    <string name="main_setup_next_accessibility">Next: open Buddy\'s accessibility service</string>
+    <string name="main_setup_next_accessibility">Next: open Eddie\'s accessibility service</string>
 
     <!-- Notification shown after the bubble is dragged away to hide it. -->
-    <!-- Notification category name in Android's notification settings for Buddy. -->
+    <!-- Notification category name in Android's notification settings for Eddie. -->
     <string name="notice_channel_name">Hidden bubble</string>
-    <string name="notice_hidden_title">Buddy is hidden</string>
+    <string name="notice_hidden_title">Eddie is hidden</string>
     <string name="notice_hidden_text">Tap to show the bubble again.</string>
-    <!-- Notification button: opens Buddy's chat list. Keep short. -->
+    <!-- Notification button: opens Eddie's chat list. Keep short. -->
     <string name="notice_open_chats">Open chats</string>
 
-    <!-- Buddy's own updates (GitHub version): notification, update sheet and messages. -->
-    <!-- Notification category name in Android's notification settings for Buddy. -->
-    <string name="update_channel_name">Buddy updates</string>
+    <!-- Eddie's own updates (GitHub version): notification, update sheet and messages. -->
+    <!-- Notification category name in Android's notification settings for Eddie. -->
+    <string name="update_channel_name">Eddie updates</string>
     <!-- Notification and sheet title. %1$s = the new version number, e.g. 2.1.14. -->
-    <string name="update_available_title">Buddy %1$s is available</string>
+    <string name="update_available_title">Eddie %1$s is available</string>
     <!-- %1$s = the installed version number. -->
     <string name="update_notification_text">You have %1$s. Tap to see what\'s new and update; your chats stay.</string>
     <!-- Verb: download and install the new version. Notification button and sheet button (half width). Keep short. -->
     <string name="update_action">Update</string>
     <!-- Notification button: stop update notifications. Keep short. -->
     <string name="update_mute">Don\'t notify me</string>
-    <!-- "Settings" = Buddy's own Settings tab (its Update notices switch). -->
+    <!-- "Settings" = Eddie's own Settings tab (its Update notices switch). -->
     <string name="update_muted">No more update notices. Turn them back on in Settings.</string>
     <string name="update_checking">Checking for updates…</string>
     <string name="update_check_failed">Couldn\'t reach GitHub. Try again later.</string>
     <!-- %1$s = the installed version number. -->
-    <string name="update_up_to_date">Buddy %1$s is up to date.</string>
+    <string name="update_up_to_date">Eddie %1$s is up to date.</string>
     <!-- Under the sheet title. %1$s = the installed version number. -->
     <string name="update_sheet_text">You have %1$s. Updating keeps your chats, settings and sign-ins.</string>
     <!-- Sheet button (half width): close without updating. -->
@@ -82,18 +82,18 @@
     <!-- On the Update button while the new version downloads. -->
     <string name="update_downloading">Downloading…</string>
     <!-- "Update" = the button (update_action). -->
-    <string name="update_needs_permission">Allow Buddy to install apps, then tap Update again.</string>
-    <!-- Why an update failed (%1$s of update_failed_manual). buddy.apk is a file name. -->
-    <string name="update_error_no_apk">The release has no buddy.apk yet.</string>
+    <string name="update_needs_permission">Allow Eddie to install apps, then tap Update again.</string>
+    <!-- Why an update failed (%1$s of update_failed_manual). eddie.apk is a file name. -->
+    <string name="update_error_no_apk">The release has no eddie.apk yet.</string>
     <!-- %1$s = the system's technical error message (usually English). -->
     <string name="update_error_download">The download failed (%1$s).</string>
-    <string name="update_error_not_newer">The downloaded file isn\'t a newer Buddy, so it wasn\'t opened.</string>
+    <string name="update_error_not_newer">The downloaded file isn\'t a newer Eddie, so it wasn\'t opened.</string>
     <!-- Message after a failed update. %1$s = what went wrong (an update_error_ sentence); %2$s = the web address of the latest release; %3$s = the web address of the update instructions. Obtainium is an app name. -->
-    <string name="update_failed_manual">%1$s You can also get it at %2$s (buddy.apk), or with Obtainium for automatic updates (see %3$s).</string>
+    <string name="update_failed_manual">%1$s You can also get it at %2$s (eddie.apk), or with Obtainium for automatic updates (see %3$s).</string>
 
     <!-- ===== The bubble, its hold menu, chat panel and approval cards (Bubble, RadialMenu, ControlIndicator) ===== -->
     <!-- Floating bubble, read by TalkBack. -->
-    <string name="bubble_face_description">Buddy. Tap to open, hold for actions</string>
+    <string name="bubble_face_description">Eddie. Tap to open, hold for actions</string>
     <!-- TalkBack action on the bubble, read as "Double-tap and hold to show actions". Lowercase. -->
     <string name="bubble_show_actions">show actions</string>
     <!-- Status pill beside the bubble: at most two lines, about 250dp wide; longer text is cut off with "…".
@@ -116,7 +116,7 @@
     <!-- Dictate an extra instruction for the agent while it works. -->
     <string name="menu_add_instruction">Add instruction</string>
     <string name="menu_end_live">End live voice</string>
-    <!-- Stops Buddy reading a reply aloud. -->
+    <!-- Stops Eddie reading a reply aloud. -->
     <string name="menu_stop_voice">Stop voice</string>
     <!-- Verb: starts voice input to the agent. A hold-menu label (keep under ~12 characters) and the chat panel's
          mic button (read by TalkBack). -->
@@ -126,7 +126,7 @@
     <string name="menu_peek_stop">Stop</string>
     <!-- Verb. -->
     <string name="menu_peek_add">Add</string>
-    <!-- Noun: Buddy's spoken voice (the action silences it). -->
+    <!-- Noun: Eddie's spoken voice (the action silences it). -->
     <string name="menu_peek_voice">Voice</string>
     <!-- Badge under the preview: long-press the bubble; "me" is the bubble. -->
     <string name="menu_peek_hint">Hold me</string>
@@ -134,10 +134,10 @@
     <string name="bubble_tip_stop_voice">Tip: hold the bubble to stop the voice</string>
     <string name="bubble_tip_hold_menu">Tip: hold the bubble to pause, stop or add an instruction</string>
     <string name="bubble_stopping">Stopping…</string>
-    <string name="bubble_nothing_running">Nothing is running in Buddy\'s chats.</string>
+    <string name="bubble_nothing_running">Nothing is running in Eddie\'s chats.</string>
     <string name="bubble_nothing_running_chat">Nothing is running in this chat.</string>
-    <string name="bubble_allow_mic_tap_mic">Allow the microphone in Buddy, then tap the mic again.</string>
-    <string name="bubble_allow_mic_tap_bubble">Allow the microphone in Buddy, then tap the bubble again.</string>
+    <string name="bubble_allow_mic_tap_mic">Allow the microphone in Eddie, then tap the mic again.</string>
+    <string name="bubble_allow_mic_tap_bubble">Allow the microphone in Eddie, then tap the bubble again.</string>
     <!-- A message was copied to the clipboard. -->
     <string name="bubble_copied">Copied</string>
     <!-- Voice input, shown in the status pill beside the bubble. -->
@@ -200,8 +200,8 @@
     <string name="card_label_countdown">APPROVES ITSELF SOON</string>
 
     <!-- ===== Full-screen chat, agent progress lines, transcripts, shared UI, voice (ChatActivity, ChatHub, Ui, BuddyService, Voice) ===== -->
-    <string name="hub_accessibility_dead">Buddy\'s accessibility service isn\'t running, although it\'s switched on: Android stopped Buddy and didn\'t start the service again, so agents can\'t reach the phone. Switch Buddy off and on in Android\'s Settings → Accessibility. So it doesn\'t happen again: allow Buddy to auto-start in the phone\'s app settings, if your phone has that, and give the microphone and location “While using the app”, not “Only this time”. Some phones also close apps when the screen locks or the battery runs low: lock Buddy in the recent apps, or take it out of the phone\'s cleanup in its battery or security settings.</string>
-    <string name="hub_accessibility_off">Buddy\'s accessibility service is off, so agents can\'t reach the phone. Turn on Buddy in Android\'s Settings → Accessibility.</string>
+    <string name="hub_accessibility_dead">Eddie\'s accessibility service isn\'t running, although it\'s switched on: Android stopped Eddie and didn\'t start the service again, so agents can\'t reach the phone. Switch Eddie off and on in Android\'s Settings → Accessibility. So it doesn\'t happen again: allow Eddie to auto-start in the phone\'s app settings, if your phone has that, and give the microphone and location “While using the app”, not “Only this time”. Some phones also close apps when the screen locks or the battery runs low: lock Eddie in the recent apps, or take it out of the phone\'s cleanup in its battery or security settings.</string>
+    <string name="hub_accessibility_off">Eddie\'s accessibility service is off, so agents can\'t reach the phone. Turn on Eddie in Android\'s Settings → Accessibility.</string>
     <string name="steps_title">Steps</string>
     <string name="steps_intro">What the agent did on the phone in this chat\'s last 3 runs, with how the screen looked after each step. Kept only on this phone, deleted with the chat. Tap a picture to see it bigger.</string>
     <string name="steps_none">No steps for this chat yet.</string>
@@ -213,18 +213,18 @@
     <string name="steps_done">done</string>
     <string name="steps_failed">failed</string>
     <string name="steps_stopped">stopped</string>
-    <string name="hub_tool_update_download">Downloading the Buddy update</string>
-    <string name="hub_tool_update_check">Checking for a Buddy update</string>
+    <string name="hub_tool_update_download">Downloading the Eddie update</string>
+    <string name="hub_tool_update_check">Checking for a Eddie update</string>
     <!-- Accessibility disclosure, shown before Android's accessibility settings open (required by Google Play) -->
-    <string name="ui_a11y_title">How Buddy uses accessibility</string>
-    <string name="ui_a11y_what">Buddy uses Android\'s accessibility service to do what you ask in other apps: it reads what\'s on the screen and taps, types and scrolls for you. It also shows the floating bubble.</string>
+    <string name="ui_a11y_title">How Eddie uses accessibility</string>
+    <string name="ui_a11y_what">Eddie uses Android\'s accessibility service to do what you ask in other apps: it reads what\'s on the screen and taps, types and scrolls for you. It also shows the floating bubble.</string>
     <string name="ui_a11y_data">While a task runs, the screen content, which can include personal information such as messages, names or addresses, is sent to the AI service of the agent you choose (Anthropic for Claude Code, OpenAI for Codex, Google for Antigravity, xAI for Grok, GitHub for Copilot, or the provider of your OpenCode or Pi model), only to carry out your request.</string>
-    <string name="ui_a11y_no_servers">Buddy has no servers of its own. It doesn\'t collect, sell or share this data, and doesn\'t use it for ads.</string>
-    <string name="ui_a11y_asks">Before anything that sends, posts, buys or deletes, Buddy asks for your OK. You can turn the service off anytime in Android\'s accessibility settings.</string>
+    <string name="ui_a11y_no_servers">Eddie has no servers of its own. It doesn\'t collect, sell or share this data, and doesn\'t use it for ads.</string>
+    <string name="ui_a11y_asks">Before anything that sends, posts, buys or deletes, Eddie asks for your OK. You can turn the service off anytime in Android\'s accessibility settings.</string>
 
     <!-- ===== Settings, the built-in Linux, terminal and sessions (SetupActivity, Linux, Terminal*, MonitorActivity) ===== -->
-    <string name="setup_step_a11y_title">Turn on the Buddy accessibility service</string>
-    <string name="setup_step_a11y_body">This shows the bubble and lets Buddy read the screen, tap and type for you.</string>
+    <string name="setup_step_a11y_title">Turn on the Eddie accessibility service</string>
+    <string name="setup_step_a11y_body">This shows the bubble and lets Eddie read the screen, tap and type for you.</string>
     <!-- Second paragraph of the accessibility step on Android 13+. "Restricted setting", "App info" and "Allow restricted settings" are Android's own labels: use the wording Android uses in your language. ⋮ is the three-dot menu icon. -->
     <string name="setup_step_a11y_restricted">Switch greyed out (\"Restricted setting\")? Android blocks this for apps installed from a file. Tap App info, then ⋮ in the top right → Allow restricted settings, and try again.</string>
     <!-- Button: opens Android's accessibility settings. -->
@@ -242,13 +242,13 @@
     <string name="phone_control">Phone control</string>
     <string name="phone_control_info">Let agents read, tap and type on your screen and show the floating bubble. Chat and attachments work with this off.</string>
     <string name="chat_only">Continue with chat only</string>
-    <string name="phone_control_off">Phone control is off in Buddy’s settings.</string>
+    <string name="phone_control_off">Phone control is off in Eddie’s settings.</string>
     <string name="setup_chat_bubble">Chat bubble</string>
     <!-- ✕ is the close target that appears while dragging the bubble. -->
     <string name="setup_chat_bubble_info">Floats over other apps. Drag it onto the ✕ to hide it; approval cards still pop up when an agent needs your OK.</string>
-    <!-- Switch under "Chat bubble": the bubble doesn't show over Buddy's own screens (the app, its settings). -->
-    <string name="setup_bubble_hide_in_app">Hide while Buddy is open</string>
-    <string name="setup_bubble_hide_in_app_info">No bubble over Buddy\'s own screens. It still comes up there for an approval card or a question, and it\'s back when you leave Buddy.</string>
+    <!-- Switch under "Chat bubble": the bubble doesn't show over Eddie's own screens (the app, its settings). -->
+    <string name="setup_bubble_hide_in_app">Hide while Eddie is open</string>
+    <string name="setup_bubble_hide_in_app_info">No bubble over Eddie\'s own screens. It still comes up there for an approval card or a question, and it\'s back when you leave Eddie.</string>
     <!-- Setting: what a tap on the floating bubble does. Title above three short choices. -->
     <string name="setup_tap_action">Tapping the bubble</string>
     <!-- Choice: a tap opens the floating chat panel. Keep it short (it shares a row with two more). -->
@@ -260,7 +260,7 @@
     <!-- Explains the "Chat panel" choice. -->
     <string name="setup_tap_panel_info">Opens the floating chat over the app you\'re in. Hold the bubble for more.</string>
     <!-- Explains the "Full app" choice. -->
-    <string name="setup_tap_app_info">Opens the chat full screen in Buddy. Hold the bubble for more.</string>
+    <string name="setup_tap_app_info">Opens the chat full screen in Eddie. Hold the bubble for more.</string>
     <!-- Setting: the size of the floating chat panel. Title above two short choices. -->
     <string name="setup_panel_size">Chat panel size</string>
     <!-- Choice: the panel fills the screen. Keep it short. -->
@@ -271,19 +271,19 @@
     <!-- Explains the "Talk" choice of setup_tap_action. -->
     <string name="setup_tap_to_talk_info">One tap opens the mic: say what you want and it sends when you pause. Hold the bubble for the chat and more.</string>
     <string name="setup_voice_cards">Answer cards by voice</string>
-    <string name="setup_voice_cards_info">After a card is read aloud, Buddy listens: say “approve” or “deny”, or the option you want. Needs “Read replies aloud”. Not while the phone is locked. Anyone within earshot could answer.</string>
-    <string name="voice_card_approval">Buddy needs your OK. %1$s</string>
-    <string name="voice_card_question">Buddy asks: %1$s Options: %2$s</string>
+    <string name="setup_voice_cards_info">After a card is read aloud, Eddie listens: say “approve” or “deny”, or the option you want. Needs “Read replies aloud”. Not while the phone is locked. Anyone within earshot could answer.</string>
+    <string name="voice_card_approval">Eddie needs your OK. %1$s</string>
+    <string name="voice_card_question">Eddie asks: %1$s Options: %2$s</string>
     <string name="voice_card_hint">Say approve or deny.</string>
     <string name="voice_card_yes">approve,approved,yes,okay,ok,go ahead,do it</string>
     <string name="voice_card_no">deny,denied,no,stop,cancel,don\'t</string>
     <string name="setup_update_notices">Update notices</string>
-    <string name="setup_update_notices_info">Buddy checks GitHub once a day and notifies you when a new version is out.</string>
+    <string name="setup_update_notices_info">Eddie checks GitHub once a day and notifies you when a new version is out.</string>
     <string name="setup_check_updates">Check for updates</string>
-    <!-- %1$s = Buddy's version number. "update yourself" is what you can say to an agent: translate it. -->
-    <string name="setup_check_updates_info">You have Buddy %1$s. Or ask any agent: “update yourself”.</string>
+    <!-- %1$s = Eddie's version number. "update yourself" is what you can say to an agent: translate it. -->
+    <string name="setup_check_updates_info">You have Eddie %1$s. Or ask any agent: “update yourself”.</string>
     <string name="setup_ask_new_apps">Ask about each new app</string>
-    <string name="setup_ask_new_apps_info">The first time an agent works in an app you haven\'t set in %1$s, Buddy asks whether it may work there on its own or should ask you first, and keeps your answer for that app. Only in chats on Ask, and never for banking and payment apps, Settings and app stores, which always ask.</string>
+    <string name="setup_ask_new_apps_info">The first time an agent works in an app you haven\'t set in %1$s, Eddie asks whether it may work there on its own or should ask you first, and keeps your answer for that app. Only in chats on Ask, and never for banking and payment apps, Settings and app stores, which always ask.</string>
 
     <!-- ===== Approvals and app permissions, tool cards, dictation (AppPermissionsActivity, Guard, Tools, Reviewer, dictation) ===== -->
 
@@ -294,17 +294,17 @@
     <string name="tools_status_tap_update">Tap Update, then confirm</string>
     <!-- An app the agent opened the installer for is now installed (adjective). -->
     <string name="tools_status_installed">Installed</string>
-    <!-- Downloading Buddy's update. %1$s = version number, e.g. 2.1.13 -->
-    <string name="tools_status_downloading">Downloading Buddy %1$s…</string>
+    <!-- Downloading Eddie's update. %1$s = version number, e.g. 2.1.13 -->
+    <string name="tools_status_downloading">Downloading Eddie %1$s…</string>
     <!-- A reason after “Didn't run:”, so it starts lowercase. -->
-    <string name="rules_log_no_service">Buddy\'s accessibility service is off</string>
+    <string name="rules_log_no_service">Eddie\'s accessibility service is off</string>
 
     <!-- ===== The background browser: its live view in a chat, its cards and Settings (Browser, BrowserTools, BrowserPanel, BrowserActivity) ===== -->
     <!-- The small live picture of the browser under the bubble's status while an agent browses (for screen readers), and the action that hides it (a sideways swipe does too). -->
     <string name="bubble_browser_thumb">Live view of the background browser. Tap to open it full screen.</string>
     <string name="bubble_browser_thumb_hide">Hide</string>
     <string name="check_a11y">Accessibility service</string>
-    <string name="check_a11y_bad">Not running, so Buddy can\'t see or use the screen. Turn Buddy on in Accessibility settings.</string>
+    <string name="check_a11y_bad">Not running, so Eddie can\'t see or use the screen. Turn Eddie on in Accessibility settings.</string>
 
     <!-- ===== Background mode (BackgroundActivity, Background): an agent works on a screen of its own that the user doesn't see ===== -->
     <!-- Title of the screen and of its row in Settings. Keep short. -->
@@ -313,46 +313,46 @@
     <string name="background_row">Agents work on a screen of their own while you use your phone</string>
     <string name="background_intro">In background mode an agent works on a screen of its own that you don\'t see. You keep your screen, your keyboard and your Back button, and it goes on while the phone is locked.</string>
     <!-- "Wireless debugging" is Android's name of that developer option: use the name this language's Android shows. -->
-    <string name="background_how">Android lets only Wireless debugging make such a screen, so Buddy pairs with it once, here on this phone. No computer needed.</string>
+    <string name="background_how">Android lets only Wireless debugging make such a screen, so Eddie pairs with it once, here on this phone. No computer needed.</string>
     <!-- The three steps of the set-up. "Developer options", "Wireless debugging", "Build number" and "Pair device with pairing code" are Android's own names: use the ones this language's Android shows. -->
-    <string name="background_step1">1. Tap Set up. Buddy opens Developer options and finds Wireless debugging for you.</string>
+    <string name="background_step1">1. Tap Set up. Eddie opens Developer options and finds Wireless debugging for you.</string>
     <string name="background_step2">2. It turns Wireless debugging on (Wi-Fi must be connected) and opens “Pair device with pairing code”.</string>
-    <string name="background_step3">3. It reads the code, pairs, and brings you back here. If it stops somewhere, do that step yourself and Buddy carries on.</string>
+    <string name="background_step3">3. It reads the code, pairs, and brings you back here. If it stops somewhere, do that step yourself and Eddie carries on.</string>
     <!-- Button: starts the set-up. -->
     <string name="background_setup">Set up</string>
     <!-- Button while the set-up waits: opens Android's Developer options again. -->
     <string name="background_open_options">Open Developer options</string>
     <!-- Progress lines of the set-up. adb is a program's name. -->
-    <string name="background_installing">Getting adb for Buddy\'s Linux…</string>
+    <string name="background_installing">Getting adb for Eddie\'s Linux…</string>
     <string name="background_waiting">Waiting for “Pair device with pairing code” in Wireless debugging…</string>
     <string name="background_pairing">Pairing…</string>
     <string name="background_starting">Starting the helper…</string>
-    <!-- A line shown at the bottom of the screen while Buddy itself taps through Android's Settings (it switches Wireless debugging on for background mode). -->
-    <string name="background_using_screen">Buddy is using the screen for a moment…</string>
+    <!-- A line shown at the bottom of the screen while Eddie itself taps through Android's Settings (it switches Wireless debugging on for background mode). -->
+    <string name="background_using_screen">Eddie is using the screen for a moment…</string>
     <!-- State: set up and its helper is running. -->
     <string name="background_ready">Ready</string>
     <string name="background_ready_info">Turn it on per chat: Chat options → Work in the background.</string>
     <!-- State: set up, but the helper isn't running (after a restart of the phone). -->
     <string name="background_paired">Paired</string>
-    <string name="background_asleep">Its helper isn\'t running. It starts with the first background task, or now. After a restart of the phone, tap Start now: Buddy switches Wireless debugging on for it (Wi-Fi must be connected).</string>
+    <string name="background_asleep">Its helper isn\'t running. It starts with the first background task, or now. After a restart of the phone, tap Start now: Eddie switches Wireless debugging on for it (Wi-Fi must be connected).</string>
     <!-- Button: starts the helper. -->
     <string name="background_start_now">Start now</string>
     <!-- %1$s = what went wrong (may be in English). -->
     <string name="background_failed">It didn\'t work: %1$s</string>
-    <string name="background_needs_linux">Background mode needs Buddy\'s Linux. Install an agent first.</string>
-    <string name="background_needs_service">Turn on Buddy\'s accessibility service first.</string>
-    <string name="background_no_dialog">Buddy didn\'t see the pairing dialog in time. Try again.</string>
+    <string name="background_needs_linux">Background mode needs Eddie\'s Linux. Install an agent first.</string>
+    <string name="background_needs_service">Turn on Eddie\'s accessibility service first.</string>
+    <string name="background_no_dialog">Eddie didn\'t see the pairing dialog in time. Try again.</string>
     <!-- Button, and the title of its confirmation: undoes the set-up. -->
     <string name="background_remove">Remove</string>
-    <string name="background_remove_text">Buddy forgets the pairing and stops its helper. Chats work on the real screen again.</string>
+    <string name="background_remove_text">Eddie forgets the pairing and stops its helper. Chats work on the real screen again.</string>
     <!-- Switch on the Background mode screen. -->
     <string name="background_default">New chats work in the background</string>
     <string name="background_default_info">Each chat still has its own switch in Chat options.</string>
     <!-- Switch on the Background mode screen. "Start now" is the button background_start_now; "Wireless debugging" is Android's own name: use the one this language's Android shows. -->
     <string name="background_restart">Start again after a restart</string>
-    <string name="background_restart_info">After a restart of the phone, Buddy switches Wireless debugging on and starts the helper by itself, once the phone is unlocked. It needs Wi-Fi after the restart, on a network Wireless debugging is always allowed on. If it didn\'t work, tap Start now.</string>
-    <!-- Shown under that switch instead, on a phone where Buddy can't do it. -->
-    <string name="background_restart_cant">This phone doesn\'t let Buddy switch Wireless debugging on by itself, so this can\'t work here: after a restart, tap Start now.</string>
+    <string name="background_restart_info">After a restart of the phone, Eddie switches Wireless debugging on and starts the helper by itself, once the phone is unlocked. It needs Wi-Fi after the restart, on a network Wireless debugging is always allowed on. If it didn\'t work, tap Start now.</string>
+    <!-- Shown under that switch instead, on a phone where Eddie can't do it. -->
+    <string name="background_restart_cant">This phone doesn\'t let Eddie switch Wireless debugging on by itself, so this can\'t work here: after a restart, tap Start now.</string>
     <string name="chat_bg_connected">Connected</string>
     <string name="chat_bg_disconnected">Not connected</string>
     <string name="chat_bg_not_set_up">Not set up</string>
@@ -362,23 +362,23 @@
     <string name="chat_bg_connected_info">Agents in background chats can work on a screen of their own.</string>
     <!-- The same place, when Phone control (the switch of that name in Settings) is off or not running: the state, then why. -->
     <string name="chat_bg_needs_control">Needs Phone control</string>
-    <string name="chat_bg_needs_control_info">Agents read and tap their hidden screen through Phone control, and it isn’t running now. Turn it on in Buddy’s Settings, and background mode works again.</string>
+    <string name="chat_bg_needs_control_info">Agents read and tap their hidden screen through Phone control, and it isn’t running now. Turn it on in Eddie’s Settings, and background mode works again.</string>
     <string name="chat_bg_setup_info">Lets an agent work in your apps on a screen of its own while you use your phone. Set-up takes about a minute and needs Wi-Fi.</string>
     <!-- "USB debugging" is Android's name of that developer option: use the name this language's Android shows. -->
-    <string name="background_usb_note">Buddy also turns on USB debugging. With it, the helper keeps running when Wi-Fi drops and Android switches Wireless debugging off. Leave it on.</string>
-    <string name="background_security">Wireless debugging lets paired devices control this phone. Buddy pairs only itself, on this phone, and its helper listens only here.</string>
+    <string name="background_usb_note">Eddie also turns on USB debugging. With it, the helper keeps running when Wi-Fi drops and Android switches Wireless debugging off. Leave it on.</string>
+    <string name="background_security">Wireless debugging lets paired devices control this phone. Eddie pairs only itself, on this phone, and its helper listens only here.</string>
     <!-- Section title on the Background mode screen: commands the agent runs on the phone itself. Keep short. -->
     <string name="background_shell">Phone commands</string>
-    <!-- Switch under it. "Linux tools" is the name of Buddy's chat option (chat_linux_tools). -->
+    <!-- Switch under it. "Linux tools" is the name of Eddie's chat option (chat_linux_tools). -->
     <string name="background_shell_switch">Agents may run commands on the phone</string>
     <!-- "adb shell" is a program's name. -->
     <string name="background_shell_info">In chats with Linux tools, the agent can run commands on the phone itself, as “adb shell” does: install and start apps, change settings, read logs and files. A message or web page it reads could try to trick it into running one.</string>
     <!-- Second switch, shown while the first is on. -->
     <string name="background_shell_ask">Ask before each command</string>
     <string name="background_shell_ask_info">An approval card shows the command first. Without it, nothing stands between a tricked agent and your phone: a command can even tap an approval card.</string>
-    <!-- Background mode screen: a switch. With it on, apps an agent built in Buddy's Linux (and Buddy's own updates) are installed by the helper after the user's yes in Buddy; Android's installer dialog doesn't open. -->
+    <!-- Background mode screen: a switch. With it on, apps an agent built in Eddie's Linux (and Eddie's own updates) are installed by the helper after the user's yes in Eddie; Android's installer dialog doesn't open. -->
     <string name="background_install">Install apps without Android\'s dialog</string>
-    <string name="background_install_info">An app from Buddy\'s Linux is installed by the helper once you say yes on Buddy\'s own card. Android\'s installer doesn\'t open, so that card is the only question. Buddy\'s own updates install the same way after you tap Update. Needs the helper running.</string>
+    <string name="background_install_info">An app from Eddie\'s Linux is installed by the helper once you say yes on Eddie\'s own card. Android\'s installer doesn\'t open, so that card is the only question. Eddie\'s own updates install the same way after you tap Update. Needs the helper running.</string>
     <!-- Approval card before such an install. %1$s = one line per app: its name, package and version. -->
     <string name="tools_card_install">Install on this phone, without Android\'s own dialog?\n\n%1$s</string>
     <!-- Approval card for a phone command; %1$s = the command line. -->
@@ -398,8 +398,8 @@
     <string name="tool_install_apk_info">Opens Android\'s installer for an app an agent built; you tap Install</string>
     <string name="tool_wait_for_install">Wait for an install</string>
     <string name="tool_wait_for_install_info">Waits until you\'ve installed or updated an app</string>
-    <string name="tool_update_buddy">Update Buddy</string>
-    <string name="tool_update_buddy_info">Checks for a new Buddy and opens its update</string>
+    <string name="tool_update_buddy">Update Eddie</string>
+    <string name="tool_update_buddy_info">Checks for a new Eddie and opens its update</string>
     <string name="tool_phone_shell">Phone commands</string>
     <string name="tool_phone_shell_info">Runs commands on the phone; also needs the Phone commands switch in Background mode</string>
     <string name="setup_face_anim">Animation</string>
@@ -413,7 +413,7 @@
     <string name="tool_sms_list_info">Recent text messages; needs background mode</string>
     <string name="hub_tool_call_log">Reading the call log</string>
     <string name="hub_tool_sms_list">Reading SMS</string>
-    <string name="background_older">The helper from before the update still runs, so background chats may still work. Buddy needs Wireless debugging once to start the new one: tap Start now.</string>
+    <string name="background_older">The helper from before the update still runs, so background chats may still work. Eddie needs Wireless debugging once to start the new one: tap Start now.</string>
     <string name="routines_row">Tasks saved to do again in seconds</string>
     <plurals name="routines_row_saved">
         <item quantity="one">%d routine</item>
@@ -421,25 +421,25 @@
     </plurals>
     <!-- Mute apps on hidden screens -->
     <string name="background_mute">Mute apps on hidden screens</string>
-    <string name="background_mute_info">An app in front on a hidden screen makes no sound (a video that starts by itself), unless it\'s on your screen too. Buddy puts its sound back when it leaves the hidden screen, and never touches an app you muted yourself. Needs the helper running.</string>
+    <string name="background_mute_info">An app in front on a hidden screen makes no sound (a video that starts by itself), unless it\'s on your screen too. Eddie puts its sound back when it leaves the hidden screen, and never touches an app you muted yourself. Needs the helper running.</string>
     <!-- Keep Wireless debugging on (DebugLock). -->
     <string name="debug_lock">Keep Wireless debugging on</string>
-    <string name="debug_lock_info">When the phone switches it off, Buddy turns it back on (on Wi-Fi), so the helper can always start again.</string>
+    <string name="debug_lock_info">When the phone switches it off, Eddie turns it back on (on Wi-Fi), so the helper can always start again.</string>
     <!-- Background mode, a switch: the phone's adb (its debugging) also listens on one fixed port. "the helper" is background
-         mode's, "Buddy's key" what it was paired with. The last two say how it stands, under the switch. -->
+         mode's, "Eddie's key" what it was paired with. The last two say how it stands, under the switch. -->
     <string name="background_fixed">Start again without Wi-Fi</string>
-    <string name="background_fixed_info">Some phones stop the helper when a cable is plugged in or out, and starting it again normally needs Wi-Fi. With this on, the phone’s debugging also listens on a fixed port until the phone restarts, so Buddy can start the helper anywhere. Other devices on the same network can reach this port, but they need Buddy’s key to get in. If the phone ever asks to allow debugging for a device you don’t know, say no.</string>
+    <string name="background_fixed_info">Some phones stop the helper when a cable is plugged in or out, and starting it again normally needs Wi-Fi. With this on, the phone’s debugging also listens on a fixed port until the phone restarts, so Eddie can start the helper anywhere. Other devices on the same network can reach this port, but they need Eddie’s key to get in. If the phone ever asks to allow debugging for a device you don’t know, say no.</string>
     <string name="background_fixed_on">The port is open until the phone restarts. Until then, Wireless debugging can stay off. After a restart, the helper needs Wi-Fi once.</string>
     <string name="background_fixed_later">Starts working the next time the helper starts on Wi-Fi.</string>
     <string name="debug_lock_channel">Wireless debugging</string>
     <string name="debug_lock_off_title">Wireless debugging is off</string>
-    <string name="debug_lock_off_text">The phone switched it off and Buddy couldn’t turn it back on. Background mode stops until it’s on again: tap to start it.</string>
+    <string name="debug_lock_off_text">The phone switched it off and Eddie couldn’t turn it back on. Background mode stops until it’s on again: tap to start it.</string>
     <string name="debug_lock_ask_title">Allow Wireless debugging on this Wi-Fi</string>
     <string name="debug_lock_ask_text">Your phone turned it off again on this Wi-Fi access point (a mesh network has several). Tap here and switch Wireless debugging on: your phone then asks. Tick “Always allow on this network” and tap Allow.</string>
     <string name="debug_lock_settings_text">Background mode can’t start again until it’s on. If the phone asks, tick “Always allow on this network”, then Allow.</string>
     <string name="debug_lock_turn_on">Turn it on</string>
-    <string name="debug_lock_by_hand">Turn on Wireless debugging here, then come back to Buddy.</string>
-    <string name="background_type_code">Buddy hasn’t picked up the pairing code. If “Pair device with pairing code” is open, keep it open and type its 6-digit code here.</string>
+    <string name="debug_lock_by_hand">Turn on Wireless debugging here, then come back to Eddie.</string>
+    <string name="background_type_code">Eddie hasn’t picked up the pairing code. If “Pair device with pairing code” is open, keep it open and type its 6-digit code here.</string>
     <string name="background_no_code">It isn’t open yet</string>
     <string name="takeover_nothing">Nothing is open on its hidden screen.</string>
     <string name="takeover_bar_title">You have %1$s’s screen</string>

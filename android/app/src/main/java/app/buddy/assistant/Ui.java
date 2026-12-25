@@ -318,7 +318,7 @@ final class Ui {
         b.setText(label);
         b.setAllCaps(false);
         b.setSingleLine(true);
-        b.setTextColor(primary ? ON_ACCENT : TEXT);
+        b.setTextColor(primary ? BG : TEXT);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         b.setTypeface(sans(c, 600));
         b.setPaddingRelative(dp(c, 16), dp(c, 8), dp(c, 16), dp(c, 8));
@@ -327,7 +327,7 @@ final class Ui {
         b.setMinWidth(0);
         b.setMinimumWidth(0);
         b.setStateListAnimator(null);
-        b.setBackground(rounded(c, primary ? ACCENT : CARD2, 14));
+        b.setBackground(rounded(c, primary ? TEXT : CARD2, 10));
         return b;
     }
 
@@ -2082,7 +2082,7 @@ final class Ui {
     }
 
     /** Buddy's home on GitHub. */
-    static final String REPO = "https://github.com/ghorbelhamdi/buddy-android";
+    static final String REPO = "https://github.com/corixien/eddie-assistant";
 
     /** A sheet asking to confirm; the action runs on the destructive button. */
     static void confirmSheet(Activity a, String title, String message, String action, boolean destructive, Runnable onYes) {
