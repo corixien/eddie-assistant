@@ -1,0 +1,107 @@
+# Eddie auf dem alten Rechner einrichten
+
+Du brauchst: den Rechner (64 Bit, ab 8 GB RAM), ein Netzwerkkabel, einen USB-Stick ab 2 GB und etwa eine Stunde.
+**Die Installation von Linux löscht den Rechner.** Sichere vorher, was du behalten willst.
+
+## 1. Debian installieren
+
+1. Auf deinem PC das Abbild „netinst, amd64“ von <https://www.debian.org/distrib/> laden.
+2. Mit [Rufus](https://rufus.ie) oder balenaEtcher auf den USB-Stick schreiben.
+3. Alten Rechner vom Stick starten (beim Einschalten meist F12, F11 oder F8).
+4. Im Installer:
+   - Rechnername: `eddie`
+   - Festplatte: „Geführt, gesamte Platte“. Mit Verschlüsselung (LUKS) ist alles geschützt, aber nach jedem Stromausfall
+     musst du das Passwort **am Rechner** tippen. Ohne Verschlüsselung startet er allein; der Tresor bleibt trotzdem
+     verschlüsselt, bis du ihn in der App entsperrst.
+   - Softwareauswahl: „SSH-Server“ und „Standard-Systemwerkzeuge“, dazu auf Wunsch „Xfce“.
+5. Im BIOS „Nach Stromausfall wieder einschalten“ (Restore on AC Power Loss) aktivieren.
+
+## 2. Eddie installieren
+
+Am Rechner oder per `ssh dein-name@eddie` anmelden:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/corixien/eddie-assistant/main/install/install-server.sh -o install-server.sh
+```
+
+```bash
+sudo bash install-server.sh
+```
+
+Mit `--signal` wird zusätzlich signal-cli eingerichtet.
+
+## 3. Claude anmelden
+
+```bash
+sudo -u eddie -H claude
+```
+
+Darin `/login` eingeben, den Link auf deinem PC öffnen, anmelden und den Code zurückkopieren. Danach `/exit`.
+
+## 4. Von unterwegs erreichbar machen
+
+Tailscale-Konto anlegen (<https://tailscale.com>, kostenlos), dann:
+
+```bash
+sudo tailscale up
+```
+
+```bash
+sudo tailscale funnel --bg 4517
+```
+
+Beim ersten Mal führt ein Link durch das Freischalten von Funnel. Die angezeigte Adresse
+(`https://eddie.….ts.net`) trägst du ein:
+
+```bash
+sudo -u eddie -H nano /home/eddie/.eddie/settings.json
+```
+
+```json
+{ "publicUrl": "https://eddie.dein-netz.ts.net" }
+```
+
+(die übrigen Zeilen stehen lassen) und dann `sudo systemctl restart eddie`.
+
+Funnel macht Eddie aus dem Internet erreichbar. Zugang hat nur, wer ein gekoppeltes Gerät besitzt; Kopplungscodes
+gelten einmal und zehn Minuten.
+
+## 5. Prüfen und koppeln
+
+```bash
+eddie doctor --claude
+```
+
+```bash
+eddie pair
+```
+
+Den QR-Code mit der Eddie-App am Handy scannen, oder Adresse und Code in der PC-App eingeben. Danach in der App unter
+**Browser & Tresor** das Tresor-Passwort festlegen.
+
+## Sicherung
+
+Eddie sichert nachts verschlüsselt nach `/home/eddie/sicherung`. Den Schlüssel **einmal notieren**, ohne ihn ist die
+Sicherung wertlos:
+
+```bash
+eddie backup-key
+```
+
+Für eine zweite Kopie bei GitHub: ein **privates** Repo anlegen, für den Benutzer `eddie` einen SSH-Schlüssel als
+Deploy-Key mit Schreibrecht hinterlegen, das Repo nach `/home/eddie/sicherung` klonen und in den Einstellungen
+`"backup": { "dir": "/home/eddie/sicherung", "push": true }` setzen. Die PC-App legt zusätzlich eine Kopie auf dem PC ab.
+
+## Aktualisieren
+
+```bash
+eddie-update
+```
+
+## Wenn etwas hakt
+
+| Zeichen | Nachsehen |
+| --- | --- |
+| Gerät findet den Server nicht | `systemctl status eddie`, `sudo tailscale funnel status` |
+| „Claude ist nicht angemeldet“ | Schritt 3 wiederholen |
+| Protokoll | `journalctl -u eddie -u eddie-keeper -n 100` |

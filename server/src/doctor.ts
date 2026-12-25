@@ -37,7 +37,7 @@ export async function doctor(testClaude = process.argv.includes('--claude')): Pr
       line(true, `Keeper erreichbar, Tresor ${s.initialized ? (s.locked ? 'gesperrt (in der App entsperren)' : 'offen') : 'noch nicht angelegt'}`);
       line(s.browser ? true : null, s.browser ? 'Browser für Eddie gefunden' : 'Kein Chromium gefunden');
     } catch {
-      line(null, 'Keeper nicht erreichbar (läuft der Server schon, hält er die Verbindung)');
+      line(false, 'Keeper nicht erreichbar (läuft eddie-keeper?)');
     }
     keeper.close();
   } else line(null, 'Tresor und Browser nicht eingerichtet');

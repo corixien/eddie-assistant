@@ -1,0 +1,247 @@
+/** Kleine Bausteine: Icon, Eddie-Figur, Nachrichtenliste, Eingabe, Rückfragen. */
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { app, errorText, time, useEvent, type PendingApproval } from './api.ts';
+import type { ChatMessage } from '../../../shared/protocol.ts';
+
+export function Icon({ name }: { name: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => ref.current?.replaceChildren(window.ob.icon(name)), [name]);
+  return <span className="ico" ref={ref} />;
+}
+
+export function IconButton({ icon, label, onClick, pressed, disabled, variant = 'ghost' }: { icon: string; label: string; onClick(): void; pressed?: boolean; disabled?: boolean; variant?: string }) {
+  return (
+    <button className="ob-btn" data-variant={variant} data-size="icon" aria-label={label} title={label} aria-pressed={pressed} disabled={disabled} onClick={onClick}>
+      <Icon name={icon} />
+    </button>
+  );
+}
+
+export type Mood = 'idle' | 'thinking' | 'listening' | 'happy' | 'asleep';
+
+export function Eddie({ size = 44, mood = 'idle' }: { size?: number; mood?: Mood }) {
+  return (
+    <span className={`eddie is-${mood}`} style={{ '--s': `${size}px` } as React.CSSProperties} aria-hidden="true">
+      <span className="eb" />
+      <span className="ee l" />
+      <span className="ee r" />
+    </span>
+  );
+}
+
+/** Sehr sparsames Markdown: Absätze, Listen, Fett, Code und Links – ohne HTML aus dem Text zu übernehmen. */
+export function Rich({ text }: { text: string }) {
+  const inline = (line: string): ReactNode[] =>
+    line.split(/(\*\*[^*]+\*\*|`[^`]+`|https?:\/\/[^\s)]+)/g).map((part, i) => {
+      if (part.startsWith('**') && part.endsWith('**')) return <strong key={i}>{part.slice(2, -2)}</strong>;
+      if (part.startsWith('`') && part.endsWith('`') && part.length > 1) return <code key={i}>{part.slice(1, -1)}</code>;
+      if (/^https?:\/\//.test(part))
+        return (
+          <button key={i} className="link" title={part} onClick={() => void app('openExternal', { url: part })}>
+            {part.replace(/^https?:\/\//, '').slice(0, 48)}
+          </button>
+        );
+      return <Fragment key={i}>{part}</Fragment>;
+    });
+  const blocks = text.split(/\n{2,}/);
+  return (
+    <>
+      {blocks.map((block, b) => {
+        if (block.startsWith('```')) return <pre key={b}>{block.replace(/^```\w*\n?|```$/g, '')}</pre>;
+        const lines = block.split('\n');
+        if (lines.every((l) => /^\s*([-*•]|\d+\.)\s/.test(l)))
+          return (
+            <ul key={b}>
+              {lines.map((l, i) => (
+                <li key={i}>{inline(l.replace(/^\s*([-*•]|\d+\.)\s/, ''))}</li>
+              ))}
+            </ul>
+          );
+        return (
+          <p key={b}>
+            {lines.map((l, i) => (
+              <Fragment key={i}>
+                {i > 0 && <br />}
+                {inline(l.replace(/^#{1,4}\s/, ''))}
+              </Fragment>
+            ))}
+          </p>
+        );
+      })}
+    </>
+  );
+}
+
+export function Messages({ messages, streaming, activity, busy, empty }: { messages: ChatMessage[]; streaming: string; activity: string | null; busy: boolean; empty: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const stick = useRef(true);
+  useLayoutEffect(() => {
+    if (stick.current && box.current) box.current.scrollTop = box.current.scrollHeight;
+  }, [messages, streaming, activity, busy]);
+  return (
+    <div
+      className="messages"
+      ref={box}
+      onScroll={(e) => {
+        const el = e.currentTarget;
+        stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+      }}
+      aria-live="polite"
+    >
+      {!messages.length && !busy && empty}
+      {messages.map((m) => (
+        <div key={m.id} className={`msg from-${m.role}`}>
+          {m.kind && m.kind !== 'voice' && <span className="tag">{{ briefing: 'Briefing', call: 'Anruf', reminder: 'Erinnerung', check: 'Geprüft', limit: 'Limit', error: 'Fehler', share: 'Geteilt', screen: 'Bildschirm' }[m.kind] ?? m.kind}</span>}
+          <div className="bubble">
+            <Rich text={m.text} />
+          </div>
+          <span className="meta ob-num">
+            {m.kind === 'voice' && 'diktiert · '}
+            {time(m.ts)}
+          </span>
+        </div>
+      ))}
+      {busy && (
+        <div className="msg from-eddie">
+          {streaming && (
+            <div className="bubble">
+              <Rich text={streaming} />
+            </div>
+          )}
+          <span className="activity">
+            <Eddie size={18} mood="thinking" />
+            <span className="ob-shimmer">{activity ?? 'denkt nach'}</span>
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Eddie', autoFocus }: { onSend(text: string, via: 'text' | 'voice'): Promise<boolean>; onStop(): void; busy: boolean; placeholder?: string; autoFocus?: boolean }) {
+  const [text, setText] = useState('');
+  const [listening, setListening] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const dictated = useRef(false);
+
+  useLayoutEffect(() => {
+    const el = field.current;
+    if (!el) return;
+    el.style.height = '0';
+    el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+  }, [text]);
+  useEffect(() => {
+    if (autoFocus) field.current?.focus();
+  }, [autoFocus]);
+  useEvent('focus-input', () => field.current?.focus());
+
+  const submit = async () => {
+    const value = text.trim();
+    if (!value) return;
+    setText('');
+    setListening(false);
+    const ok = await onSend(value, dictated.current ? 'voice' : 'text');
+    dictated.current = false;
+    if (!ok) setText(value);
+  };
+
+  // Voiceo tippt den Text in das Feld; erst ansehen, dann senden
+  const mic = async () => {
+    setError(null);
+    field.current?.focus();
+    try {
+      if (listening) {
+        await app('dictate.stop');
+        setListening(false);
+      } else {
+        await app('dictate');
+        dictated.current = true;
+        setListening(true);
+      }
+    } catch (failure) {
+      setListening(false);
+      setError(errorText(failure));
+    }
+  };
+
+  return (
+    <div className="composer-wrap">
+      {error && <p className="note danger">{error}</p>}
+      <div className="composer">
+        <textarea
+          ref={field}
+          rows={1}
+          value={text}
+          placeholder={listening ? 'Sprich jetzt, dann noch einmal aufs Mikrofon' : placeholder}
+          aria-label={placeholder}
+          onChange={(e) => {
+            setText(e.target.value);
+            if (listening) setListening(false);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              void submit();
+            }
+          }}
+        />
+        <IconButton icon="mic" label={listening ? 'Diktat beenden' : 'Diktieren'} pressed={listening} onClick={() => void mic()} />
+        {busy && !text.trim() ? (
+          <IconButton icon="close" label="Abbrechen" variant="default" onClick={onStop} />
+        ) : (
+          <IconButton icon="send" label="Senden" variant="primary" disabled={!text.trim()} onClick={() => void submit()} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function Approvals({ list }: { list: PendingApproval[] }) {
+  if (!list.length) return null;
+  return (
+    <div className="approvals">
+      {list.map((a) => (
+        <div key={a.id} className="approval" role="alertdialog" aria-label={a.title}>
+          <div className="approval-head">
+            <Icon name="shield" />
+            <strong>{a.title}</strong>
+          </div>
+          <pre>{a.detail}</pre>
+          <div className="row">
+            <button className="ob-btn" data-size="sm" onClick={() => void app('approval.answer', { id: a.id, allow: false })}>
+              Nein
+            </button>
+            {a.canRemember && (
+              <button className="ob-btn" data-size="sm" data-variant="ghost" onClick={() => void app('approval.answer', { id: a.id, allow: true, remember: true })}>
+                Immer erlauben
+              </button>
+            )}
+            <button className="ob-btn" data-size="sm" data-variant="primary" onClick={() => void app('approval.answer', { id: a.id, allow: true })}>
+              Ja
+            </button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function Empty({ title, children, examples, onExample }: { title: string; children?: ReactNode; examples?: string[]; onExample?(text: string): void }) {
+  return (
+    <div className="empty">
+      <Eddie size={56} />
+      <h3>{title}</h3>
+      {children && <p className="ob-muted">{children}</p>}
+      {examples && (
+        <div className="examples">
+          {examples.map((e) => (
+            <button key={e} className="ob-btn" data-size="sm" onClick={() => onExample?.(e)}>
+              {e}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

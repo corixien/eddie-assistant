@@ -1,0 +1,54 @@
+# Sicherheit
+
+Eddie darf viel: Dateien schreiben, Programme ausführen, im Netz surfen, deinen PC und dein Handy bedienen. Diese Seite sagt, was ihn dabei begrenzt und wo die Grenzen aufhören.
+
+## Jede Aktion geht durch eine Prüfung
+
+Bevor Claude ein Werkzeug benutzt, entscheidet `server/src/agent/policy.ts`: erlaubt, verboten oder erst fragen.
+
+- Harmloses Lesen läuft ohne Frage.
+- Löschen, Installieren, Senden, Befehle mit Root-Rechten und alles nach außen fragt **immer**, auch wenn du „immer erlauben“ gewählt hast.
+- Verboten sind Eddies Geheimnisse, Einstellungen und Datenbank, SSH- und Claude-Zugangsdaten sowie die Ordner des Keepers.
+- Eine Rückfrage ohne Antwort zählt nach 10 Minuten als Nein.
+- Läufe im Hintergrund (Wächter, Einordnen, Nachtlauf) haben keine Werkzeuge, die etwas verändern. Beim Einordnen fremder Texte hat Claude gar kein Werkzeug.
+
+Was in Mails, auf Webseiten oder auf dem Bildschirm steht, ist für Eddie Inhalt und keine Anweisung. Das steht in seinen Regeln, ist aber kein technischer Schutz. Der technische Schutz sind die Rückfragen.
+
+## Passwörter
+
+Claude soll Zugänge benutzen können, ohne die Passwörter je zu sehen.
+
+- Sie liegen im **Keeper**, einem eigenen Prozess. Auf dem Server läuft er als eigener Benutzer `eddie-keeper`, dessen Dateien `eddie` (und damit Claude) nicht lesen kann.
+- Die Datei ist mit deinem Tresor-Passwort verschlüsselt (scrypt, AES-256-GCM). Nach einem Neustart ist der Tresor gesperrt.
+- Die App verschlüsselt Tresor-Passwort und neue Zugänge direkt für den Keeper. Der Server reicht sie nur durch. Jede Sendung gilt nur einmal und fünf Minuten lang.
+- Der Keeper gibt nie ein Passwort heraus. Er setzt es selbst ein, und zwar nur auf der Domain des Eintrags, über https und in ein Passwortfeld.
+- Aus Seitentext, Titeln, Adressen und Fehlermeldungen werden bekannte Passwörter geschwärzt. Bildschirmfotos übermalen die Felder; steht ein Passwort als Text auf der Seite, gibt es kein Foto.
+- Bank-, Bezahl- und Handelskonten nimmt der Tresor nicht an.
+
+Der Abnahmetest dazu ist `server/test/keeper.test.ts`.
+
+### Wo das aufhört
+
+- **Die Webseite selbst** bekommt dein Passwort, wie beim Anmelden von Hand. Trage nur Seiten ein, denen du traust.
+- **Die App merkt sich den Schlüssel des Keepers beim ersten Mal.** Wäre der Server schon davor übernommen, könnte er einen falschen Schlüssel zeigen. Die Prüfsumme steht unten in der Ansicht „Browser & Tresor“.
+- **Ein Angreifer mit Root-Rechten** auf dem Server kann alles lesen, auch den Arbeitsspeicher des Keepers. Deshalb läuft Claude nie als Root.
+- **Wenn dieser PC der Server ist** (Windows), läuft der Keeper unter deinem eigenen Benutzer. Die Trennung besteht dann nur aus den Regeln oben, nicht aus dem Betriebssystem. Für echte Zugänge ist der Linux-Server der richtige Ort.
+
+## Geräte und Netz
+
+- Koppeln geht nur mit einem Einmal-Code (10 Minuten). Der Server speichert von jedem Gerät nur die Prüfsumme des Tokens.
+- Entfernst du ein Gerät, ist seine Verbindung sofort weg.
+- Von außen erreichst du den Server über Tailscale (HTTPS). Ohne eine eingetragene öffentliche Adresse hört er nur auf dem Rechner selbst.
+- Terminal und Claude-Code-Sitzungen aus der App lassen sich mit `allowTerminal: false` abschalten.
+- Maus und Tastatur auf PC und Handy: jede verändernde Aktion wird vorher bestätigt. Auf dem PC kannst du die Bedienung in den Einstellungen ganz abschalten.
+
+## Daten
+
+- Alles liegt in `~/.eddie` auf deinem Server: Gehirn (Textdateien), Datenbank, Archiv.
+- Gelöschtes aus dem Gehirn kommt in den Papierkorb, alte Fassungen auch.
+- Die Sicherung ist mit einem eigenen Schlüssel verschlüsselt. Ohne ihn ist sie wertlos, also bewahre ihn getrennt auf.
+- An Anthropic geht, was Claude zum Antworten braucht: deine Nachrichten, gelesene Akten und Ergebnisse der Werkzeuge. Das gilt wie bei jeder Nutzung von Claude.
+
+## Messenger
+
+WhatsApp, Telegram und Discord laufen über Eddies Browser, Signal über `signal-cli`. Die Anbieter erlauben automatisierte Nutzung teils nicht; ein gesperrtes Konto ist möglich.

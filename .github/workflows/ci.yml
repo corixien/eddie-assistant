@@ -24,4 +24,15 @@ jobs:
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
       - run: npx tsc -p server/tsconfig.json
+      - run: npx tsc -p desktop/tsconfig.json
       - run: npm test -w server
+      - run: npm test -w desktop
+
+  # Installationsskript auf einem frischen Debian, inklusive Trennung der Benutzer
+  install:
+    runs-on: ubuntu-latest
+    container: debian:13
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash install/install-server.sh --no-systemd --no-tailscale --source .
+      - run: bash install/smoke-test.sh

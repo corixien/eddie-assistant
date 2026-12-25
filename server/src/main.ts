@@ -2,7 +2,7 @@
 /** Befehle für den Server: eddie start | pair | devices | unpair | doctor | backup | restore | watch */
 import QRCode from 'qrcode';
 import { createApp, VERSION } from './app.ts';
-import { createPairCode, PAIR_MINUTES, pairLink, serverUrl } from './auth.ts';
+import { addDevice, createPairCode, PAIR_MINUTES, pairLink, serverUrl } from './auth.ts';
 import { passphrase, restore, writeBackup } from './backup.ts';
 import { Config, paths } from './config.ts';
 import { Db } from './db.ts';
@@ -54,6 +54,14 @@ async function main(): Promise<void> {
       const url = serverUrl(config);
       console.log(await QRCode.toString(pairLink(url, code), { type: 'terminal', small: true }));
       console.log(`Adresse: ${url}\nCode:    ${code}\nGültig:  ${PAIR_MINUTES} Minuten, einmal`);
+      return;
+    }
+    case 'local-token': {
+      // für die PC-App, die den Server selbst gestartet hat
+      const db = new Db(new Config().paths.db);
+      const { token, deviceId } = addDevice(db, args[0] ?? 'PC', 'pc');
+      console.log(JSON.stringify({ token, deviceId }));
+      db.close();
       return;
     }
     case 'devices': {

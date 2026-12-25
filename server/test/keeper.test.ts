@@ -1,0 +1,124 @@
+/** Abnahme: Über die Schnittstelle, die Claude hat, kommt kein Passwort heraus. */
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+import { seal } from '../../desktop/src/renderer/seal.ts';
+import { findChromium, webUrl } from '../src/keeper/browser.ts';
+import { KeeperClient } from '../src/keeper/client.ts';
+import { startKeeper } from '../src/keeper/main.ts';
+import { hostMatches, normalizeDomain } from '../src/keeper/vault.ts';
+import { tempDir } from './helpers.ts';
+
+const MASTER = 'tresor-passwort-nur-zum-testen';
+const SECRET = 'Sehr Geheim! &42#';
+
+const PAGE = `<!doctype html><meta charset="utf-8"><title>Anmelden</title>
+<h1>Testportal</h1>
+<form id="f">
+  <label>Benutzer <input name="user" type="text"></label>
+  <label>Passwort <input name="pass" type="password" id="p"></label>
+  <button type="button" onclick="p.type = p.type === 'text' ? 'password' : 'text'">Anzeigen</button>
+  <button type="button" onclick="document.getElementById('o').textContent = 'Klartext: ' + p.value">Verraten</button>
+  <button type="submit">Anmelden</button>
+</form>
+<div id="o"></div>`;
+
+const chromium = findChromium();
+
+test('Adressen und Domains', () => {
+  assert.equal(normalizeDomain('https://www.Moodle.Schule.de/login'), 'moodle.schule.de');
+  assert.ok(hostMatches('login.schule.de', 'schule.de'));
+  assert.ok(!hostMatches('boeseschule.de', 'schule.de'));
+  assert.ok(!hostMatches('schule.de.evil.com', 'schule.de'));
+  assert.throws(() => webUrl('file:///etc/passwd'), /Nur Webadressen/);
+  assert.throws(() => webUrl('javascript:alert(1)'), /Nur Webadressen/);
+  assert.equal(webUrl('localhost:8080/x').href, 'https://localhost:8080/x');
+});
+
+test('Der Tresor gibt keine Passwörter heraus', { skip: !chromium && 'kein Chromium', timeout: 90_000 }, async () => {
+  const web = createServer((_req, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(PAGE));
+  await new Promise<void>((done) => web.listen(0, 'localhost', done));
+  const base = `http://localhost:${(web.address() as { port: number }).port}/`;
+
+  const dir = tempDir('eddie-keeper-', false);
+  const socket = process.platform === 'win32' ? `\\\\.\\pipe\\eddie-test-${randomUUID()}` : join(dir, 's.sock');
+  const keeper = await startKeeper({ socket, data: join(dir, 'data'), browser: chromium! });
+  const client = new KeeperClient(socket);
+  after(async () => {
+    client.close();
+    await keeper.close();
+    web.closeAllConnections();
+    web.close();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 });
+  });
+
+  const call = <T = any>(method: string, params?: unknown) => client.call<T>(method, params, 60_000);
+  const status = await call('vault.status');
+  assert.deepEqual([status.initialized, status.locked, status.browser], [false, true, true]);
+  const box = (payload: Record<string, unknown>) => seal(status.publicKey, payload);
+
+  await assert.rejects(call('vault.init', { master: MASTER }), /verschlüsselt/);
+  await call('vault.init', { sealed: await box({ master: MASTER }) });
+  const save = await box({ master: MASTER, entry: { name: 'Testportal', domain: 'localhost', username: 'mia', password: SECRET } });
+  const id = await call<string>('vault.save', { sealed: save });
+  await assert.rejects(call('vault.save', { sealed: save }), /schon verwendet/);
+  const other = await call<string>('vault.save', { sealed: await box({ master: MASTER, entry: { name: 'Fremd', domain: 'example.org', username: 'mia', password: 'ein-anderes-geheimnis' } }) });
+  await assert.rejects(call('vault.save', { sealed: await box({ master: 'falsches-passwort-xx', entry: { name: 'x', domain: 'a.de', password: 'y' } }) }), /Falsches/);
+  await assert.rejects(call('vault.save', { sealed: await box({ master: MASTER, entry: { name: 'Bank', domain: 'paypal.com', password: 'y' } }) }), /nimmt der Tresor nicht an/);
+  assert.ok(!JSON.stringify(await call('vault.list')).includes(SECRET));
+
+  // ein zweiter Prozess sieht nur den Zustand, er bedient nichts
+  const second = new KeeperClient(socket);
+  assert.equal((await second.call('vault.status')).locked, false);
+  for (const method of ['vault.list', 'vault.lock', 'browser.snapshot']) await assert.rejects(second.call(method), /Unbekannte Methode/);
+  second.close();
+
+  const ref = (text: string, pattern: RegExp) => Number(text.split('\n').find((l) => pattern.test(l))!.match(/^\[(\d+)\]/)![1]);
+  let page = await call<string>('browser.open', { url: base });
+  const user = ref(page, /input\(text\)/);
+  const pass = ref(page, /input\(password\)/);
+
+  await assert.rejects(call('browser.fill', { ref: user, entry: id, field: 'password' }), /nur in ein Passwortfeld/);
+  await assert.rejects(call('browser.fill', { ref: pass, entry: other, field: 'password' }), /gehört zu example\.org/);
+  await call('browser.fill', { ref: user, entry: id, field: 'username' });
+  await call('browser.fill', { ref: pass, entry: id, field: 'password' });
+  page = await call<string>('browser.snapshot');
+  assert.match(page, /ausgefüllt, geheim/);
+  assert.ok(!page.includes(SECRET), page);
+  assert.ok((await call('browser.screenshot')).data.length > 1000);
+
+  // „Passwort anzeigen“: Feld wird übermalt, Text bleibt geschwärzt
+  page = await call<string>('browser.click', { ref: ref(page, /"Anzeigen"/) });
+  assert.ok(!page.includes(SECRET), page);
+  const described = await call('browser.describe', { ref: ref(page, /ausgefüllt, geheim/) });
+  assert.ok(!JSON.stringify(described).includes(SECRET));
+
+  // die Seite schreibt das Passwort offen hin
+  page = await call<string>('browser.click', { ref: ref(page, /"Verraten"/) });
+  assert.ok(!page.includes(SECRET), page);
+  assert.match(page, /Klartext: ••••••/);
+  await assert.rejects(call('browser.screenshot'), /Geheimnis im Klartext/);
+  assert.equal((await call('browser.view')).data, null);
+
+  // Formular schickt es in die Adresszeile
+  page = await call<string>('browser.click', { ref: ref(page, /"Anmelden"/) });
+  assert.match(page, /pass=••••••/);
+  for (const s of [SECRET, encodeURIComponent(SECRET), 'Sehr+Geheim']) assert.ok(!page.includes(s), page);
+  assert.ok(!(await call<string>('browser.tabs')).includes('Sehr+Geheim'));
+
+  // Tastenkürzel zum Kopieren gibt es nicht
+  await assert.rejects(call('browser.press', { key: 'Control+C' }), /gibt es hier nicht/);
+  await assert.rejects(call('browser.open', { url: 'file:///C:/Windows/win.ini' }), /Nur Webadressen/);
+
+  // gesperrt heißt gesperrt, und das Geheimnis bleibt geschwärzt
+  await call('vault.lock');
+  await assert.rejects(call('vault.list'), /gesperrt/);
+  await assert.rejects(call('browser.fill', { ref: 1, entry: id, field: 'password' }), /gesperrt/);
+  assert.ok(!(await call<string>('browser.snapshot')).includes('Sehr+Geheim'));
+  await assert.rejects(call('vault.unlock', { sealed: await box({ master: 'ganz-falsch-123' }) }), /Falsches/);
+  await call('vault.unlock', { sealed: await box({ master: MASTER }) });
+  assert.equal((await call<unknown[]>('vault.list')).length, 2);
+});

@@ -38,6 +38,7 @@ export function forbiddenPaths(home: string, extra: string[] = []): string[] {
     resolve(user, '.netrc'),
     resolve(user, '.git-credentials'),
     '/var/lib/eddie-keeper',
+    resolve(user, '.eddie-keeper'),
     '/etc/shadow',
     '/proc',
     ...extra.map((p) => resolve(p)),

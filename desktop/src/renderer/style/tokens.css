@@ -1,0 +1,126 @@
+/* OpenBot-Style Tokens. Dark ist Standard, Light überschreibt nur Werte. */
+:root {
+  color-scheme: dark;
+
+  /* Fast schwarz, nicht grau: Rahmen, Inhalt, Karte liegen knapp übereinander. Text ist weich weiß, nicht #fff. */
+  --ob-bg-frame: #040405;
+  --ob-bg-canvas: #0a0a0b;
+  --ob-bg-surface: #141416;
+  --ob-bg-hover: #1b1b1e;
+  --ob-bg-active: #242428;
+  --ob-hover: rgba(255, 255, 255, 0.07);
+
+  /* Linien sind fast unsichtbar */
+  --ob-border: rgba(255, 255, 255, 0.08);
+  --ob-border-strong: rgba(255, 255, 255, 0.13);
+
+  --ob-text: #ededee;
+  --ob-text-2: #d2d2d5;
+  --ob-text-muted: #97979e;
+  --ob-text-dim: #66666d;
+
+  /* Primäraktion ist invertiert (hell auf dunkel), nicht farbig */
+  --ob-action: #ededee;
+  --ob-action-text: #0a0a0b;
+
+  /* Farbe nur für Zustand und Bedeutung */
+  --ob-accent: #1a85ff;
+  --ob-accent-text: #55a9ff;
+  --ob-accent-soft: rgba(26, 133, 255, 0.18);
+  --ob-success: #2ee879;
+  --ob-success-soft: rgba(46, 232, 121, 0.14);
+  --ob-warning: #ff9a1f;
+  --ob-warning-soft: rgba(255, 154, 31, 0.15);
+  --ob-danger: #ff5263;
+  --ob-danger-soft: rgba(255, 56, 75, 0.17);
+
+  /* Knallige Identitätsfarben: nur für Avatare, Figuren, Diagrammreihen, nie für Flächen oder Buttons */
+  --ob-pop-orange: #ff8a14;
+  --ob-pop-green: #86e01e;
+  --ob-pop-pink: #f23fb6;
+  --ob-pop-blue: #2e90ff;
+  --ob-pop-sand: #f0c27c;
+
+  --ob-frost: color-mix(in srgb, var(--ob-bg-canvas) 68%, transparent);
+  --ob-overlay: rgba(0, 0, 0, 0.55);
+  --ob-shadow: rgba(0, 0, 0, 0.6);
+
+  --ob-font: -apple-system, BlinkMacSystemFont, "Inter Variable", "Inter", "Segoe UI", sans-serif;
+  --ob-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --ob-text-xs: 12px;
+  --ob-text-sm: 13px;
+  --ob-text-md: 14px;
+  --ob-text-lg: 15px;
+  --ob-text-xl: 16px;
+  --ob-text-2xl: 18px;
+  --ob-text-3xl: 24px;
+  --ob-text-display: 32px;
+
+  --ob-regular: 425;
+  --ob-medium: 500;
+  --ob-semibold: 600;
+
+  --ob-1: 4px;
+  --ob-1-5: 6px;
+  --ob-2: 8px;
+  --ob-3: 12px;
+  --ob-4: 16px;
+  --ob-6: 24px;
+  --ob-8: 32px;
+
+  --ob-r-xs: 4px;
+  --ob-r-sm: 6px;
+  --ob-r-md: 8px;
+  --ob-r-lg: 12px;
+  --ob-r-card: 14px;
+  --ob-r-group: 16px;
+  --ob-r-xl: 20px;
+  --ob-r-pill: 999px;
+
+  --ob-h-xs: 24px;
+  --ob-h-sm: 28px;
+  --ob-h-md: 32px;
+  --ob-h-lg: 36px;
+  --ob-h-xl: 40px;
+
+  /* So weit wächst jede Section beim Hover, in Pixeln pro Seite: für alle gleich */
+  --ob-grow: 3px;
+
+  --ob-fast: 120ms;
+  --ob-normal: 160ms;
+  --ob-slow: 200ms;
+  --ob-overlay-dur: 240ms;
+  --ob-slide: 250ms;
+  --ob-toast-in: 340ms;
+
+  --ob-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ob-ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ob-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ob-ease-pop: cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ob-bg-frame: #e8e8eb;
+  --ob-bg-canvas: #f5f5f6;
+  --ob-bg-surface: #ffffff;
+  --ob-bg-hover: #f0f0f2;
+  --ob-bg-active: #e8e8eb;
+  --ob-hover: rgba(20, 20, 20, 0.05);
+  --ob-border: rgba(20, 20, 20, 0.08);
+  --ob-border-strong: rgba(20, 20, 20, 0.12);
+  --ob-text: #141414;
+  --ob-text-2: #3a3a3c;
+  --ob-text-muted: #6b6b70;
+  --ob-text-dim: #8e8e93;
+  --ob-action: #1c1c1e;
+  --ob-action-text: #ffffff;
+  --ob-accent-text: #0064c8;
+  --ob-accent-soft: rgba(0, 124, 247, 0.12);
+  --ob-success: #14804a;
+  --ob-warning: #a85d00;
+  --ob-danger: #c73648;
+  --ob-overlay: rgba(20, 20, 20, 0.14);
+  --ob-shadow: rgba(0, 0, 0, 0.12);
+}

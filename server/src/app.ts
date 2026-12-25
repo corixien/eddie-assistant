@@ -35,9 +35,10 @@ export function createApp(options: AppOptions = {}) {
     quiet: (now) => quietReason(config.value.quiet, hub.phoneState, now),
     phoneOnline: () => hub.online('phone'),
   });
-  const keeper = config.value.keeper.socket ? new KeeperClient(config.value.keeper.socket) : null;
+  const socket = config.value.keeper.socket ?? process.env.EDDIE_KEEPER_SOCKET ?? null;
+  const keeper = socket ? new KeeperClient(socket) : null;
   const signal = config.value.watchers.some((w) => w.type === 'signal' && w.enabled) ? SignalBridge.detect() : null;
-  const claudePath = () => config.value.claudePath;
+  const claudePath = () => config.value.claudePath ?? process.env.EDDIE_CLAUDE_PATH ?? null;
   const runner = options.runner ?? new ClaudeRunner(claudePath);
   const notify = (title: string, text: string) => {
     hub.broadcast('notify', { title, text });

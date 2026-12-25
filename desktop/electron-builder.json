@@ -1,0 +1,10 @@
+{
+  "appId": "app.eddie.desktop",
+  "productName": "Eddie",
+  "directories": { "output": "release", "buildResources": "assets" },
+  "files": ["dist/**", "assets/**", "package.json"],
+  "asar": false,
+  "npmRebuild": false,
+  "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "assets/icon.png" },
+  "nsis": { "oneClick": true, "perMachine": false, "shortcutName": "Eddie", "artifactName": "Eddie-Setup-${version}.exe", "deleteAppDataOnUninstall": false }
+}

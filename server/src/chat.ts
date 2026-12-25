@@ -32,7 +32,7 @@ export function policyContext(config: Config): PolicyContext {
     home: config.paths.home,
     work: config.paths.work,
     brain: config.paths.brain,
-    forbidden: forbiddenPaths(config.paths.home, s.keeper.socket ? [s.keeper.socket] : []),
+    forbidden: forbiddenPaths(config.paths.home, [s.keeper.socket, process.env.EDDIE_KEEPER_SOCKET].filter((p): p is string => !!p)),
     mcpAllow: Object.fromEntries(Object.entries(s.mcpServers).map(([name, server]) => [name, server.allow])),
   };
 }

@@ -1,0 +1,215 @@
+/* Jedes Icon hat seine eigene Choreografie. Ruhezustand = Endzustand, einmal abspielen, ~600 ms.
+   Auslöser: Hover/Fokus des Bedienelements, oder .is-playing (Klick, Touch, ob.play). */
+.ob-ico {
+  width: 18px; height: 18px; flex: 0 0 auto; overflow: visible;
+  fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+.ob-ico * { transform-box: view-box; }
+.ob-ico { --io: cubic-bezier(0.22, 1, 0.36, 1); --spring: cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+:is(button, a, summary, [role="button"], [role="tab"], [role="menuitem"], .ob-ico-host):is(:hover, :focus-visible, .is-playing) {
+  [data-icon="home"] .roof { animation: i-home-roof 600ms var(--spring); }
+  [data-icon="home"] .door { animation: i-draw 450ms var(--io) 150ms backwards; }
+
+  [data-icon="today"] .ring { transform-origin: 12px 12px; animation: i-draw-turn 550ms var(--io); }
+  [data-icon="today"] .tick { animation: i-draw 320ms var(--io) 260ms backwards; }
+
+  [data-icon="calendar"] .pin { animation: i-hop 450ms var(--spring); }
+  [data-icon="calendar"] .pin.b { animation-delay: 70ms; }
+  [data-icon="calendar"] .day { transform-origin: center; transform-box: fill-box; animation: i-appear 300ms var(--spring) backwards; }
+  [data-icon="calendar"] .day.b { animation-delay: 60ms; }
+  [data-icon="calendar"] .day.c { animation-delay: 120ms; }
+  [data-icon="calendar"] .day.e { animation-delay: 180ms; }
+  [data-icon="calendar"] .day.f { animation-delay: 240ms; }
+
+  [data-icon="chart"] .bar { transform-origin: 12px 17.5px; animation: i-grow 480ms var(--spring) backwards; }
+  [data-icon="chart"] .bar.b { animation-delay: 80ms; }
+  [data-icon="chart"] .bar.c { animation-delay: 160ms; }
+
+  [data-icon="folder"] .flap { transform-origin: 12px 19.5px; animation: i-folder-flap 700ms var(--io); }
+  [data-icon="folder"] .paper { animation: i-folder-paper 700ms var(--io); }
+
+  [data-icon="file"] .text { animation: i-draw 260ms var(--io) backwards; }
+  [data-icon="file"] .text.a { animation-delay: 40ms; }
+  [data-icon="file"] .text.b { animation-delay: 190ms; }
+  [data-icon="file"] .text.c { animation-delay: 340ms; }
+  [data-icon="file"] .fold { transform-origin: 16px 6.5px; animation: i-fold 600ms var(--spring); }
+
+  [data-icon="gear"] .wheel { transform-origin: 12px 12px; animation: i-gear 650ms var(--spring); }
+  [data-icon="gear"] .hub { transform-origin: 12px 12px; animation: i-pulse 650ms var(--io); }
+
+  [data-icon="sliders"] .knob.a { animation: i-knob-a 650ms var(--io); }
+  [data-icon="sliders"] .knob.b { animation: i-knob-b 650ms var(--io); }
+
+  [data-icon="sun"] .core { transform-origin: 12px 12px; animation: i-pulse 600ms var(--io); }
+  [data-icon="sun"] .rays { transform-origin: 12px 12px; animation: i-rays 650ms var(--io); }
+
+  [data-icon="moon"] .crescent { transform-origin: 12px 12px; animation: i-rock 650ms ease-in-out; }
+  [data-icon="moon"] .twinkle { transform-box: fill-box; transform-origin: center; animation: i-appear 400ms var(--spring) 120ms backwards; }
+  [data-icon="moon"] .twinkle.b { animation-delay: 280ms; }
+
+  [data-icon="plus"] .cross { transform-origin: 12px 12px; animation: i-plus 550ms var(--spring); }
+
+  [data-icon="close"] .a { animation: i-draw 280ms var(--io) backwards; }
+  [data-icon="close"] .b { animation: i-draw 280ms var(--io) 160ms backwards; }
+
+  [data-icon="trash"] .lid { transform-origin: 19.5px 6.5px; animation: i-lid 650ms var(--io); }
+  [data-icon="trash"] .can { transform-origin: 12px 20px; animation: i-shudder 650ms ease-in-out; }
+
+  [data-icon="pen"] .pencil { animation: i-scribble 650ms var(--io); }
+  [data-icon="pen"] .stroke { animation: i-draw 500ms var(--io) 60ms backwards; }
+
+  [data-icon="dots"] .dot { animation: i-hop 420ms var(--io); }
+  [data-icon="dots"] .dot.b { animation-delay: 90ms; }
+  [data-icon="dots"] .dot.c { animation-delay: 180ms; }
+
+  [data-icon="search"] .lens { animation: i-hunt 700ms ease-in-out; }
+  [data-icon="search"] .glint { animation: i-draw 300ms var(--io) 350ms backwards; }
+
+  [data-icon="bell"] .body { transform-origin: 12px 3px; animation: i-swing 700ms ease-in-out; }
+  [data-icon="bell"] .clapper { transform-origin: 12px 3px; animation: i-swing 700ms ease-in-out 70ms; }
+
+  [data-icon="mail"] .flap { transform-origin: 12px 8px; animation: i-mail-flap 700ms var(--io); }
+  [data-icon="mail"] .letter { animation: i-mail-letter 700ms var(--io); }
+
+  [data-icon="send"] .plane { animation: i-fly 700ms var(--io); }
+  [data-icon="download"] .arrow { animation: i-drop 600ms var(--io); }
+  [data-icon="download"] .tray { animation: i-catch 600ms var(--io); }
+  [data-icon="upload"] .arrow { animation: i-launch 600ms var(--io); }
+  [data-icon="upload"] .tray { animation: i-catch 600ms var(--io); }
+
+  [data-icon="chat"] .dot { transform-box: fill-box; transform-origin: center; animation: i-typing 480ms ease-in-out 40ms; }
+  [data-icon="chat"] .bubble { transform-origin: 6px 20.5px; animation: i-speak 500ms var(--spring); }
+  [data-icon="chat"] .dot.b { animation-delay: 160ms; }
+  [data-icon="chat"] .dot.c { animation-delay: 260ms; }
+
+  [data-icon="user"] .head { animation: i-nod 600ms ease-in-out; }
+  [data-icon="user"] .shoulders { transform-origin: 12px 20.5px; animation: i-shrug 600ms ease-in-out; }
+
+  [data-icon="star"] .shape { transform-origin: 12px 12px; animation: i-star 650ms var(--io); }
+  [data-icon="star"] .spark { animation: i-spark 400ms ease-out 260ms backwards; }
+
+  [data-icon="heart"] .shape { transform-origin: 12px 13px; animation: i-heartbeat 700ms ease-in-out; }
+
+  [data-icon="clock"] .minute { transform-origin: 12px 12px; animation: i-turn 700ms var(--io); }
+  [data-icon="clock"] .hour { transform-origin: 12px 12px; animation: i-hour 700ms var(--io); }
+
+  [data-icon="lock"] .shackle { transform-origin: 16px 11px; animation: i-unlock 700ms var(--io); }
+  [data-icon="lock"] .hole { transform-origin: 12px 15.8px; animation: i-pulse 700ms var(--io); }
+
+  [data-icon="refresh"] .spin { transform-origin: 12px 12px; animation: i-turn 600ms var(--io); }
+
+  [data-icon="copy"] .back { animation: i-copy-back 600ms var(--io); }
+  [data-icon="copy"] .front { animation: i-copy-front 600ms var(--io); }
+
+  [data-icon="arrow"] .shaft { transform-origin: 4.5px 12px; animation: i-stretch 550ms var(--io); }
+  [data-icon="arrow"] .head { animation: i-push 550ms var(--io); }
+
+  [data-icon="chevron"] .tip { animation: i-twice 600ms ease-in-out; }
+  [data-icon="play"] .tri { transform-origin: 12px 12px; animation: i-squish 550ms var(--io); }
+
+  [data-icon="image"] .sunball { animation: i-sunrise 600ms var(--io); }
+  [data-icon="image"] .hill { animation: i-draw 550ms var(--io) backwards; }
+
+  [data-icon="panel"] .divider { animation: i-divider 600ms var(--io); }
+  [data-icon="back"] .head { animation: i-pull 550ms var(--io); }
+  [data-icon="back"] .shaft { transform-origin: 19.5px 12px; animation: i-stretch 550ms var(--io); }
+  [data-icon="filter"] .row { transform-origin: 12px 12px; animation: i-sieve 450ms var(--spring); }
+  [data-icon="filter"] .row.b { animation-delay: 80ms; }
+  [data-icon="filter"] .row.c { animation-delay: 160ms; }
+  [data-icon="logo"] .shell { transform-origin: 12px 21px; animation: i-wobble 600ms ease-out; }
+  [data-icon="logo"] .eye { transform-box: fill-box; transform-origin: center; animation: i-wink 600ms ease-in-out; }
+
+  [data-icon="bot"] .antenna { transform-origin: 12px 7px; animation: i-swing 700ms ease-in-out; }
+  [data-icon="bot"] .eye { transform-box: fill-box; transform-origin: center; animation: i-blink 600ms ease-in-out; }
+}
+
+@keyframes i-draw { from { stroke-dasharray: 1 1; stroke-dashoffset: 1; opacity: 0; } 8% { opacity: 1; } to { stroke-dasharray: 1 1; stroke-dashoffset: 0; } }
+@keyframes i-draw-turn { from { stroke-dasharray: 1 1; stroke-dashoffset: 1; rotate: -90deg; } to { stroke-dasharray: 1 1; stroke-dashoffset: 0; rotate: 0deg; } }
+@keyframes i-home-roof { 35% { transform: translateY(-2px); } }
+@keyframes i-hop { 40% { transform: translateY(-2.5px); } }
+@keyframes i-typing { 40% { transform: scale(1.75); opacity: 0.55; } }
+@keyframes i-speak { 35% { transform: scale(1.1) rotate(-4deg); } }
+@keyframes i-appear { from { opacity: 0; transform: scale(0); } }
+@keyframes i-grow { from { transform: scaleY(0.15); } }
+@keyframes i-folder-flap { 35%, 65% { transform: skewX(-14deg) scaleY(0.74); } }
+@keyframes i-folder-paper { 35%, 65% { transform: translateY(-3px); } }
+@keyframes i-fold { 40% { transform: scale(0.6); } }
+@keyframes i-gear { to { transform: rotate(90deg); } }
+@keyframes i-pulse { 45% { transform: scale(1.35); } }
+@keyframes i-knob-a { 35% { transform: translateX(6px); } 70% { transform: translateX(-2px); } }
+@keyframes i-knob-b { 35% { transform: translateX(-6px); } 70% { transform: translateX(2px); } }
+@keyframes i-rays { 45% { transform: rotate(45deg) scale(1.16); } to { transform: rotate(90deg); } }
+@keyframes i-rock { 30% { transform: rotate(-22deg); } 65% { transform: rotate(10deg); } }
+@keyframes i-plus { 45% { transform: rotate(50deg) scale(1.2); } to { transform: rotate(90deg); } }
+@keyframes i-lid { 30%, 65% { transform: translateY(-2px) rotate(24deg); } }
+@keyframes i-shudder { 40% { transform: rotate(-4deg); } 55% { transform: rotate(4deg); } 70% { transform: rotate(-2deg); } }
+@keyframes i-scribble { 15% { transform: translate(-1px, 1px); } 35% { transform: translate(3px, -0.5px) rotate(4deg); } 55% { transform: translate(5px, 1px); } 75% { transform: translate(8px, 0); } }
+@keyframes i-hunt { 25% { transform: translate(-2px, -1.5px); } 50% { transform: translate(2px, -0.5px); } 75% { transform: translate(0, 2px); } }
+@keyframes i-swing { 20% { transform: rotate(16deg); } 40% { transform: rotate(-13deg); } 60% { transform: rotate(8deg); } 80% { transform: rotate(-4deg); } }
+@keyframes i-mail-flap { 30%, 70% { transform: scaleY(-0.7); } }
+@keyframes i-mail-letter { 0% { opacity: 0; transform: translateY(5px); } 35%, 65% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(5px); } }
+@keyframes i-fly { 45% { transform: translate(14px, -14px) scale(0.7); opacity: 0; } 46% { transform: translate(-10px, 10px) scale(0.7); opacity: 0; } }
+@keyframes i-drop { 35% { transform: translateY(4px); opacity: 0; } 36% { transform: translateY(-6px); opacity: 0; } }
+@keyframes i-launch { 35% { transform: translateY(-5px); opacity: 0; } 36% { transform: translateY(5px); opacity: 0; } }
+@keyframes i-catch { 45% { transform: translateY(1.8px); } 70% { transform: translateY(-0.6px); } }
+@keyframes i-nod { 30% { transform: translateY(1.8px); } 55% { transform: translateY(-1px); } 75% { transform: translateY(0.6px); } }
+@keyframes i-shrug { 30% { transform: scaleY(0.88); } 55% { transform: scaleY(1.08); } }
+@keyframes i-star { 50% { transform: rotate(72deg) scale(1.18); } to { transform: rotate(144deg); } }
+@keyframes i-spark { from { stroke-dasharray: 1 1; stroke-dashoffset: 1; opacity: 0; } 50% { stroke-dasharray: 1 1; stroke-dashoffset: 0; opacity: 1; } to { opacity: 1; } }
+@keyframes i-heartbeat { 14% { transform: scale(1.22); } 28% { transform: scale(0.96); } 42% { transform: scale(1.16); } 60% { transform: scale(1); } }
+@keyframes i-turn { to { transform: rotate(360deg); } }
+@keyframes i-hour { 50% { transform: rotate(40deg); } }
+@keyframes i-unlock { 30%, 65% { transform: translateY(-2.5px) rotate(28deg); } }
+@keyframes i-copy-back { 45% { transform: translate(-1.8px, -1.8px); } }
+@keyframes i-copy-front { 45% { transform: translate(1.8px, 1.8px); } }
+@keyframes i-stretch { 40% { transform: scaleX(1.22); } }
+@keyframes i-push { 40% { transform: translateX(3px); } }
+@keyframes i-twice { 25% { transform: translateX(3px); } 50% { transform: translateX(0); } 75% { transform: translateX(2px); } }
+@keyframes i-squish { 30% { transform: scale(0.75, 1.12); } 60% { transform: scale(1.18, 0.92); } }
+@keyframes i-sunrise { from { transform: translateY(5px); opacity: 0; } }
+@keyframes i-divider { 35%, 65% { transform: translateX(5px); } }
+@keyframes i-pull { 40% { transform: translateX(-3px); } }
+@keyframes i-sieve { 50% { transform: scaleX(0.45); } }
+@keyframes i-wobble { 30% { transform: scale(1.12, 0.9); } 60% { transform: scale(0.94, 1.06); } }
+@keyframes i-wink { 35%, 65% { transform: scaleY(0.15); } }
+@keyframes i-blink { 30%, 60% { transform: scaleY(1); } 45%, 75% { transform: scaleY(0.12); } }
+
+/* Zusätzliche Icons für Eddie */
+:is(button, a, summary, [role="button"], [role="tab"], [role="menuitem"], .ob-ico-host):is(:hover, :focus-visible, .is-playing) {
+  [data-icon="mic"] .capsule { transform-origin: 12px 14.5px; animation: i-mic 650ms cubic-bezier(.34,1.56,.64,1); }
+  [data-icon="mic"] .cup { animation: i-draw 420ms cubic-bezier(.22,1,.36,1) 140ms backwards; }
+  [data-icon="phone"] .handset { transform-origin: 11px 12px; animation: i-ring 650ms ease-in-out; }
+  [data-icon="phone"] .wave { animation: i-draw 280ms cubic-bezier(.22,1,.36,1) 260ms backwards; }
+  [data-icon="phone"] .wave.a { animation-delay: 380ms; }
+  [data-icon="hangup"] .handset { transform-origin: 12px 13px; animation: i-hang 600ms cubic-bezier(.22,1,.36,1); }
+  [data-icon="monitor"] .line { animation: i-draw 420ms cubic-bezier(.22,1,.36,1) backwards; }
+  [data-icon="monitor"] .stand { transform-origin: 12px 20px; animation: i-stand 500ms cubic-bezier(.34,1.56,.64,1); }
+  [data-icon="terminal"] .prompt { animation: i-prompt 550ms cubic-bezier(.34,1.56,.64,1); }
+  [data-icon="terminal"] .cursor { animation: i-caret 650ms steps(1,end); }
+  [data-icon="globe"] .meridian { transform-origin: 12px 12px; animation: i-spin-x 700ms ease-in-out; }
+  [data-icon="brain"] .half.l { transform-origin: 12px 12px; animation: i-think 650ms ease-in-out; }
+  [data-icon="brain"] .half.r { transform-origin: 12px 12px; animation: i-think 650ms ease-in-out 90ms; }
+  [data-icon="brain"] .fold { animation: i-draw 480ms cubic-bezier(.22,1,.36,1) 120ms backwards; }
+  [data-icon="expand"] .ne { animation: i-ne 550ms cubic-bezier(.34,1.56,.64,1); }
+  [data-icon="expand"] .sw { animation: i-sw 550ms cubic-bezier(.34,1.56,.64,1); }
+  [data-icon="key"] .turn { transform-origin: 12px 12px; animation: i-keyturn 650ms cubic-bezier(.22,1,.36,1); }
+  [data-icon="back"] .go { animation: i-back 550ms cubic-bezier(.34,1.56,.64,1); }
+  [data-icon="pin"] .stick { transform-origin: 12px 12px; animation: i-pin 600ms cubic-bezier(.34,1.56,.64,1); }
+  [data-icon="shield"] .body { transform-origin: 12px 12px; animation: i-guard 600ms cubic-bezier(.34,1.56,.64,1); }
+  [data-icon="shield"] .tick { animation: i-draw 320ms cubic-bezier(.22,1,.36,1) 220ms backwards; }
+}
+@keyframes i-mic { 30% { transform: scaleY(.8); } 65% { transform: scaleY(1.12); } }
+@keyframes i-ring { 20% { transform: rotate(-14deg); } 40% { transform: rotate(12deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(4deg); } }
+@keyframes i-hang { 40% { transform: translateY(3px) rotate(10deg); } }
+@keyframes i-stand { 40% { transform: scaleY(.6); } }
+@keyframes i-prompt { 45% { transform: translateX(2.5px); } }
+@keyframes i-caret { 0%, 50% { opacity: 0; } 25%, 75% { opacity: 1; } }
+@keyframes i-spin-x { 50% { transform: scaleX(-1); } }
+@keyframes i-think { 40% { transform: scale(1.09); } }
+@keyframes i-ne { 45% { transform: translate(1.8px, -1.8px); } }
+@keyframes i-sw { 45% { transform: translate(-1.8px, 1.8px); } }
+@keyframes i-keyturn { 35% { transform: rotate(-28deg); } 70% { transform: rotate(10deg); } }
+@keyframes i-back { 45% { transform: translateX(-2.4px); } }
+@keyframes i-pin { 30% { transform: translateY(-2px) rotate(14deg); } 65% { transform: translateY(1px); } }
+@keyframes i-guard { 40% { transform: scale(1.1); } }
