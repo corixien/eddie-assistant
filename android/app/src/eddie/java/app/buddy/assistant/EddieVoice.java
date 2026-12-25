@@ -28,6 +28,8 @@ final class EddieVoice {
     private final Result result;
     private boolean listening;
     private Voice.Listener listener;
+    /** What was in the box when the dictation began: the words go after it. */
+    private String typed = "";
 
     EddieVoice(Activity activity, Result result) {
         this.activity = activity;
@@ -43,16 +45,23 @@ final class EddieVoice {
                 .resolveActivity(activity.getPackageManager()) != null && EddiePrefs.flag(activity, "voiceo", true);
     }
 
-    void start() {
+    private String after(String words) {
+        return words == null || words.isEmpty() || typed.isEmpty() ? words : typed + " " + words;
+    }
+
+    void start(String alreadyTyped) {
         if (listening) {
             stop();
             return;
         }
+        typed = alreadyTyped.trim();
         stopSpeaking();
         if (voiceo()) {
             try {
                 listening = true;
-                activity.startActivityForResult(new Intent("dev.voiceo.action.DICTATE").setPackage("dev.voiceo.app"), REQUEST);
+                // only the text back, nothing inserted by Voiceo itself (older versions ignore this)
+                activity.startActivityForResult(new Intent("dev.voiceo.action.DICTATE").setPackage("dev.voiceo.app")
+                        .putExtra("insert", false), REQUEST);
                 return;
             } catch (ActivityNotFoundException | SecurityException e) {
                 listening = false;
@@ -65,13 +74,13 @@ final class EddieVoice {
         listener = new Voice.Listener() {
             @Override
             public void onPartial(String text) {
-                result.text(text, false);
+                result.text(after(text), false);
             }
 
             @Override
             public void onFinal(String text) {
                 listening = false;
-                result.text(text, true);
+                result.text(after(text), true);
             }
 
             @Override
@@ -106,7 +115,7 @@ final class EddieVoice {
         if (request != REQUEST) return false;
         listening = false;
         if (code == Activity.RESULT_OK && data != null) {
-            result.text(data.getStringExtra("text"), true);
+            result.text(after(data.getStringExtra("text")), true);
         } else {
             String error = data == null ? null : data.getStringExtra("error");
             if (error != null) result.error(error);

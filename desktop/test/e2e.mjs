@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -17,10 +18,19 @@ const root = mkdtempSync(join(tmpdir(), 'eddie-e2e-'));
 mkdirSync(join(root, 'home'));
 writeFileSync(join(root, 'home', 'settings.json'), JSON.stringify({ port: 4599, quiet: { nightFrom: '00:00', nightTo: '00:00', schoolFrom: null, schoolTo: null }, briefing: { enabled: false } }));
 
+// Ein nachgestelltes Voiceo, damit nie das echte (und damit das Mikrofon) angesprochen wird.
+// Es antwortet erst nach 6 Sekunden, länger als alle kurzen Aufrufe der App.
+const voiceo = createServer((request, response) => {
+  if (request.url === '/v1/status') return response.end(JSON.stringify({ features: ['insert'] }));
+  setTimeout(() => response.end(JSON.stringify({ ok: true, text: 'Hallo aus dem Diktat' })), 6000);
+});
+await new Promise((done) => voiceo.listen(0, '127.0.0.1', done));
+
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDECODE|CLAUDE_|ANTHROPIC_)/.test(k) && k !== 'ELECTRON_RUN_AS_NODE'));
 Object.assign(env, {
   EDDIE_DESKTOP_DATA: join(root, 'desktop'),
   EDDIE_HOME: join(root, 'home'),
+  EDDIE_VOICEO_URL: `http://127.0.0.1:${voiceo.address().port}`,
   EDDIE_KEEPER_DATA: join(root, 'keeper'),
   EDDIE_KEEPER_SOCKET: process.platform === 'win32' ? `\\\\.\\pipe\\eddie-e2e-${randomUUID()}` : join(root, 'keeper.sock'),
 });
@@ -126,6 +136,13 @@ try {
   await chat.screenshot({ path: join(out, '09-chat.png') });
   step('Figur und Chatfenster');
 
+  await chat.getByRole('button', { name: 'Diktieren' }).click();
+  await chat.getByRole('button', { name: 'Diktat beenden' }).waitFor({ timeout: 2000 });
+  await chat.waitForFunction(() => document.querySelector('textarea').value === 'Hallo aus dem Diktat', null, { timeout: 20_000 });
+  await chat.getByRole('button', { name: 'Diktieren' }).waitFor();
+  await chat.getByLabel('Nachricht an Eddie').fill('');
+  step('Diktat erscheint nach 6 Sekunden im Feld');
+
   if (live) {
     await chat.getByLabel('Nachricht an Eddie').fill('Merk dir: Mein Testwort ist Kiebitz. Antworte in einem kurzen Satz.');
     await chat.getByLabel('Nachricht an Eddie').press('Enter');
@@ -152,6 +169,7 @@ try {
   throw error;
 } finally {
   await app.close().catch(() => {});
+  voiceo.close();
   try {
     rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 300 });
   } catch {

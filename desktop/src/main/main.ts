@@ -8,6 +8,7 @@ import { Connection, normalizeUrl, pairDevice, parsePairLink, type ConnectionSta
 import { PcControl, type PcRequest } from './pc-control.ts';
 import { claudeExecutable, home, ServerHost, serverSettings } from './server-host.ts';
 import { Store, type DesktopSettings } from './store.ts';
+import { createVoiceo } from './voiceo.ts';
 
 const dist = dirname(fileURLToPath(import.meta.url));
 const assets = join(dist, '..', 'assets');
@@ -285,16 +286,8 @@ function askLocal(title: string, detail: string): Promise<boolean> {
 
 /* ---------- Diktat über Voiceo ---------- */
 
-const VOICEO = 'http://127.0.0.1:17431';
-
-async function voiceo(path: string): Promise<any> {
-  try {
-    const response = await fetch(`${VOICEO}${path}`, { method: path === '/v1/status' ? 'GET' : 'POST', signal: AbortSignal.timeout(5000) });
-    return await response.json().catch(() => ({}));
-  } catch {
-    throw new Error('Voiceo läuft nicht. Starte Voiceo und versuche es noch einmal.');
-  }
-}
+const voiceo = createVoiceo(process.env.EDDIE_VOICEO_URL);
+let dictationOver: ReturnType<typeof setTimeout> | undefined;
 
 /* ---------- Befehle aus den Fenstern ---------- */
 
@@ -381,18 +374,18 @@ const actions: Record<string, Action> = {
     send('dock', edge);
   },
   'dock.edge': () => store.value.dock.edge,
+  // kommt erst zurück, wenn das Diktat endet; so lange bleibt der kleine Chat offen
   dictate: async (_p, event) => {
+    clearTimeout(dictationOver);
     dictating = true;
     BrowserWindow.fromWebContents(event.sender)?.focus();
-    const result = await voiceo('/v1/dictate');
-    setTimeout(() => (dictating = false), 90_000);
-    return result;
+    try {
+      return await voiceo.dictate();
+    } finally {
+      dictationOver = setTimeout(() => (dictating = false), 4000);
+    }
   },
-  'dictate.stop': async () => {
-    const result = await voiceo('/v1/stop');
-    setTimeout(() => (dictating = false), 4000);
-    return result;
-  },
+  'dictate.stop': () => voiceo.stop(),
   'local.send': async (p) => {
     const { LocalClaude } = await import('./local-claude.ts');
     local ??= new LocalClaude();

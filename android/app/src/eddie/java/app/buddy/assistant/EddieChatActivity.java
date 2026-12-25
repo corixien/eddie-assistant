@@ -126,7 +126,7 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
         composer.addView(input, Ui.weight1());
         mic = Ui.iconButton(this, R.drawable.ms_mic, "Diktieren");
         mic.setOnClickListener(v -> {
-            voice.start();
+            voice.start(input.getText().toString());
             listeningChanged();
         });
         composer.addView(mic);
@@ -153,7 +153,7 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
         if (intent.getBooleanExtra(EXTRA_TALK, false)) {
             speakNext = true;
             input.post(() -> {
-                voice.start();
+                voice.start(input.getText().toString());
                 listeningChanged();
             });
         }

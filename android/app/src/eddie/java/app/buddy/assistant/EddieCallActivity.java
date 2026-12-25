@@ -142,7 +142,7 @@ public final class EddieCallActivity extends Activity {
         Button speak = Ui.button(this, "Per Sprache antworten", true);
         speak.setOnClickListener(v -> {
             figure.mood(EddieFigure.LISTENING);
-            voice.start();
+            voice.start(answer.getText().toString());
         });
         body.addView(speak, EddieViews.margins(this, Ui.full(), 0, 12, 0, 0));
 

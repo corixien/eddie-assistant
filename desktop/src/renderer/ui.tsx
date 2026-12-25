@@ -124,6 +124,7 @@ export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Edd
   const [error, setError] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const dictated = useRef(false);
+  const round = useRef(0);
 
   useLayoutEffect(() => {
     const el = field.current;
@@ -146,23 +147,27 @@ export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Edd
     if (!ok) setText(value);
   };
 
-  // Voiceo tippt den Text in das Feld; erst ansehen, dann senden
+  // Der Text landet im Feld; erst ansehen, dann senden. Ältere Voiceo-Versionen tippen ihn selbst,
+  // deshalb muss das Feld den Fokus haben.
   const mic = async () => {
     setError(null);
     field.current?.focus();
-    try {
-      if (listening) {
-        await app('dictate.stop');
-        setListening(false);
-      } else {
-        await app('dictate');
-        dictated.current = true;
-        setListening(true);
-      }
-    } catch (failure) {
+    if (listening) {
       setListening(false);
+      await app('dictate.stop').catch((failure) => setError(errorText(failure)));
+      return; // der Text kommt mit der Antwort auf 'dictate'
+    }
+    const current = ++round.current;
+    setListening(true);
+    dictated.current = true;
+    try {
+      const { text: words, typed } = await app<{ text: string; typed: boolean }>('dictate');
+      if (words && !typed) setText((now) => (now.trim() ? `${now.trimEnd()} ${words}` : words));
+    } catch (failure) {
+      dictated.current = false;
       setError(errorText(failure));
     }
+    if (current === round.current) setListening(false);
   };
 
   return (
@@ -175,10 +180,7 @@ export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Edd
           value={text}
           placeholder={listening ? 'Sprich jetzt, dann noch einmal aufs Mikrofon' : placeholder}
           aria-label={placeholder}
-          onChange={(e) => {
-            setText(e.target.value);
-            if (listening) setListening(false);
-          }}
+          onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
