@@ -111,6 +111,10 @@ export class Browser {
         this.#context = context;
         return context;
       })
+      .catch((error) => {
+        if (/sandbox/i.test(String(error.message))) throw new Error('Die Sandbox des Browsers startet nicht (fehlt ein AppArmor-Profil für dieses Chromium?). Siehe docs/SERVER.md.');
+        throw error;
+      })
       .finally(() => (this.#starting = null));
     return this.#starting;
   }

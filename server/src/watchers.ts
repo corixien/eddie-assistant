@@ -110,11 +110,51 @@ function runCommand(command: string): Promise<string> {
   });
 }
 
-async function readMail(w: WatcherSetting): Promise<Found[]> {
-  if (!w.host || !w.user || !w.passwordFile) throw new Error('IMAP braucht host, user und passwordFile');
-  const { ImapFlow } = await import('imapflow');
-  const password = readFileSync(w.passwordFile, 'utf8').trim();
-  const client = new ImapFlow({ host: w.host, port: 993, secure: true, auth: { user: w.user, pass: password }, logger: false, socketTimeout: 60_000 });
+/** Das Nötige vom IMAP-Programm, damit Tests es ersetzen können. */
+export interface MailClient {
+  connect(): Promise<unknown>;
+  logout(): Promise<unknown>;
+  getMailboxLock(mailbox: string, options: { readOnly: boolean }): Promise<{ release(): void }>;
+  search(query: { seen: boolean }, options: { uid: boolean }): Promise<number[] | false | undefined>;
+  fetchOne(uid: string, query: Record<string, unknown>, options: { uid: boolean }): Promise<any>;
+  download(uid: string, part: string, options: { uid: boolean; maxBytes: number }): Promise<{ content?: AsyncIterable<Buffer> }>;
+}
+
+/** Der lesbare Teil einer Mail: reiner Text, sonst HTML. */
+export function textPart(structure: any): { part: string; html: boolean } | null {
+  const all: any[] = [];
+  const walk = (node: any) => {
+    if (!node) return;
+    all.push(node);
+    node.childNodes?.forEach(walk);
+  };
+  walk(structure);
+  const usable = all.filter((n) => n.disposition !== 'attachment');
+  const pick = usable.find((n) => n.type === 'text/plain') ?? usable.find((n) => n.type === 'text/html');
+  return pick ? { part: pick.part ?? '1', html: pick.type === 'text/html' } : null;
+}
+
+export function htmlToText(html: string): string {
+  const entities: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', auml: 'ä', ouml: 'ö', uuml: 'ü', Auml: 'Ä', Ouml: 'Ö', Uuml: 'Ü', szlig: 'ß', euro: '€' };
+  return html
+    .replace(/<(style|script|head)\b[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<(br|\/p|\/div|\/tr|\/li|\/h\d)\b[^>]*>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(Number(n), 0x10ffff)))
+    .replace(/&(\w+);/g, (all, name) => entities[name] ?? all)
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ ?\n ?/g, '\n')
+    .replace(/\n\s*\n+/g, '\n\n')
+    .trim();
+}
+
+export async function readMail(w: WatcherSetting, client?: MailClient): Promise<Found[]> {
+  if (!client) {
+    if (!w.host || !w.user || !w.passwordFile) throw new Error('IMAP braucht host, user und passwordFile');
+    const { ImapFlow } = await import('imapflow');
+    const password = readFileSync(w.passwordFile, 'utf8').trim();
+    client = new ImapFlow({ host: w.host, port: 993, secure: true, auth: { user: w.user, pass: password }, logger: false, socketTimeout: 60_000 }) as unknown as MailClient;
+  }
   const found: Found[] = [];
   await client.connect();
   try {
@@ -122,16 +162,24 @@ async function readMail(w: WatcherSetting): Promise<Found[]> {
     try {
       const uids = (await client.search({ seen: false }, { uid: true })) || [];
       for (const uid of uids.slice(-30)) {
-        const message: any = await client.fetchOne(String(uid), { envelope: true, source: { start: 0, maxLength: 6000 } }, { uid: true });
+        const message = await client.fetchOne(String(uid), { envelope: true, bodyStructure: true }, { uid: true });
         if (!message) continue;
         const from = message.envelope?.from?.[0];
         const subject = message.envelope?.subject ?? '(ohne Betreff)';
-        const raw = message.source?.toString('utf8') ?? '';
-        const text = raw.slice(raw.indexOf('\r\n\r\n') + 4).replace(/=\r?\n/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+\n/g, '\n').slice(0, 1500);
+        let text = '';
+        const part = textPart(message.bodyStructure);
+        if (part) {
+          // imapflow entpackt dabei Transportkodierung und Zeichensatz
+          const download = await client.download(String(uid), part.part, { uid: true, maxBytes: part.html ? 60_000 : 6000 });
+          const chunks: Buffer[] = [];
+          for await (const chunk of download.content ?? []) chunks.push(chunk);
+          text = Buffer.concat(chunks).toString('utf8');
+          if (part.html) text = htmlToText(text);
+        }
         found.push({
           key: message.envelope?.messageId ?? `uid:${uid}`,
           title: subject.slice(0, 140),
-          body: `Von: ${from?.name ?? ''} <${from?.address ?? ''}>\nBetreff: ${subject}\n\n${text}`,
+          body: `Von: ${from?.name ?? ''} <${from?.address ?? ''}>\nBetreff: ${subject}\n\n${text.replace(/\r\n/g, '\n').slice(0, 1500)}`,
         });
       }
     } finally {

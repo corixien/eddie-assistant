@@ -11,6 +11,7 @@ permissions:
 jobs:
   server:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
@@ -26,6 +27,9 @@ jobs:
       - run: npx tsc -p server/tsconfig.json
       - run: npx tsc -p desktop/tsconfig.json
       - run: npm test -w server
+        env:
+          # das Chromium des Ubuntu-Runners darf keine Sandbox starten, Google Chrome schon
+          EDDIE_CHROMIUM: ${{ runner.os == 'Linux' && '/usr/bin/google-chrome' || '' }}
       - run: npm test -w desktop
 
   # Installationsskript auf einem frischen Debian, inklusive Trennung der Benutzer

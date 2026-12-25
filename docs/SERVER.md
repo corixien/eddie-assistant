@@ -105,3 +105,4 @@ eddie-update
 | Gerät findet den Server nicht | `systemctl status eddie`, `sudo tailscale funnel status` |
 | „Claude ist nicht angemeldet“ | Schritt 3 wiederholen |
 | Protokoll | `journalctl -u eddie -u eddie-keeper -n 100` |
+| „Sandbox des Browsers startet nicht“ | `sudo eddie-update` legt unter Ubuntu das AppArmor-Profil an; `journalctl -u eddie-keeper -n 50` |

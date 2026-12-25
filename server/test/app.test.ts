@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { createPairCode } from '../src/auth.ts';
 import { cleanEnv, classifyError } from '../src/agent/runner.ts';
 import { parseTriage } from '../src/jobs.ts';
-import { FakeRunner, open, pair, startApp } from './helpers.ts';
+import { FakeRunner, open, pair, startApp, tempDir } from './helpers.ts';
 
 test('Koppeln: Code gilt einmal, falsche Codes und Browser-Seiten werden abgewiesen', async () => {
   const { app, port } = await startApp({ runner: new FakeRunner() });
@@ -152,6 +153,39 @@ test('Wächter: erster Lauf leise, Neues wird eingeordnet, Fremdtext bekommt kei
   assert.deepEqual(triage.mcpServers, {});
   assert.equal(triage.prompt.split('</eintrag>').length, 2, 'Fremdtext kann die Klammer nicht schließen');
   assert.equal((await phone.peer.request('today.get')).items[0].level, 'call');
+});
+
+test('Briefing beim ersten Entsperren am Morgen, einmal am Tag', async () => {
+  const runner = new FakeRunner(() => 'Guten Morgen. Heute: Physik abgeben.');
+  const { app, port } = await startApp({ runner }, { briefing: { enabled: true, notBefore: '05:00' } });
+  app.db.addReminder({ due: Date.now() + 3_600_000, kind: 'remind', text: 'Physik abgeben', urgency: 'normal', repeat: null });
+  const phone = await pair(app, port, 'phone');
+  const morning = new Date();
+  morning.setHours(4, 0, 0, 0);
+  app.jobs.presence(morning.getTime());
+  await app.jobs.settled();
+  assert.equal(app.db.history().filter((m) => m.kind === 'briefing').length, 0, 'vor 5 Uhr nicht');
+  morning.setHours(7, 30, 0, 0);
+  app.jobs.presence(morning.getTime());
+  app.jobs.presence(morning.getTime());
+  await app.jobs.settled();
+  await phone.wait('notify', (n) => n.title === 'Morgenbriefing');
+  assert.equal(app.db.history().filter((m) => m.kind === 'briefing').length, 1);
+  assert.deepEqual(runner.calls.at(-1)!.mcpServers, {}, 'Briefing ohne Werkzeuge');
+});
+
+test('Nachtlauf verdichtet, räumt auf und sichert', async () => {
+  const backupDir = tempDir('eddie-backup-');
+  const runner = new FakeRunner(() => 'erledigt');
+  const { app, port } = await startApp({ runner }, { backup: { dir: backupDir, keep: 2, push: false } });
+  const pc = await pair(app, port);
+  await pc.peer.request('chat.send', { text: 'Ich mag Tee' });
+  await app.chat.idle();
+  await app.jobs.night();
+  assert.ok(runner.calls.some((c) => c.prompt.includes('<gespraech>') && c.prompt.includes('Ich mag Tee')));
+  assert.ok(readdirSync(backupDir).some((f) => f.endsWith('.bak')), 'Sicherung liegt da');
+  const fetched = await pc.peer.request('backup.fetch', { offset: 0 });
+  assert.ok(fetched.total > 100 && fetched.data.length > 0);
 });
 
 test('Gehirn, Einstellungen und Geräte über die Schnittstelle', async () => {
