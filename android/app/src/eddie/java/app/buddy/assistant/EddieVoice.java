@@ -34,7 +34,7 @@ import java.nio.ByteOrder;
  */
 final class EddieVoice {
     static final int REQUEST = 7311;
-    private static final Uri VOICEO = Uri.parse("content://dev.voiceo.app.transcribe");
+    static final Uri VOICEO = Uri.parse("content://dev.voiceo.app.transcribe");
     private static final int RATE = 16000, LIMIT_SECONDS = 180;
 
     interface Result {
@@ -111,7 +111,7 @@ final class EddieVoice {
     }
 
     /** Whether the installed Voiceo writes down a recording handed to it. */
-    private static boolean voiceoWrites(Context c) {
+    static boolean voiceoWrites(Context c) {
         if (!EddiePrefs.flag(c, "voiceo", true)) return false;
         try {
             Bundle answer = c.getContentResolver().call(VOICEO, "ping", null, null);

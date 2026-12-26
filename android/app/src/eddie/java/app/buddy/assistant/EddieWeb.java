@@ -233,7 +233,7 @@ final class EddieWeb implements EddieLink.Listener {
                 activity.startActivity(new Intent(activity, EddiePairActivity.class));
                 break;
             case "native.local":
-                activity.startActivity(new Intent(activity, MainActivity.class));
+                activity.startActivity(new Intent(activity, EddieLocalActivity.class));
                 break;
             case "native.view":
                 view = params == null ? view : params.optString("view", view);

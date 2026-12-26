@@ -2,14 +2,21 @@ package app.buddy.assistant;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.graphics.Bitmap;
-import android.graphics.ImageDecoder;
 import android.net.Uri;
 import android.os.Bundle;
 import android.widget.Toast;
 
-/** "An Eddie senden" in other apps' share sheets: text goes into the chat, pictures to the crop screen first. */
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * "An Eddie senden" in other apps' share sheets: text and files (pictures, audio, video, documents, several at once)
+ * land in the chat, attached and not yet sent.
+ */
 public final class EddieShareActivity extends Activity {
+    private static final long MOST = 200L * 1024 * 1024;
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -17,52 +24,60 @@ public final class EddieShareActivity extends Activity {
         String text = from.getStringExtra(Intent.EXTRA_TEXT);
         String subject = from.getStringExtra(Intent.EXTRA_SUBJECT);
         if (subject != null && text != null && !text.startsWith(subject)) text = subject + "\n" + text;
-        Uri stream = from.getParcelableExtra(Intent.EXTRA_STREAM);
-        if (text == null && stream == null) {
+        List<Uri> streams = new ArrayList<>();
+        if (Intent.ACTION_SEND_MULTIPLE.equals(from.getAction())) {
+            List<Uri> many = from.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            if (many != null) streams.addAll(many);
+        } else {
+            Uri one = from.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (one != null) streams.add(one);
+        }
+        if (text == null && streams.isEmpty()) {
             finish();
             return;
         }
         String shared = text != null && text.length() > 20_000 ? text.substring(0, 20_000) : text;
-        if (stream == null) {
+        if (streams.isEmpty()) {
             toChat(shared);
-            finish();
             return;
         }
+        // copied now: the right to read them ends with this screen
         new Thread(() -> {
-            try {
-                Bitmap picture = read(stream);
-                runOnUiThread(() -> {
-                    try {
-                        EddieCropActivity.open(this, picture, "share", shared);
-                    } catch (Exception e) {
-                        Toast.makeText(this, "Das Bild lässt sich nicht öffnen", Toast.LENGTH_LONG).show();
+            List<Object[]> files = new ArrayList<>();
+            boolean failed = false;
+            for (int i = 0; i < streams.size() && i < 12; i++) {
+                Uri uri = streams.get(i);
+                try {
+                    // only what another app hands over, never a file path or this app's own data
+                    String authority = uri.getAuthority();
+                    if (!"content".equals(uri.getScheme()) || authority == null || authority.startsWith(getPackageName())) {
+                        throw new SecurityException("Nur geteilte Inhalte");
                     }
-                    finish();
-                });
-            } catch (Exception e) {
-                runOnUiThread(() -> {
-                    Toast.makeText(this, "Das Bild lässt sich nicht lesen", Toast.LENGTH_LONG).show();
-                    if (shared != null) toChat(shared);
-                    finish();
-                });
+                    String kind = EddieMedia.kind(this, uri), name = EddieMedia.name(this, uri);
+                    File dir = new File(getCacheDir(), "shared-" + System.currentTimeMillis() + "-" + i);
+                    File copy = new File(dir, name.replaceAll("[/\\\\]", "_"));
+                    if (!dir.mkdirs()) throw new java.io.IOException("Kein Platz");
+                    EddieComposer.copy(this, uri, copy, MOST);
+                    files.add(new Object[]{kind, name, Uri.fromFile(copy)});
+                } catch (Exception e) {
+                    android.util.Log.w("eddie", "Teilen: " + e);
+                    failed = true;
+                }
             }
+            boolean missed = failed;
+            runOnUiThread(() -> {
+                if (missed) Toast.makeText(this, "Nicht alles ließ sich übernehmen", Toast.LENGTH_LONG).show();
+                for (Object[] file : files) EddieComposer.handOverFile((String) file[0], (String) file[1], (Uri) file[2], shared);
+                toChat(files.isEmpty() ? shared : null);
+            });
         }, "eddie-share").start();
     }
 
     private void toChat(String text) {
-        startActivity(new Intent(this, EddieChatActivity.class)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra(EddieChatActivity.EXTRA_VIA, "share").putExtra(EddieChatActivity.EXTRA_TEXT, text));
-    }
-
-    private Bitmap read(Uri uri) throws Exception {
-        // only what another app hands over by content URI; a file path could point into this app's own data
-        if (!"content".equals(uri.getScheme())) throw new SecurityException("Nur geteilte Inhalte");
-        return ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(), uri), (decoder, info, source) -> {
-            int width = info.getSize().getWidth(), height = info.getSize().getHeight();
-            float scale = Math.min(1f, 2400f / Math.max(width, height));
-            decoder.setTargetSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
-            decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
-        });
+        Intent chat = new Intent(this, EddieChatActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        if (text != null) chat.putExtra(EddieChatActivity.EXTRA_TEXT, text);
+        startActivity(chat);
+        finish();
     }
 }

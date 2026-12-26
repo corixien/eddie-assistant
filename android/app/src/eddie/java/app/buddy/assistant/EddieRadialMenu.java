@@ -25,33 +25,63 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Buddy's hold menu in Eddie's style (after Buddy's RadialMenu, Apache 2.0): the actions fan out around Eddie in an
- * arc towards the middle of the screen, joined to him by glowing lines, with a pulse ring. Slide onto one and let go,
- * or let go and tap; a tap on Eddie in the middle opens the chat.
+ * Buddy's hold menu in Eddie's style (after Buddy's RadialMenu, Apache 2.0), in two rings: around Eddie who to talk
+ * to (Eddie Assistant or the agent on this phone) and "Schließen"; choosing one of the two opens a second ring with
+ * what to do (chat, speak, a part of the screen). Slide onto one and let go, or let go and tap; a tap on Eddie in the
+ * middle opens the chat.
  */
 final class EddieRadialMenu {
     static final class Action {
         final int icon, color;
         final String label;
         final Runnable run;
+        /** The outer ring this one opens, or null if it does something itself. */
+        final List<Action> more;
 
         Action(int icon, String label, int color, Runnable run) {
             this.icon = icon;
             this.label = label;
             this.color = color;
             this.run = run;
+            this.more = null;
+        }
+
+        Action(int icon, String label, int color, List<Action> more) {
+            this.icon = icon;
+            this.label = label;
+            this.color = color;
+            this.run = null;
+            this.more = more;
         }
     }
+
+    /** One action on the screen: where it stands, as an angle from the horizontal into the screen (down is positive). */
+    private static final class Spot {
+        final Action action;
+        final View view;
+        final float x, y, angle;
+
+        Spot(Action action, View view, float x, float y, float angle) {
+            this.action = action;
+            this.view = view;
+            this.x = x;
+            this.y = y;
+            this.angle = angle;
+        }
+    }
+
+    private static final int INNER = 100, OUTER = 188;
 
     private final Context c;
     private final WindowManager wm;
     private final int type;
     private FrameLayout win;
     private Glow glow;
-    private final List<View> items = new ArrayList<>();
-    private final List<float[]> targets = new ArrayList<>(); // item centres in the window
-    private List<Action> actions;
-    private int originX, originY, size, hovered = -1;
+    private final List<Spot> ring = new ArrayList<>(), more = new ArrayList<>();
+    /** The inner action whose outer ring is out. */
+    private Spot parent, hovered;
+    private int originX, originY, size;
+    private boolean right;
     private Runnable onClosed;
 
     EddieRadialMenu(Context c, WindowManager wm, int type) {
@@ -71,12 +101,12 @@ final class EddieRadialMenu {
     /** Open around a screen point (Eddie's centre); onRight: he sits on the right edge. */
     void open(int cx, int cy, boolean onRight, List<Action> list, Runnable centre, Runnable closed) {
         close(false);
-        actions = list;
         onClosed = closed;
-        size = dp(344); // the lowest action's label must stay inside the window
+        right = onRight;
+        size = dp(2 * OUTER + 120); // the outer ring and its labels stay inside the window
         // near the top or the bottom the whole fan moves in, so that no action is off the screen
         int height = wm.getMaximumWindowMetrics().getBounds().height();
-        cy = Math.max(dp(176), Math.min(height - dp(176), cy));
+        cy = Math.max(dp(232), Math.min(height - dp(232), cy));
         originX = cx - size / 2;
         originY = cy - size / 2;
         win = new FrameLayout(c);
@@ -84,32 +114,11 @@ final class EddieRadialMenu {
         glow = new Glow(c);
         win.addView(glow, new FrameLayout.LayoutParams(size, size));
         int n = list.size();
-        float radius = dp(n > 4 ? 112 : 100);
-        float span = Math.min(170f, 44f * (n - 1));
-        float mid = onRight ? 180f : 0f;
-        items.clear();
-        targets.clear();
+        float span = Math.min(150f, 52f * (n - 1));
         for (int i = 0; i < n; i++) {
             // the first one on top on either side
-            float step = n == 1 ? 0 : -span / 2 + span * i / (n - 1);
-            double rad = Math.toRadians(mid + step);
-            float tx = size / 2f + (float) (Math.cos(rad) * radius), ty = size / 2f + (float) (Math.sin(rad) * radius);
-            if (onRight) ty = size - ty; // mirrored: angles past 180° would count from the bottom
-            targets.add(new float[]{tx, ty});
-            View item = item(list.get(i));
-            int w = dp(84), h = dp(92);
-            win.addView(item, new FrameLayout.LayoutParams(w, h));
-            item.setX(size / 2f - w / 2f);
-            item.setY(size / 2f - dp(26));
-            item.setScaleX(0.2f);
-            item.setScaleY(0.2f);
-            item.setAlpha(0f);
-            final int index = i;
-            item.setOnClickListener(v -> pick(index));
-            items.add(item);
-            item.animate().x(tx - w / 2f).y(ty - dp(26)).scaleX(1f).scaleY(1f).alpha(1f)
-                    .setStartDelay(25L * i).setDuration(320).setInterpolator(new OvershootInterpolator(1.6f))
-                    .setUpdateListener(an -> glow.invalidate()).start();
+            float angle = n == 1 ? 0 : -span / 2 + span * i / (n - 1);
+            ring.add(place(list.get(i), angle, INNER, size / 2f, size / 2f, 25L * i));
         }
         EddieFigure middle = new EddieFigure(c);
         middle.mood(EddieFigure.HAPPY);
@@ -143,6 +152,57 @@ final class EddieRadialMenu {
             return;
         }
         glow.start();
+    }
+
+    /** Put one action at {@code radius} from the middle, flying there from (fromX, fromY). */
+    private Spot place(Action action, float angle, int radius, float fromX, float fromY, long delay) {
+        double rad = Math.toRadians(angle);
+        float x = size / 2f + (float) (Math.cos(rad) * dp(radius)) * (right ? -1 : 1);
+        float y = size / 2f + (float) (Math.sin(rad) * dp(radius));
+        View item = item(action);
+        int w = dp(84), h = dp(92);
+        win.addView(item, new FrameLayout.LayoutParams(w, h));
+        item.setX(fromX - w / 2f);
+        item.setY(fromY - dp(26));
+        item.setScaleX(0.2f);
+        item.setScaleY(0.2f);
+        item.setAlpha(0f);
+        Spot spot = new Spot(action, item, x, y, angle);
+        item.setOnClickListener(v -> pick(spot));
+        item.animate().x(x - w / 2f).y(y - dp(26)).scaleX(1f).scaleY(1f).alpha(1f)
+                .setStartDelay(delay).setDuration(320).setInterpolator(new OvershootInterpolator(1.6f))
+                .setUpdateListener(an -> glow.invalidate()).start();
+        return spot;
+    }
+
+    /** The outer ring around one of the inner actions. */
+    private void spread(Spot from) {
+        if (parent == from || win == null) return;
+        fold();
+        parent = from;
+        // fanned around the one it belongs to, but never so steep that it leaves the screen
+        float middle = Math.max(-40f, Math.min(40f, from.angle));
+        List<Action> list = from.action.more;
+        for (int i = 0; i < list.size(); i++) {
+            more.add(place(list.get(i), middle + (i - (list.size() - 1) / 2f) * 34f, OUTER, from.x, from.y, 30L * i));
+        }
+        for (Spot s : ring) if (s != from) s.view.animate().alpha(0.45f).setStartDelay(0).setDuration(160).start();
+        from.view.animate().alpha(1f).setStartDelay(0).setDuration(160).start();
+        from.view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+    }
+
+    private void fold() {
+        for (Spot s : more) {
+            View gone = s.view;
+            gone.setOnClickListener(null);
+            gone.setClickable(false);
+            gone.animate().alpha(0f).scaleX(0.4f).scaleY(0.4f).setStartDelay(0).setDuration(140)
+                    .withEndAction(() -> {
+                        if (gone.getParent() instanceof FrameLayout) ((FrameLayout) gone.getParent()).removeView(gone);
+                    }).start();
+        }
+        more.clear();
+        parent = null;
     }
 
     private View item(Action a) {
@@ -185,10 +245,9 @@ final class EddieRadialMenu {
             close(false);
             return;
         }
-        for (int i = 0; i < items.size(); i++) {
-            View it = items.get(i);
-            float[] t = targets.get(i);
-            float hx = size / 2f + (t[0] - size / 2f) * 0.62f, hy = size / 2f + (t[1] - size / 2f) * 0.62f;
+        for (int i = 0; i < ring.size(); i++) {
+            View it = ring.get(i).view;
+            float hx = size / 2f + (ring.get(i).x - size / 2f) * 0.62f, hy = size / 2f + (ring.get(i).y - size / 2f) * 0.62f;
             it.animate().cancel();
             it.animate().x(hx - dp(42)).y(hy - dp(26)).scaleX(0.72f).scaleY(0.72f).alpha(0.9f)
                     .setStartDelay(40L * i).setDuration(360).setInterpolator(new OvershootInterpolator(2f))
@@ -209,46 +268,58 @@ final class EddieRadialMenu {
         }, 1900);
     }
 
-    /** The finger moved while held (screen coordinates): highlight what is under it. */
+    /** The finger moved while held (screen coordinates): highlight what is under it, and open its outer ring. */
     void hover(float rawX, float rawY) {
         if (win == null) return;
         float x = rawX - originX, y = rawY - originY;
-        int best = -1;
-        float nearest = dp(40);
-        for (int i = 0; i < targets.size(); i++) {
-            float d = (float) Math.hypot(x - targets.get(i)[0], y - targets.get(i)[1]);
+        Spot best = null;
+        float nearest = dp(42);
+        List<Spot> all = new ArrayList<>(ring);
+        all.addAll(more);
+        for (Spot s : all) {
+            float d = (float) Math.hypot(x - s.x, y - s.y);
             if (d < nearest) {
                 nearest = d;
-                best = i;
+                best = s;
             }
         }
         if (best == hovered) return;
-        if (hovered >= 0) items.get(hovered).animate().scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(120).start();
+        if (hovered != null) hovered.view.animate().scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(120).start();
         hovered = best;
-        if (best >= 0) {
-            items.get(best).animate().scaleX(1.22f).scaleY(1.22f).setStartDelay(0).setDuration(140)
-                    .setInterpolator(new OvershootInterpolator(3f)).start();
-            items.get(best).performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        if (best == null) {
+            glow.invalidate();
+            return;
         }
+        if (ring.contains(best)) {
+            if (best.action.more != null) spread(best);
+            else fold();
+        }
+        best.view.animate().scaleX(1.22f).scaleY(1.22f).setStartDelay(0).setDuration(140)
+                .setInterpolator(new OvershootInterpolator(3f)).start();
+        best.view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         glow.invalidate();
     }
 
     /** The finger was lifted: run what it is on, or stay open for a tap. */
     void release() {
-        if (win != null && hovered >= 0) pick(hovered);
+        if (win != null && hovered != null && hovered.action.more == null) pick(hovered);
     }
 
-    private void pick(int i) {
-        Action a = actions.get(i);
+    private void pick(Spot spot) {
+        if (spot.action.more != null) {
+            spread(spot);
+            return;
+        }
         close(true);
-        a.run.run();
+        spot.action.run.run();
     }
 
     void close(boolean animate) {
         if (win == null) return;
         final FrameLayout w = win;
         win = null;
-        hovered = -1;
+        hovered = null;
+        parent = null;
         glow.stop();
         Runnable remove = () -> {
             try {
@@ -256,8 +327,13 @@ final class EddieRadialMenu {
             } catch (RuntimeException ignored) {
             }
         };
+        List<Spot> all = new ArrayList<>(ring);
+        all.addAll(more);
+        ring.clear();
+        more.clear();
         if (animate) {
-            for (View it : items) {
+            for (Spot s : all) {
+                View it = s.view;
                 it.animate().x(size / 2f - it.getWidth() / 2f).y(size / 2f - dp(26)).scaleX(0.2f).scaleY(0.2f)
                         .alpha(0f).setStartDelay(0).setDuration(180).start();
             }
@@ -305,8 +381,9 @@ final class EddieRadialMenu {
         @Override
         protected void onDraw(Canvas canvas) {
             float cx = getWidth() / 2f, cy = getHeight() / 2f;
-            halo.setShader(new RadialGradient(cx, cy, dp(160), new int[]{0xB0000000, 0x80000000, 0}, new float[]{0f, 0.6f, 1f}, Shader.TileMode.CLAMP));
-            canvas.drawCircle(cx, cy, dp(160), halo); // keeps the labels readable on any app
+            float reach = dp(parent == null ? 170 : 250);
+            halo.setShader(new RadialGradient(cx, cy, reach, new int[]{0xB8000000, 0x90000000, 0}, new float[]{0f, 0.65f, 1f}, Shader.TileMode.CLAMP));
+            canvas.drawCircle(cx, cy, reach, halo); // keeps the labels readable on any app
             halo.setShader(new RadialGradient(cx, cy, dp(120), Theme.withAlpha(accent, 0x55), 0, Shader.TileMode.CLAMP));
             canvas.drawCircle(cx, cy, dp(120), halo);
             for (int k = 0; k < 2; k++) {
@@ -314,21 +391,27 @@ final class EddieRadialMenu {
                 ring.setColor(Theme.withAlpha(accent, (int) (0xAA * (1 - p))));
                 canvas.drawCircle(cx, cy, dp(38) + p * dp(70), ring);
             }
-            for (int i = 0; i < items.size(); i++) {
-                View it = items.get(i);
-                float ix = it.getX() + it.getWidth() / 2f, iy = it.getY() + dp(26);
-                boolean hot = i == hovered;
-                int color = actions.get(i).color;
-                line.setColor(Theme.withAlpha(color, (int) ((hot ? 0xFF : 0x77) * it.getAlpha())));
-                float dx = ix - cx, dy = iy - cy, length = (float) Math.hypot(dx, dy);
-                if (length < dp(40)) continue;
-                float sx = cx + dx / length * dp(36), sy = cy + dy / length * dp(36);
-                float ex = ix - dx / length * dp(28), ey = iy - dy / length * dp(28);
-                canvas.drawLine(sx, sy, ex, ey, line);
-                float s = (t * 1.6f + i * 0.17f) % 1f;
-                line.setColor(Theme.withAlpha(0xFFFFFFFF, (int) (0xCC * it.getAlpha())));
-                canvas.drawCircle(sx + (ex - sx) * s, sy + (ey - sy) * s, dp(hot ? 2.5f : 1.6f), line);
-            }
+            int i = 0;
+            for (Spot s : EddieRadialMenu.this.ring) join(canvas, cx, cy, dp(36), s, i++);
+            if (parent == null) return;
+            float px = parent.view.getX() + parent.view.getWidth() / 2f, py = parent.view.getY() + dp(26);
+            for (Spot s : more) join(canvas, px, py, dp(30), s, i++);
+        }
+
+        /** A glowing line from one point to an action, with a spark running along it. */
+        private void join(Canvas canvas, float fromX, float fromY, float gap, Spot s, int i) {
+            View it = s.view;
+            float ix = it.getX() + it.getWidth() / 2f, iy = it.getY() + dp(26);
+            boolean hot = s == hovered || s == parent;
+            line.setColor(Theme.withAlpha(s.action.color, (int) ((hot ? 0xFF : 0x77) * it.getAlpha())));
+            float dx = ix - fromX, dy = iy - fromY, length = (float) Math.hypot(dx, dy);
+            if (length < gap + dp(34)) return;
+            float sx = fromX + dx / length * gap, sy = fromY + dy / length * gap;
+            float ex = ix - dx / length * dp(28), ey = iy - dy / length * dp(28);
+            canvas.drawLine(sx, sy, ex, ey, line);
+            float along = (t * 1.6f + i * 0.17f) % 1f;
+            line.setColor(Theme.withAlpha(0xFFFFFFFF, (int) (0xCC * it.getAlpha())));
+            canvas.drawCircle(sx + (ex - sx) * along, sy + (ey - sy) * along, dp(hot ? 2.5f : 1.6f), line);
         }
     }
 }

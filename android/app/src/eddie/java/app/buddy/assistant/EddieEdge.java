@@ -352,7 +352,7 @@ final class EddieEdge {
                 float dx = x - downX, dy = y - downY, inward = left ? dx : -dx;
                 if (gesture == HELD) {
                     // far beyond the actions he comes loose again; otherwise the finger picks one
-                    if (Math.hypot(x - menuX(), y - centreY()) > dp(205)) {
+                    if (Math.hypot(x - menuX(), y - centreY()) > dp(275)) {
                         menu.close(false);
                         carry(x, y);
                     } else {
@@ -511,14 +511,22 @@ final class EddieEdge {
 
     private List<EddieRadialMenu.Action> actions() {
         List<EddieRadialMenu.Action> list = new ArrayList<>();
-        list.add(new EddieRadialMenu.Action(R.drawable.ms_mic, "Sprechen", 0xFFF23FB6, this::talk));
-        list.add(new EddieRadialMenu.Action(R.drawable.ms_forum, "Chat", 0xFF2E90FF, this::chat));
-        list.add(new EddieRadialMenu.Action(R.drawable.ms_photo_camera, "Ausschnitt", 0xFF86E01E, this::look));
-        list.add(new EddieRadialMenu.Action(R.drawable.ms_smartphone, "Lokal Claude", 0xFFFF8A14, () -> start(new Intent(context, MainActivity.class))));
+        list.add(new EddieRadialMenu.Action(R.drawable.ic_eddie, "Eddie", EddiePrefs.avatarColor(context), ways(EddieChatActivity.class)));
+        list.add(new EddieRadialMenu.Action(R.drawable.ms_smartphone, "Lokal Claude", 0xFFFF8A14, ways(EddieLocalActivity.class)));
         list.add(new EddieRadialMenu.Action(R.drawable.ms_close, "Schließen", 0xFFA3A3AD, () -> {
             dismissed = true;
             remove();
         }));
+        return list;
+    }
+
+    /** What can be done with either of the two: the outer ring. */
+    private List<EddieRadialMenu.Action> ways(Class<?> chat) {
+        List<EddieRadialMenu.Action> list = new ArrayList<>();
+        list.add(new EddieRadialMenu.Action(R.drawable.ms_mic, "Sprechen", 0xFFF23FB6,
+                () -> start(new Intent(context, chat).putExtra(EddieChatActivity.EXTRA_TALK, true))));
+        list.add(new EddieRadialMenu.Action(R.drawable.ms_forum, "Chat", 0xFF2E90FF, () -> start(new Intent(context, chat))));
+        list.add(new EddieRadialMenu.Action(R.drawable.ms_crop, "Ausschnitt", 0xFF86E01E, () -> look(chat)));
         return list;
     }
 
@@ -571,12 +579,8 @@ final class EddieEdge {
         start(new Intent(context, EddieChatActivity.class));
     }
 
-    private void talk() {
-        start(new Intent(context, EddieChatActivity.class).putExtra(EddieChatActivity.EXTRA_TALK, true));
-    }
-
     /** "Ausschnitt": a picture of what's on the screen, to mark a part of and ask about. */
-    private void look() {
+    private void look(Class<?> chat) {
         if (!EddiePhone.available()) {
             Toast.makeText(context, "Dafür braucht Eddie die Bedienungshilfe", Toast.LENGTH_LONG).show();
             start(new Intent(context, EddiePairActivity.class));
@@ -585,7 +589,7 @@ final class EddieEdge {
         if (bay != null) bay.setVisibility(View.INVISIBLE);
         main.postDelayed(() -> new Thread(() -> {
             try {
-                EddieCropActivity.open(context, EddiePhone.grab(), "screen", null);
+                EddieCropActivity.open(context, EddiePhone.grab(), "screen", null, chat);
             } catch (Exception e) {
                 main.post(() -> Toast.makeText(context, e.getMessage(), Toast.LENGTH_LONG).show());
             }

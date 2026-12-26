@@ -4,8 +4,6 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
-import android.text.InputType;
-import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
@@ -15,7 +13,6 @@ import android.widget.ImageView;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -35,45 +32,18 @@ import java.util.Set;
  * The app's screen: the chat with Eddie on the server, and under it a bar to everything else (today, brain, remote
  * control and more), which are the PC app's views in a page. "Lokal Claude" opens the agent on this phone.
  */
-public final class EddieChatActivity extends Activity implements EddieLink.Listener, EddieWeb.Host {
-    static final String EXTRA_TALK = "talk", EXTRA_TEXT = "text", EXTRA_IMAGE = "image", EXTRA_VIA = "via";
-    private static final int PICK = 7;
-
-    /** A cropped picture from EddieCropActivity, waiting for this screen. Set only from inside the app. */
-    private static String handImage, handText, handVia;
-    private static boolean handSend;
-
-    static void handOver(String image, String text, String via, boolean send) {
-        handImage = image;
-        handText = text;
-        handVia = via;
-        handSend = send;
-    }
-
-    private void takeHanded() {
-        if (handImage == null) return;
-        select(CHAT);
-        attach(handImage);
-        if (handText != null && !handText.isEmpty()) input.setText(handText);
-        via = handVia == null ? "screen" : handVia;
-        boolean now = handSend;
-        handImage = handText = handVia = null;
-        handSend = false;
-        if (now) send();
-    }
+public final class EddieChatActivity extends Activity implements EddieLink.Listener, EddieWeb.Host, EddieComposer.Chat {
+    static final String EXTRA_TALK = "talk", EXTRA_TEXT = "text";
 
     private EddieFigure figure;
     private TextView status, streamingView, activityView;
-    private LinearLayout messages, approvals, attachment;
+    private LinearLayout messages, approvals;
     private ScrollView scroll;
-    private EditText input;
-    private ImageButton mic;
-    private EddieVoice voice;
+    private EddieComposer composer;
     private final Set<Integer> shownIds = new HashSet<>();
     private final Map<String, View> questions = new LinkedHashMap<>();
     private StringBuilder streaming = new StringBuilder();
-    private boolean busy, byVoice;
-    private String image, via = "text";
+    private boolean busy;
     /** The server and pairing the shown messages came from: after pairing anew their ids start over. */
     private String loadedFrom = "";
 
@@ -117,7 +87,7 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
         local.setMinHeight(Ui.dp(this, 32));
         local.setMinimumHeight(Ui.dp(this, 32));
         local.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
-        local.setOnClickListener(v -> startActivity(new Intent(this, MainActivity.class)));
+        local.setOnClickListener(v -> startActivity(new Intent(this, EddieLocalActivity.class)));
         head.addView(local);
         ImageButton setup = Ui.iconButton(this, R.drawable.ms_tune, "Einstellungen");
         setup.setOnClickListener(v -> startActivity(new Intent(this, EddiePairActivity.class)));
@@ -136,59 +106,8 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
         approvals.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
         root.addView(approvals, Ui.full());
 
-        attachment = Ui.row(this);
-        attachment.setPadding(Ui.dp(this, 18), Ui.dp(this, 4), Ui.dp(this, 14), 0);
-        attachment.setVisibility(View.GONE);
-        root.addView(attachment, Ui.full());
-
-        // one surface for everything, like the PC: only its border answers to focus
-        LinearLayout composer = Ui.row(this);
-        composer.setBackground(Ui.outlined(this, Ui.CARD, 26, Ui.OUTLINE, 1));
-        composer.setPadding(Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 5), Ui.dp(this, 4));
-        input = new EditText(this);
-        input.setHint("Nachricht an Eddie");
-        input.setBackground(null);
-        input.setTextColor(Ui.TEXT);
-        input.setHintTextColor(Ui.MUTED);
-        input.setTextSize(16);
-        input.setMaxLines(6);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        input.setOnFocusChangeListener((v, focused) -> composer.setBackground(Ui.outlined(this, Ui.CARD, 26,
-                focused ? Theme.withAlpha(Ui.ACCENT, 0xA6) : Ui.OUTLINE, 1)));
-        composer.addView(input, Ui.weight1());
-        ImageButton picture = Ui.iconButton(this, R.drawable.ms_image, "Bild anhängen");
-        picture.setOnClickListener(v -> startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
-                .addCategory(Intent.CATEGORY_OPENABLE), PICK));
-        composer.addView(picture);
-        mic = Ui.iconButton(this, R.drawable.ms_mic, "Diktieren");
-        mic.setOnClickListener(v -> voice.start(input.getText().toString()));
-        composer.addView(mic);
-        ImageButton send = Ui.iconButton(this, R.drawable.ms_arrow_upward, "Senden", Ui.ON_ACCENT);
-        send.setBackground(Ui.rounded(this, Ui.ACCENT, 22));
-        send.setOnClickListener(v -> send());
-        composer.addView(send, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
-        root.addView(composer, EddieViews.margins(this, Ui.full(), 10, 6, 10, 10));
-        // dictating happens in the app: while it runs, its bar takes the field's place
-        voice = new EddieVoice(this, new EddieVoice.Result() {
-            @Override
-            public void text(String text) {
-                input.setText(text);
-                input.setSelection(input.length());
-                byVoice = true;
-            }
-
-            @Override
-            public void active(boolean on) {
-                composer.setVisibility(on ? View.GONE : View.VISIBLE);
-                figure.mood(on ? EddieFigure.LISTENING : busy ? EddieFigure.THINKING : mood());
-            }
-
-            @Override
-            public void error(String message) {
-                Toast.makeText(EddieChatActivity.this, message, Toast.LENGTH_LONG).show();
-            }
-        });
-        root.addView(voice.bar(), EddieViews.margins(this, Ui.full(), 10, 6, 10, 10));
+        composer = new EddieComposer(this, this, "Nachricht an Eddie");
+        root.addView(composer.view(), Ui.full());
         chatPage = root;
 
         LinearLayout screen = Ui.column(this);
@@ -343,56 +262,72 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != PICK || result != RESULT_OK || data == null || data.getData() == null) return;
-        android.net.Uri uri = data.getData();
-        String text = input.getText().toString();
-        new Thread(() -> {
-            try {
-                android.graphics.Bitmap bitmap = android.graphics.ImageDecoder.decodeBitmap(
-                        android.graphics.ImageDecoder.createSource(getContentResolver(), uri), (decoder, info, source) -> {
-                            int width = info.getSize().getWidth(), height = info.getSize().getHeight();
-                            float scale = Math.min(1f, 2400f / Math.max(width, height));
-                            decoder.setTargetSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
-                            decoder.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
-                        });
-                EddieCropActivity.open(this, bitmap, "share", text);
-            } catch (Exception e) {
-                runOnUiThread(() -> Toast.makeText(this, "Das Bild lässt sich nicht lesen", Toast.LENGTH_LONG).show());
-            }
-        }, "eddie-pick").start();
+        composer.onActivityResult(request, result, data);
     }
 
     private void take(Intent intent) {
         // something to say, show or hear belongs in the chat
-        if (intent.hasExtra(EXTRA_TEXT) || intent.hasExtra(EXTRA_IMAGE) || intent.hasExtra(EXTRA_TALK)) select(CHAT);
+        if (intent.hasExtra(EXTRA_TEXT) || intent.hasExtra(EXTRA_TALK) || EddieComposer.handed(this)) select(CHAT);
         String text = intent.getStringExtra(EXTRA_TEXT);
-        if (text != null) input.setText(text);
-        String next = intent.getStringExtra(EXTRA_IMAGE);
-        if (next != null) attach(next);
-        if (intent.getStringExtra(EXTRA_VIA) != null) via = intent.getStringExtra(EXTRA_VIA);
-        if (intent.getBooleanExtra(EXTRA_TALK, false)) {
-            input.post(() -> voice.start(input.getText().toString()));
-        }
+        if (text != null) composer.setText(text);
+        if (intent.getBooleanExtra(EXTRA_TALK, false)) composer.talk();
         intent.removeExtra(EXTRA_TALK);
-        intent.removeExtra(EXTRA_IMAGE);
         intent.removeExtra(EXTRA_TEXT);
     }
 
-    private void attach(String base64) {
-        image = base64;
-        attachment.removeAllViews();
-        byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
-        android.widget.ImageView preview = new android.widget.ImageView(this);
-        preview.setImageBitmap(android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length));
-        preview.setAdjustViewBounds(true);
-        attachment.addView(preview, new LinearLayout.LayoutParams(Ui.dp(this, 64), Ui.dp(this, 96)));
-        Button remove = Ui.button(this, "Bild entfernen", false);
-        remove.setOnClickListener(v -> {
-            image = null;
-            attachment.setVisibility(View.GONE);
-        });
-        attachment.addView(remove, EddieViews.margins(this, Ui.wrap(), 10, 0, 0, 0));
-        attachment.setVisibility(View.VISIBLE);
+    /* ----- what the input bar asks of this chat: pictures go along, everything else is uploaded first ----- */
+
+    @Override
+    public void prepare(EddieComposer.Item item, java.util.function.Consumer<String> say) throws Exception {
+        if (item.kind.equals("image")) {
+            if (item.data == null) item.data = EddieMedia.jpeg(EddieMedia.picture(this, item.uri, 1600));
+            return;
+        }
+        say.accept("lädt hoch");
+        item.id = EddieUpload.send(this, item.uri, item.name, share -> say.accept("lädt hoch " + share + " %"));
+        if (item.kind.equals("video")) {
+            item.frames = EddieMedia.frames(this, item.uri);
+        }
+        if (item.kind.equals("audio") || item.kind.equals("video")) {
+            say.accept("wird abgeschrieben");
+            item.transcript = EddieMedia.transcribe(this, item.uri);
+        }
+    }
+
+    @Override
+    public void send(String text, java.util.List<EddieComposer.Item> items, String via, Runnable restore) {
+        if (!EddiePrefs.paired(this)) {
+            restore.run();
+            startActivity(new Intent(this, EddiePairActivity.class));
+            return;
+        }
+        try {
+            JSONArray images = new JSONArray(), files = new JSONArray();
+            for (EddieComposer.Item item : items) {
+                if (item.data != null) images.put(new JSONObject().put("data", item.data).put("mediaType", "image/jpeg"));
+                if (item.frames != null) for (String frame : item.frames) images.put(new JSONObject().put("data", frame).put("mediaType", "image/jpeg"));
+                if (item.id != null) files.put(new JSONObject().put("id", item.id).putOpt("transcript", item.transcript));
+            }
+            JSONObject p = new JSONObject().put("text", text.isEmpty() && files.length() == 0 ? "Was siehst du hier?" : text).put("via", via);
+            if (images.length() > 0) p.put("images", images);
+            if (files.length() > 0) p.put("files", files);
+            EddieLink.get().call("chat.send", p, (result, error) -> {
+                if (error == null) return;
+                Toast.makeText(this, error, Toast.LENGTH_LONG).show();
+                restore.run();
+            });
+        } catch (JSONException ignored) {
+        }
+    }
+
+    @Override
+    public void stop() {
+        EddieLink.get().call("chat.stop", null, null);
+    }
+
+    @Override
+    public void listening(boolean on) {
+        figure.mood(on ? EddieFigure.LISTENING : busy ? EddieFigure.THINKING : mood());
     }
 
     private int mood() {
@@ -403,7 +338,10 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
     protected void onResume() {
         super.onResume();
         resumed = true;
-        takeHanded();
+        if (EddieComposer.handed(this)) {
+            select(CHAT);
+            composer.takeHanded();
+        }
         // the task switcher shows him as he looks now, too
         setTaskDescription(new android.app.ActivityManager.TaskDescription("Eddie", EddieFigure.picture(this, 192, null, 0, 0, false)));
         EddieService.chatVisible = tab.equals(CHAT);
@@ -426,7 +364,7 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
     @Override
     protected void onDestroy() {
         EddieLink.get().unlisten(this);
-        voice.release();
+        composer.release();
         if (web != null) web.destroy();
         super.onDestroy();
     }
@@ -573,6 +511,7 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
                 break;
             case "chat.busy":
                 busy = d.optBoolean("busy");
+                composer.setBusy(busy);
                 removeTail();
                 if (!busy) {
                     streaming = new StringBuilder();
@@ -596,34 +535,6 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
                 break;
             }
             default:
-        }
-    }
-
-    private void send() {
-        String text = input.getText().toString().trim();
-        if (text.isEmpty() && image == null) return;
-        if (!EddiePrefs.paired(this)) {
-            startActivity(new Intent(this, EddiePairActivity.class));
-            return;
-        }
-        try {
-            JSONObject p = new JSONObject().put("text", text.isEmpty() ? "Was siehst du hier?" : text)
-                    .put("via", byVoice ? "voice" : via);
-            if (image != null) p.put("images", new JSONArray().put(new JSONObject().put("data", image).put("mediaType", "image/jpeg")));
-            String sentImage = image;
-            EddieLink.get().call("chat.send", p, (result, error) -> {
-                if (error != null) {
-                    Toast.makeText(this, error, Toast.LENGTH_LONG).show();
-                    input.setText(text);
-                    if (sentImage != null) attach(sentImage);
-                }
-            });
-            input.setText("");
-            image = null;
-            via = "text";
-            byVoice = false;
-            attachment.setVisibility(View.GONE);
-        } catch (JSONException ignored) {
         }
     }
 

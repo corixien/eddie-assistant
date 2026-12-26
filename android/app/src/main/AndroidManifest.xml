@@ -66,10 +66,22 @@
         <!-- Optional vendor library for the private Qwen4 Hexagon build. -->
         <uses-native-library android:name="libcdsprpc.so" android:required="false" />
 
+        <!-- "Lokal Claude": the agent on this phone, one plain chat (src/eddie). Buddy's screens that its engine still
+             names (notifications, shortcuts) are aliases of it, so they all open this chat. -->
         <activity
+            android:name=".EddieLocalActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize" />
+        <activity-alias
             android:name=".MainActivity"
-            android:exported="true"
-            android:launchMode="singleTask" />
+            android:targetActivity=".EddieLocalActivity"
+            android:exported="false" />
+        <activity-alias
+            android:name=".ChatActivity"
+            android:targetActivity=".EddieLocalActivity"
+            android:exported="false" />
 
         <!-- Eddie: the chat with the server is the app's first screen (src/eddie) -->
         <activity
@@ -119,9 +131,9 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
-                <data android:mimeType="image/*" />
+                <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
         <!-- "Eddie: Schule / Nacht / Zuhause / Kein Modus": shortcuts that Samsung's Modes and Routines can open -->
@@ -150,11 +162,6 @@
             </intent-filter>
         </receiver>
 
-        <activity
-            android:name=".ChatActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
-
         <!-- a chat's picture, full screen (from the bubble: a task of its own, so Back returns to the app under it) -->
         <activity
             android:name=".PictureActivity"
@@ -163,8 +170,7 @@
             android:excludeFromRecents="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize" />
 
-        <!-- Buddy as the digital assistant app (long-press power, corner swipe): starts listening, no wake word.
-             A task of its own: in Buddy's, the system would bring Buddy's main screen to the front with it. -->
+        <!-- Eddie as the digital assistant app (long-press power, corner swipe): his chat opens, already listening -->
         <activity
             android:name=".AssistActivity"
             android:exported="true"
@@ -203,22 +209,12 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay" />
 
-        <!-- "Share to Buddy": photos, files, links and text from any app, into a new or recent chat -->
+        <!-- Buddy's share screen, no longer offered to other apps: "An Eddie senden" does that -->
         <activity
             android:name=".ShareActivity"
-            android:exported="true"
+            android:exported="false"
             android:excludeFromRecents="true"
-            android:label="@string/share_label">
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <action android:name="android.intent.action.SEND_MULTIPLE" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/*" />
-                <data android:mimeType="image/*" />
-                <data android:mimeType="application/pdf" />
-                <data android:mimeType="*/*" />
-            </intent-filter>
-        </activity>
+            android:label="@string/share_label" />
 
         <activity
             android:name=".CheckActivity"

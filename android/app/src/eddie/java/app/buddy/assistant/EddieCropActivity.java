@@ -33,19 +33,24 @@ import java.util.List;
  * dragging the corners, add a line, and send it or only attach it to the chat.
  */
 public final class EddieCropActivity extends Activity {
-    private static final String VIA = "via", TEXT = "text", SOURCE = "crop-source.jpg";
+    private static final String VIA = "via", TEXT = "text", LOCAL = "local", SOURCE = "crop-source.jpg";
 
     private Crop crop;
     private EditText input;
 
     /** Put a picture aside for this screen and open it. */
     static void open(Context c, Bitmap picture, String via, String text) throws IOException {
+        open(c, picture, via, text, EddieChatActivity.class);
+    }
+
+    /** {@code chat}: the chat the picture goes to, Eddie's or the one on this phone. */
+    static void open(Context c, Bitmap picture, String via, String text, Class<?> chat) throws IOException {
         try (FileOutputStream out = new FileOutputStream(new File(c.getCacheDir(), SOURCE))) {
             picture.compress(Bitmap.CompressFormat.JPEG, 92, out);
         }
         c.startActivity(new Intent(c, EddieCropActivity.class)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                .putExtra(VIA, via).putExtra(TEXT, text));
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra(VIA, via).putExtra(TEXT, text).putExtra(LOCAL, chat == EddieLocalActivity.class));
     }
 
     @Override
@@ -108,9 +113,10 @@ public final class EddieCropActivity extends Activity {
             return;
         }
         // handed over inside the app, not as intent extras: no other app can have Eddie send something
-        EddieChatActivity.handOver(Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP),
+        EddieComposer.handOver(getIntent().getBooleanExtra(LOCAL, false) ? EddieLocalActivity.class : EddieChatActivity.class,
+                Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP),
                 input.getText().toString().trim(), getIntent().getStringExtra(VIA), send);
-        startActivity(new Intent(this, EddieChatActivity.class)
+        startActivity(new Intent(this, getIntent().getBooleanExtra(LOCAL, false) ? EddieLocalActivity.class : EddieChatActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
         finish();
     }

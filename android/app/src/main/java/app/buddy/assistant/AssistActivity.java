@@ -60,8 +60,6 @@ public final class AssistActivity extends Activity {
                 return;
             }
         }
-        boolean button = web || Intent.ACTION_VOICE_COMMAND.equals(act)
-                || android.speech.RecognizerIntent.ACTION_VOICE_SEARCH_HANDS_FREE.equals(act);
         // the user's choice (issue #80): not from the lock screen or standby. That holds for the headset's and car's
         // buttons too: any app can send what they send, and nothing tells Buddy which one did (with "Only when
         // unlocked" off they work on the lock screen, issue #119)
@@ -72,10 +70,9 @@ public final class AssistActivity extends Activity {
             finish();
             return;
         }
-        ScreenLayer screen = BuddyCore.get().localScreen();
-        if (button && screen != null) HeadsetMic.start(this); // (before it listens: the headset's microphone, not the phone's)
-        if (screen == null ? !ShortcutActivity.listen(this, button) : !screen.assist("live".equals(Prefs.assistMode(this))))
-            startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        // the phone's assistant is Eddie: his chat opens, already listening
+        startActivity(new Intent(this, EddieChatActivity.class).putExtra(EddieChatActivity.EXTRA_TALK, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
         finish();
     }
 }

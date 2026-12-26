@@ -4,7 +4,10 @@ Die App ist eine umgebaute Fassung von [Buddy](https://github.com/ghorbelhamdi/b
 auf arm64-Geräten und hat zwei Seiten:
 
 - **Eddie** (der erste Bildschirm): der Chat mit deinem Server, seine Anrufe und Rückfragen.
-- **Lokal Claude**: der Agent direkt auf dem Handy, mit allem, was Buddy kann. Er weiß nichts von Eddies Gedächtnis.
+- **Lokal Claude**: Claude Code direkt auf dem Handy (in einem kleinen Linux in der App, auf Buddys Motor), als
+  schlichter Chat: Nachrichten und Schritte, Rückfragen zum Erlauben, Stoppen, Verlauf und „Neu“. Beim ersten Mal
+  führt eine Karte durch Einrichten (etwa 230 MB) und Anmelden. Er weiß nichts von Eddies Gedächtnis. Buddys übrige
+  Oberfläche ist nicht mehr erreichbar.
 
 Alles, was die PC-App kann, steht in der Leiste unten: **Chat, Heute, Gehirn, Remote** (Remote Control: Bildschirm und
 Befehlszeile) und **Mehr** (Browser, Quellen, Einstellungen mit Geräten und Erweiterungen, Protokoll, Dieses Handy,
@@ -51,9 +54,11 @@ Die App fragt nichts von selbst. Unter den Einstellungen (Regler oben rechts) st
 
 Eddie schaut halb aus dem Rand hervor.
 
-- **Antippen:** Er kommt heraus und seine Aktionen verteilen sich rund um ihn: **Sprechen, Chat, Ausschnitt, Lokal
-  Claude, Schließen**. Noch einmal auf Eddie tippen öffnet den Chat.
-- **Herausziehen und kurz still halten:** Die Aktionen erscheinen; den Finger auf eine ziehen und loslassen.
+- **Antippen:** Er kommt heraus, rund um ihn steht der innere Ring: **Eddie, Lokal Claude, Schließen**. Ein Tipp auf
+  Eddie oder Lokal Claude öffnet außen einen zweiten Ring mit **Sprechen, Chat, Ausschnitt**. Noch einmal auf die
+  Figur in der Mitte tippen öffnet direkt Eddies Chat.
+- **Herausziehen und kurz still halten:** Die Ringe erscheinen; den Finger über Eddie oder Lokal Claude nach außen auf
+  eine Aktion ziehen und loslassen.
 - **Weiter ziehen:** Er hängt unter dem Finger und lässt sich an jeden Rand werfen oder höher und tiefer absetzen.
 - Fängt eine andere App Wischgesten am Rand ab (zum Beispiel Samsungs „One Hand Operation+“), erst einen Moment auf
   Eddie halten und dann ziehen.
@@ -62,11 +67,16 @@ Eddie schaut halb aus dem Rand hervor.
 Form, Farbe und Augen (Einstellungen → Aussehen) gelten auch für die Figur am Rand, die Benachrichtigungen und das
 App-Symbol. Das Symbol wechselt, sobald Eddie nicht mehr im Vordergrund ist.
 
-## Ausschnitt an den Chat
+## Anhängen und Ausschnitt
 
-**Ausschnitt** im Rand-Menü macht ein Bildschirmfoto. Den Rahmen an den Ecken ziehen, etwas dazu schreiben und
-**Senden**, oder mit **An den Chat** nur anhängen. Genauso geht es mit Bildern, die du an Eddie teilst oder im Chat
-über das Bild-Symbol anhängst. Am PC: Bild-Symbol im Chat, das Menü im Infobereich oder **Alt+Umschalt+E**.
+Links neben dem Textfeld sitzt ein **+**: **Bild, Kamera, Video, Audio, Datei, Ausschnitt**. Bilder und Audios lassen
+sich mehrfach auswählen und werden nicht zugeschnitten (höchstens 12 Anhänge auf einmal). Gesprochenes in Audio und
+Video schreibt Voiceo ab, von Videos gehen zusätzlich vier Standbilder mit. An Eddie geteilte Dateien landen ebenso
+als Anhang im Chat.
+
+**Ausschnitt** (im + oder im Rand-Menü) macht ein Bildschirmfoto. Den Rahmen an den Ecken ziehen, etwas dazu schreiben
+und **Senden**, oder mit **An den Chat** nur anhängen. Am PC: **+** im Chat, das Menü im Infobereich oder
+**Alt+Umschalt+E**.
 
 ## Diktieren
 
