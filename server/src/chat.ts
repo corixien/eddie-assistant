@@ -4,7 +4,8 @@ import { decide, forbiddenPaths, type PolicyContext } from './agent/policy.ts';
 import { chatPrompt, nowLine } from './agent/prompt.ts';
 import type { RunRequest, Runner, RunResult } from './agent/runner.ts';
 import { eddieTools, toolLabel, type ToolContext } from './agent/tools.ts';
-import type { Config } from './config.ts';
+import type { Config, McpServerSetting } from './config.ts';
+import type { Extensions } from './extensions/index.ts';
 
 // Claude Code bietet unter Windows PowerShell statt Bash an
 export const BUILTIN_TOOLS = ['Read', 'Write', 'Edit', 'Glob', 'Grep', process.platform === 'win32' ? 'PowerShell' : 'Bash', 'WebSearch', 'WebFetch'];
@@ -16,7 +17,7 @@ export interface Incoming {
   images?: { data: string; mediaType: string }[];
 }
 
-export type ChatDeps = Omit<ToolContext, 'abort'> & { config: Config; runner: Runner; keeperPath?: string | null };
+export type ChatDeps = Omit<ToolContext, 'abort' | 'skills'> & { config: Config; runner: Runner; extensions: Extensions; keeperPath?: string | null };
 
 export interface Limit {
   blockedUntil: number | null;
@@ -37,12 +38,19 @@ export function policyContext(config: Config): PolicyContext {
   };
 }
 
-export function externalServers(config: Config): RunRequest['mcpServers'] {
+/** cmd.exe liest & | < > ^ sonst als Befehle; in Anführungszeichen (bei Leerzeichen) sind sie harmlos. */
+export const forCmd = (arg: string) => (/[\s"]/.test(arg) ? arg : arg.replace(/[&|<>^]/g, '^$&'));
+
+/** Fremde Verbindungen so, wie das Claude-Programm sie startet. */
+export function externalServers(servers: Record<string, McpServerSetting>): RunRequest['mcpServers'] {
   return Object.fromEntries(
-    Object.entries(config.value.mcpServers).map(([name, s]) => [
-      name,
-      s.type === 'http' ? { type: 'http' as const, url: s.url, headers: s.headers } : { type: 'stdio' as const, command: s.command, args: s.args, env: s.env, ...(s.cwd ? { cwd: s.cwd } : {}) },
-    ]),
+    Object.entries(servers).map(([name, s]) => {
+      if (s.type === 'http') return [name, { type: 'http' as const, url: s.url, headers: s.headers }];
+      // Windows startet npx nur über die Eingabeaufforderung
+      const viaCmd = process.platform === 'win32' && /^(npx|npm)$/i.test(s.command);
+      const env = { CLAUDE_CODE_OAUTH_TOKEN: '', ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ...s.env };
+      return [name, { type: 'stdio' as const, command: viaCmd ? 'cmd' : s.command, args: viaCmd ? ['/c', s.command, ...s.args.map(forCmd)] : s.args, env, ...(s.cwd ? { cwd: s.cwd } : {}) }];
+    }),
   );
 }
 
@@ -139,16 +147,17 @@ export class Chat extends EventEmitter {
     let streamed = '';
     const resume = this.#session();
     const context = policyContext(config);
+    const external = externalServers(await this.#deps.extensions.servers());
     const prefix = incoming.via === 'voice' ? '(diktiert) ' : incoming.via === 'share' ? '(vom Handy an dich geteilt) ' : incoming.via === 'screen' ? '(Bildschirmfoto vom Gerät angehängt) ' : '';
 
     const request = (resumeId: string | null): RunRequest => ({
       prompt: `${nowLine(config.value.language)}\n${resumeId ? `${prefix}${incoming.text}` : this.#withHistory(`${prefix}${incoming.text}`)}`,
       images: incoming.images,
-      system: chatPrompt({ settings: config.value, sticky: brain.sticky(), index: brain.index() }),
+      system: chatPrompt({ settings: config.value, sticky: brain.sticky(), index: brain.index(), skills: this.#deps.extensions.skills.list() }),
       model: config.value.model.chat,
       resume: resumeId,
       builtin: BUILTIN_TOOLS,
-      mcpServers: { ...externalServers(config), eddie: eddieTools({ ...this.#deps, abort: controller.signal }, 'chat') },
+      mcpServers: { ...external, eddie: eddieTools({ ...this.#deps, skills: this.#deps.extensions.skills, abort: controller.signal }, 'chat') },
       cwd: config.paths.work,
       signal: controller.signal,
       authorize: async (tool, input, signal) => {

@@ -4,6 +4,7 @@ export interface PromptParts {
   settings: Settings;
   sticky: string;
   index: string;
+  skills?: { name: string; description: string }[];
   now?: Date;
 }
 
@@ -22,9 +23,21 @@ const RULES = `Regeln:
 4. Hat etwas einen Termin oder eine Frist, lege selbst eine Erinnerung an (reminder_set) und sag es kurz dazu. Wenn du später selbst nachsehen willst, nimm kind=check.
 5. call_user nur, wenn es wirklich wichtig oder dringend ist. Sonst antworte oder nutze notify_user.
 6. Passwörter siehst du nie und fragst nie danach. Zum Anmelden dient browser mit fill.
-7. Antworte sachlich und knapp, ohne Floskeln. Nenne, was du getan hast.`;
+7. Antworte sachlich und knapp, ohne Floskeln. Nenne, was du getan hast.
+8. Sollst du etwas im Auge behalten (Seiten, Tabs, Postfach, Befehl), richtest du die Quellen selbst ein: Tabs ansehen (browser tabs), Seite prüfen und dich notfalls mit dem Tresor anmelden (sonst den Menschen bitten, sich im Browser anzumelden), Befehle ausprobieren, dann source_save für alle zusammen und jede mit source_run prüfen.`;
 
-export function chatPrompt({ settings, sticky, index, now = new Date() }: PromptParts): string {
+/** Name und Zweck jedes Skills; die Anleitung selbst holt Eddie erst, wenn er sie braucht. */
+function skillList(skills: { name: string; description: string }[] = []): string {
+  if (!skills.length) return '';
+  return `<skills>
+Anleitungen, die dein Mensch dir gegeben hat. Passt eine Anfrage zu einer, lies sie zuerst mit skill_read und folge ihr, soweit sie den Regeln oben nicht widerspricht.
+${skills.map((s) => `- ${s.name}: ${s.description.slice(0, 200)}`).join('\n')}
+</skills>
+
+`;
+}
+
+export function chatPrompt({ settings, sticky, index, skills, now = new Date() }: PromptParts): string {
   const name = settings.ownerName || 'deinem Menschen';
   const language = settings.language === 'de' ? 'Du sprichst Deutsch.' : 'Answer in English.';
   return `Du bist Eddie, der persönliche Assistent von ${name}. Du läufst dauerhaft auf einem eigenen Rechner, erinnerst dich über Akten in deinem Gehirn und bist über Handy und PC erreichbar. ${language}
@@ -33,7 +46,7 @@ Heute ist der ${iso(now)}; die genaue Uhrzeit steht vor jeder Nachricht.
 
 ${RULES}
 
-<haftzettel>
+${skillList(skills)}<haftzettel>
 ${sticky.trim()}
 </haftzettel>
 

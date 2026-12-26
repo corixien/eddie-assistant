@@ -8,13 +8,15 @@ import { Calls } from './calls.ts';
 import { Chat } from './chat.ts';
 import { Config, paths } from './config.ts';
 import { Db } from './db.ts';
+import { Extensions } from './extensions/index.ts';
 import { Hub } from './hub.ts';
 import { Jobs } from './jobs.ts';
 import { KeeperClient } from './keeper/client.ts';
 import { quietReason } from './quiet.ts';
-import { CodeSessions, Terminals } from './remote.ts';
+import { Terminals } from './remote.ts';
 import { RemoteScreen } from './screen.ts';
 import { SignalBridge } from './signal.ts';
+import { SourceBook } from './sources.ts';
 import type { Found } from './watchers.ts';
 
 export const VERSION = '0.1.0';
@@ -47,12 +49,29 @@ export function createApp(options: AppOptions = {}) {
   };
   const changed = (what: 'today' | 'brain') => hub.broadcast('changed', { what });
 
-  const deps = { config, db, brain, calls, hub, approvals, keeper, signal, notify, changed, runner };
-  const chat = new Chat(deps);
+  let listening = config.value.port;
+  const extensions = new Extensions({
+    config,
+    port: () => listening,
+    openInBrowser: keeper
+      ? async (url) => {
+          await keeper.call('browser.newTab', {});
+          await keeper.call('browser.go', { url }, 60_000);
+        }
+      : null,
+  });
+  // die Quellen laufen über die Aufgabenplanung, die erst nach dem Chat entsteht
+  const sources = new SourceBook({
+    config,
+    watch: (id) => jobs.watch(id),
+    status: () => jobs.watcherStatus(),
+    changed: () => (hub.broadcast('changed', { what: 'settings' }), changed('today')),
+  });
+  const deps = { config, db, brain, calls, hub, approvals, keeper, signal, notify, changed, runner, extensions };
+  const chat = new Chat({ ...deps, sources });
   const jobs = new Jobs({ ...deps, chat, watch: options.watch });
   const terminals = new Terminals();
   const screen = new RemoteScreen(() => config.value.screen.display);
-  const sessions = new CodeSessions(approvals, claudePath);
   const started = Date.now();
   let timer: ReturnType<typeof setInterval> | null = null;
   let keeperState: Status['keeper'] = keeper ? 'unreachable' : 'off';
@@ -97,9 +116,9 @@ export function createApp(options: AppOptions = {}) {
     jobs,
     keeper,
     signal,
+    extensions,
     terminals,
     screen,
-    sessions,
     port: config.value.port,
 
     status(): Status {
@@ -122,7 +141,7 @@ export function createApp(options: AppOptions = {}) {
 
     async start(overrides: { port?: number; host?: string } = {}): Promise<number> {
       const port = await app.api.listen(overrides.port ?? config.value.port, overrides.host ?? config.value.host);
-      app.port = port;
+      app.port = listening = port;
       await checkKeeper();
       jobs.tick();
       let beat = 0;

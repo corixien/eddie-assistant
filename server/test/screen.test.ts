@@ -18,15 +18,16 @@ test('Fernsteuerung: nur bekannte Eingaben, Stellen als Anteil des Bildschirms',
 
 test('Fernsteuerung: das Handy sieht und bedient einen verbundenen PC, der das erlaubt', async () => {
   const { app, port } = await startApp({ runner: new FakeRunner() });
-  const pc = await pair(app, port, 'pc', ['control']);
-  const locked = await pair(app, port, 'pc');
+  const pc = await pair(app, port, 'pc', ['remote']);
+  // Eddie darf ihn bedienen, fernsteuern lässt er sich trotzdem nicht
+  const locked = await pair(app, port, 'pc', ['control']);
   const phone = await pair(app, port, 'phone');
   const got: any[] = [];
   pc.peer.handle('pc.screen', (p: any) => ({ data: 'aGk=', same: false, hash: 'h', width: p.max, height: 1, cursor: null }));
   pc.peer.handle('pc.input', (p: any) => (got.push(p), true));
 
   const targets = await phone.peer.request('screen.targets', {});
-  assert.deepEqual(targets.filter((t: any) => t.id !== 'server'), [{ id: pc.deviceId, name: 'Test-pc' }], 'nur wer die Bedienung erlaubt');
+  assert.deepEqual(targets.filter((t: any) => t.id !== 'server'), [{ id: pc.deviceId, name: 'Test-pc' }], 'nur wer die Fernsteuerung erlaubt');
   assert.deepEqual((await pc.peer.request('screen.targets', {})).filter((t: any) => t.id !== 'server'), [], 'nicht sich selbst');
   assert.equal((await phone.peer.request('screen.frame', { target: pc.deviceId, max: 9000 })).width, 2560);
   await phone.peer.request('screen.input', { target: pc.deviceId, a: 'click', fx: 0.25, fy: 0.5, run: 'x' });

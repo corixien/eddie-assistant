@@ -6,12 +6,14 @@ import type { Runner, RunResult } from './agent/runner.ts';
 import { eddieTools, type ToolContext } from './agent/tools.ts';
 import { writeBackup } from './backup.ts';
 import { externalServers, policyContext, type Chat } from './chat.ts';
+import type { Extensions } from './extensions/index.ts';
 import type { Config } from './config.ts';
 import { minutes, within } from './quiet.ts';
 import { runWatcher, type Found } from './watchers.ts';
 
-export type JobDeps = Omit<ToolContext, 'abort'> & {
+export type JobDeps = Omit<ToolContext, 'abort' | 'skills'> & {
   config: Config;
+  extensions: Extensions;
   runner: Runner;
   chat: Chat;
   watch?: (id: string) => Promise<Found[]>;
@@ -121,10 +123,10 @@ export class Jobs {
     const context = policyContext(config);
     const result = await runner.run({
       prompt: `${nowLine(config.value.language)}\n${prompt}`,
-      system: backgroundPrompt({ settings: config.value, sticky: brain.sticky(), index: brain.index() }, task),
+      system: backgroundPrompt({ settings: config.value, sticky: brain.sticky(), index: brain.index(), skills: tools ? this.#deps.extensions.skills.list() : [] }, task),
       model: config.value.model.background,
       builtin: [],
-      mcpServers: tools ? { ...externalServers(config), eddie: eddieTools({ ...this.#deps, abort: controller.signal }, 'background') } : {},
+      mcpServers: tools ? { ...externalServers(await this.#deps.extensions.servers()), eddie: eddieTools({ ...this.#deps, skills: this.#deps.extensions.skills, abort: controller.signal }, 'background') } : {},
       cwd: config.paths.work,
       persist: false,
       maxTurns: tools ? 20 : 1,
@@ -158,7 +160,8 @@ export class Jobs {
     }
   }
 
-  async watch(id: string, now = Date.now()): Promise<void> {
+  /** Prüft eine Quelle und liefert, wie viel neu dazukam. */
+  async watch(id: string, now = Date.now()): Promise<number> {
     const { config, db, signal, changed } = this.#deps;
     const watcher = config.value.watchers.find((w) => w.id === id);
     if (!watcher) throw new Error(`Unbekannter Wächter: ${id}`);
@@ -167,13 +170,13 @@ export class Jobs {
     try {
       const { keeper } = this.#deps;
       const peek = keeper ? (url: string) => keeper.call<string>('browser.peek', { url }, 120_000) : undefined;
-      found = this.#deps.watch ? await this.#deps.watch(id) : await runWatcher(watcher, { mcpServers: config.value.mcpServers, signal, peek });
+      found = this.#deps.watch ? await this.#deps.watch(id) : await runWatcher(watcher, { mcpServers: await this.#deps.extensions.servers(), signal, peek });
       this.#errors.delete(id);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.#errors.set(id, message.slice(0, 300));
       db.addLog('fehler', `Wächter ${watcher.name}: ${message}`);
-      return;
+      return 0;
     }
     const first = db.get(`watch.${id}.baseline`) === null;
     let added = 0;
@@ -189,6 +192,7 @@ export class Jobs {
       db.addLog('wächter', `${watcher.name}: ${added} neu`);
       changed('today');
     }
+    return added;
   }
 
   async triage(): Promise<void> {
@@ -234,8 +238,10 @@ export class Jobs {
     changed('today');
   }
 
-  async briefing(): Promise<void> {
+  async briefing(now = Date.now()): Promise<void> {
     const { db, calls, chat, notify, config } = this.#deps;
+    // auch ein von Hand verlangtes Briefing am Morgen zählt, sonst kommt es gleich noch einmal
+    if (within(new Date(now), config.value.briefing.notBefore, '12:00')) db.set('briefing.last', day(new Date(now)));
     const items = db.openItems(30);
     const soon = db.reminders().filter((r) => r.due < Date.now() + 48 * 3_600_000);
     const open = calls.list().filter((c) => c.state === 'held' || c.state === 'missed');

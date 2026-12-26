@@ -174,6 +174,16 @@ test('Briefing beim ersten Entsperren am Morgen, einmal am Tag', async () => {
   assert.deepEqual(runner.calls.at(-1)!.mcpServers, {}, 'Briefing ohne Werkzeuge');
 });
 
+test('ein von Hand verlangtes Briefing am Morgen kommt nicht gleich noch einmal', async () => {
+  const { app } = await startApp({ runner: new FakeRunner() }, { briefing: { enabled: true, notBefore: '05:00' } });
+  const morning = new Date();
+  morning.setHours(7, 30, 0, 0);
+  await app.jobs.briefing(morning.getTime());
+  app.jobs.presence(morning.getTime() + 60_000);
+  await app.jobs.settled();
+  assert.equal(app.db.history().filter((m) => m.kind === 'briefing').length, 1);
+});
+
 test('Nachtlauf verdichtet, räumt auf und sichert', async () => {
   const backupDir = tempDir('eddie-backup-');
   const runner = new FakeRunner(() => 'erledigt');

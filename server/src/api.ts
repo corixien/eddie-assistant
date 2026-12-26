@@ -73,6 +73,12 @@ function reply(response: ServerResponse, status: number, data: unknown): void {
   response.end(JSON.stringify(data));
 }
 
+function page(response: ServerResponse, status: number, title: string, text: string): void {
+  const esc = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  response.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'", 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
+  response.end(`<!doctype html><html lang="de"><meta charset="utf-8"><title>${esc(title)}</title><body style="background:#0a0a0b;color:#ededee;font:15px system-ui;display:grid;place-items:center;height:90vh;text-align:center"><div><h1 style="font-size:22px">${esc(title)}</h1><p>${esc(text.slice(0, 300))}</p></div></body></html>`);
+}
+
 export class Api {
   readonly http: Server;
   #wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME });
@@ -123,6 +129,17 @@ export class Api {
         return reply(response, 200, result);
       } catch (error) {
         return reply(response, 400, { error: (error as Error).message });
+      }
+    }
+    // hierher leitet die Anmeldeseite einer Verbindung zurück; gültig ist nur der zuvor ausgegebene state
+    if (request.method === 'GET' && url === '/oauth/callback') {
+      try {
+        const name = await this.#app.extensions.callback(new URL(request.url!, 'http://localhost').searchParams);
+        this.#app.db.addLog('einstellung', `Bei der Verbindung ${name} angemeldet`);
+        this.#app.hub.broadcast('changed', { what: 'settings' });
+        return page(response, 200, 'Verbunden', `${name} ist jetzt angemeldet. Du kannst diesen Tab schließen.`);
+      } catch (error) {
+        return page(response, 400, 'Anmeldung fehlgeschlagen', (error as Error).message);
       }
     }
     reply(response, 404, { error: 'Nicht gefunden' });
@@ -198,7 +215,7 @@ export class Api {
       db.addLog('fernsteuerung', `${connection.name} steuert ${target === 'server' ? 'den Server' : 'einen PC'} fern`);
     };
     const screenPc = (target: unknown) => {
-      const device = hub.all().find((c) => c.deviceId === target && c.kind === 'pc' && c.capabilities.includes('control'));
+      const device = hub.all().find((c) => c.deviceId === target && c.kind === 'pc' && c.capabilities.includes('remote'));
       if (!device) throw new Error('Dieser PC ist gerade nicht erreichbar.');
       return device;
     };
@@ -286,6 +303,47 @@ export class Api {
         db.addLog('einstellung', `${connection.name} hinterlegte ein Passwort für die Quelle ${id}`);
         return file;
       },
+      // Erweiterungen: Verbindungen (MCP), Skills, Plugins
+      'ext.installed': () => app.extensions.installed(),
+      'ext.catalog': (p) => app.extensions.catalog(p.kind, String(p.query ?? '')),
+      'mcp.add': async (p) => {
+        const info = await app.extensions.add(p);
+        db.addLog('einstellung', `${connection.name} fügte die Verbindung ${info.name} hinzu (${info.target.slice(0, 200)})`);
+        changed('settings');
+        return info;
+      },
+      'mcp.test': (p) => app.extensions.test(String(p.name)),
+      'mcp.login': (p) => app.extensions.login(String(p.name)),
+      'mcp.remove': (p) => {
+        const ok = app.extensions.remove(String(p.name));
+        if (ok) db.addLog('einstellung', `${connection.name} entfernte die Verbindung ${p.name}`);
+        changed('settings');
+        return ok;
+      },
+      'skills.add': async (p) => {
+        const name = await app.extensions.addSkill(p);
+        db.addLog('einstellung', `${connection.name} fügte den Skill ${name} hinzu`);
+        return name;
+      },
+      'skills.read': (p) => app.extensions.skills.read(String(p.name)),
+      'skills.remove': (p) => {
+        const ok = app.extensions.skills.remove(String(p.name));
+        if (ok) db.addLog('einstellung', `${connection.name} entfernte den Skill ${p.name}`);
+        return ok;
+      },
+      'plugins.preview': (p) => app.extensions.previewPlugin(String(p.name)),
+      'plugins.add': async (p) => {
+        const info = await app.extensions.addPlugin(String(p.name));
+        db.addLog('einstellung', `${connection.name} fügte das Plugin ${info.name} hinzu`);
+        changed('settings');
+        return info;
+      },
+      'plugins.remove': (p) => {
+        const ok = app.extensions.removePlugin(String(p.name));
+        if (ok) db.addLog('einstellung', `${connection.name} entfernte das Plugin ${p.name}`);
+        changed('settings');
+        return ok;
+      },
       'devices.list': () => app.status().devices,
       'devices.remove': (p) => {
         const id = String(p.id);
@@ -316,10 +374,18 @@ export class Api {
         const size = 4 * 1024 * 1024;
         return { total: archive.length, offset, data: archive.subarray(offset, offset + size).toString('base64') };
       },
-      // Bildschirm ansehen und bedienen: der Linux-Server selbst oder ein verbundener PC, der die Bedienung erlaubt
+      // Bildschirm ansehen und bedienen: der Linux-Server selbst oder ein verbundener PC, der die Fernsteuerung erlaubt
+      // die Schalter eines PCs von einem anderen Gerät aus; der PC entscheidet selbst, was er annimmt
+      'pc.settings': (p) => {
+        const device = hub.all().find((c) => c.deviceId === p.id && c.kind === 'pc');
+        if (!device) throw new Error('Dieser PC ist gerade nicht erreichbar.');
+        const patch = p.patch && typeof p.patch === 'object' ? p.patch : null;
+        if (patch) db.addLog('einstellung', `${connection.name} ändert ${device.name}: ${JSON.stringify(patch).slice(0, 200)}`);
+        return device.peer.request('pc.settings', { patch }, 10_000);
+      },
       'screen.targets': () => [
         ...(app.screen.available ? [{ id: 'server', name: 'Server' }] : []),
-        ...hub.all().filter((c) => c.kind === 'pc' && c.deviceId !== connection.deviceId && c.capabilities.includes('control')).map((c) => ({ id: c.deviceId, name: c.name })),
+        ...hub.all().filter((c) => c.kind === 'pc' && c.deviceId !== connection.deviceId && c.capabilities.includes('remote')).map((c) => ({ id: c.deviceId, name: c.name })),
       ],
       'screen.frame': (p) => {
         const known = typeof p.known === 'string' ? p.known : undefined;
@@ -338,15 +404,6 @@ export class Api {
         return app.terminals.run(String(p.command ?? ''), String(p.cwd ?? homedir()), (data) => peer.emit('terminal.data', data));
       },
       'terminal.kill': (p) => app.terminals.kill(Number(p.id)),
-      'sessions.list': () => app.sessions.list(),
-      'sessions.run': (p) => {
-        if (!config.value.allowTerminal) throw new Error('Fernsteuerung ist abgeschaltet');
-        const run = String(p.run);
-        db.addLog('sitzung', `${connection.name}: ${String(p.prompt).slice(0, 300)}`);
-        app.sessions.start(run, { prompt: String(p.prompt), cwd: String(p.cwd || homedir()), resume: p.resume ? String(p.resume) : undefined }, (data) => peer.emit('session.data', data));
-        return true;
-      },
-      'sessions.stop': (p) => app.sessions.stop(String(p.run)),
     });
 
     for (const method of KEEPER_METHODS) {

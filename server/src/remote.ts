@@ -1,10 +1,8 @@
-/** Fernsteuerung des Servers: Terminal und Claude-Code-Sitzungen. */
+/** Fernsteuerung des Servers: die Befehlszeile. */
 import { spawn, type ChildProcess } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { listSessions, query } from '@anthropic-ai/claude-agent-sdk';
 import { cleanEnv } from './agent/runner.ts';
-import type { Approvals } from './approvals.ts';
 
 export type Send = (data: unknown) => void;
 
@@ -84,83 +82,5 @@ export class Terminals {
 
   killAll(): void {
     for (const id of [...this.#running.keys()]) this.kill(id);
-  }
-}
-
-export interface CodeSession {
-  id: string;
-  title: string;
-  cwd: string;
-  modified: number;
-}
-
-export class CodeSessions {
-  #approvals: Approvals;
-  #running = new Map<string, AbortController>();
-  #executable: () => string | null;
-
-  constructor(approvals: Approvals, executable: () => string | null = () => null) {
-    this.#approvals = approvals;
-    this.#executable = executable;
-  }
-
-  async list(limit = 40): Promise<CodeSession[]> {
-    const sessions = await listSessions({ limit });
-    return sessions.map((s) => ({ id: s.sessionId, title: (s.customTitle ?? s.summary ?? s.firstPrompt ?? s.sessionId).slice(0, 120), cwd: s.cwd ?? '', modified: s.lastModified }));
-  }
-
-  get running(): string[] {
-    return [...this.#running.keys()];
-  }
-
-  /**
-   * Führt einen Auftrag als Claude-Code-Sitzung aus. Jeder Schritt, der fragen würde,
-   * wird an den Menschen weitergereicht.
-   */
-  start(run: string, options: { prompt: string; cwd: string; resume?: string; model?: string }, send: Send): void {
-    if (!statSync(options.cwd).isDirectory()) throw new Error('Diesen Ordner gibt es nicht');
-    const controller = new AbortController();
-    this.#running.set(run, controller);
-    void (async () => {
-      try {
-        const executable = this.#executable();
-        for await (const message of query({
-          prompt: options.prompt,
-          options: {
-            cwd: options.cwd,
-            resume: options.resume,
-            model: options.model,
-            systemPrompt: { type: 'preset', preset: 'claude_code' },
-            settingSources: ['user', 'project'],
-            permissionMode: 'default',
-            abortController: controller,
-            env: cleanEnv(),
-            ...(executable ? { pathToClaudeCodeExecutable: executable } : {}),
-            canUseTool: async (tool, input, { signal }) => {
-              const ok = await this.#approvals.ask({ tool, title: `Claude-Code-Sitzung: ${tool} erlauben?`, detail: JSON.stringify(input, null, 2).slice(0, 1500) }, signal);
-              return ok ? { behavior: 'allow' } : { behavior: 'deny', message: 'Vom Menschen nicht erlaubt.' };
-            },
-          },
-        })) {
-          if (message.type === 'system' && message.subtype === 'init') send({ run, session: message.session_id });
-          else if (message.type === 'assistant') {
-            for (const block of message.message.content) {
-              if (block.type === 'text' && block.text.trim()) send({ run, text: block.text.trim() });
-              if (block.type === 'tool_use') send({ run, tool: `${block.name} ${JSON.stringify(block.input).slice(0, 200)}` });
-            }
-          } else if (message.type === 'result') send({ run, done: true, error: message.subtype === 'success' ? (message.is_error ? message.result : null) : message.subtype });
-        }
-      } catch (error) {
-        send({ run, done: true, error: error instanceof Error ? error.message : String(error) });
-      } finally {
-        this.#running.delete(run);
-      }
-    })();
-  }
-
-  stop(run: string): boolean {
-    const controller = this.#running.get(run);
-    controller?.abort();
-    return !!controller;
   }
 }

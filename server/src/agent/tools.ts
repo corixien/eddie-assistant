@@ -8,7 +8,9 @@ import type { Calls } from '../calls.ts';
 import type { Db } from '../db.ts';
 import type { Hub } from '../hub.ts';
 import type { KeeperClient } from '../keeper/client.ts';
+import type { Skills } from '../extensions/skills.ts';
 import type { SignalBridge } from '../signal.ts';
+import type { SourceBook } from '../sources.ts';
 
 export interface ToolContext {
   db: Db;
@@ -18,6 +20,8 @@ export interface ToolContext {
   approvals: Approvals;
   keeper: KeeperClient | null;
   signal: SignalBridge | null;
+  skills?: Skills;
+  sources?: SourceBook;
   notify(title: string, text: string): void;
   changed(what: 'today' | 'brain'): void;
   abort: AbortSignal;
@@ -85,6 +89,8 @@ function deviceResult(r: any): Result {
 
 export function eddieTools(ctx: ToolContext, mode: 'chat' | 'background'): McpServerConfig {
   const basic = [
+    tool('skill_read', 'Die Anleitung eines deiner Skills lesen, oder eine Datei daraus.', { name: z.string(), file: z.string().optional().describe('z. B. reference.md; ohne Angabe SKILL.md') }, ({ name, file }) =>
+      guard(() => (ctx.skills ? say(ctx.skills.read(name, file)) : fail('Keine Skills eingerichtet.'))), { annotations: { readOnlyHint: true } }),
     tool('brain_list', 'Alle Akten in deinem Gehirn auflisten.', {}, () =>
       guard(() => say(ctx.brain.list().map((e) => (e.dir ? `${e.path}/` : e.path)).join('\n'))), { annotations: { readOnlyHint: true } }),
     tool('brain_search', 'Im Gehirn nach Wörtern suchen. Liefert Datei, Zeile und Text.', { query: z.string() }, ({ query }) =>
@@ -254,6 +260,55 @@ export function eddieTools(ctx: ToolContext, mode: 'chat' | 'background'): McpSe
           })),
       );
     }
+    const book = ctx.sources;
+    if (book) {
+      extra.push(
+        tool('source_list', 'Deine Quellen: was du regelmäßig prüfst, mit Stand und Fehlern.', {}, () => guard(() => say(book.describe())), { annotations: { readOnlyHint: true } }),
+        tool(
+          'source_save',
+          'Quellen anlegen oder (mit id) ändern, mehrere auf einmal. Der Mensch bestätigt sie zusammen. browser: url einer Seite, die im Browser angemeldet sein muss oder offen ist; ics: url eines Kalenders; command: ein Befehl auf dem Server, dessen Ausgabe geprüft wird (vorher selbst ausprobieren); mcp: server, tool, args einer Verbindung; imap: host und user, das Passwort trägt nur der Mensch in der App ein; signal. split: wie die Ausgabe in Einträge zerfällt. instruction: was beim Einordnen zählt.',
+          {
+            sources: z
+              .array(
+                z.object({
+                  id: z.string().optional(),
+                  name: z.string(),
+                  type: z.enum(['browser', 'ics', 'command', 'mcp', 'imap', 'signal']),
+                  url: z.string().optional(),
+                  command: z.string().optional(),
+                  server: z.string().optional(),
+                  tool: z.string().optional(),
+                  args: z.record(z.string(), z.unknown()).optional(),
+                  split: z.enum(['whole', 'lines', 'blocks', 'json']).optional(),
+                  host: z.string().optional(),
+                  user: z.string().optional(),
+                  everyMinutes: z.number().int().min(5).optional(),
+                  instruction: z.string().max(500).optional(),
+                  enabled: z.boolean().optional(),
+                }),
+              )
+              .min(1)
+              .max(12),
+          },
+          ({ sources }) =>
+            guard(async () => {
+              const plan = book.plan(sources);
+              if (!(await approve(sources.length === 1 ? 'Diese Quelle einrichten?' : 'Diese Quellen einrichten?', plan.summary, 'source_save'))) return fail('Vom Menschen nicht erlaubt.');
+              book.save(plan.next);
+              return say(`Gespeichert: ${plan.ids.join(', ')}. Prüfe jede mit source_run.\n${book.describe()}`);
+            }),
+        ),
+        tool('source_run', 'Eine Quelle jetzt prüfen.', { id: z.string() }, ({ id }) => guard(async () => say(await book.run(id)))),
+        tool('source_remove', 'Eine Quelle entfernen. Der Mensch bestätigt das.', { id: z.string() }, ({ id }) =>
+          guard(async () => {
+            const source = book.find(id);
+            if (!source) return fail(`Die Quelle ${id} gibt es nicht.`);
+            if (!(await approve('Diese Quelle entfernen?', source.name, 'source_remove'))) return fail('Vom Menschen nicht erlaubt.');
+            book.remove(id);
+            return say('Entfernt.');
+          })),
+      );
+    }
     const bridge = ctx.signal;
     if (bridge) {
       extra.push(
@@ -294,6 +349,11 @@ export function toolLabel(name: string, input: Record<string, unknown>): string 
     phone: `bedient das Handy (${input.action ?? ''})`,
     browser: `im Browser (${input.action ?? ''})`,
     vault_list: 'schaut in den Tresor',
+    source_list: 'prüft die Quellen',
+    source_save: 'richtet Quellen ein',
+    source_run: 'probiert eine Quelle aus',
+    source_remove: 'entfernt eine Quelle',
+    skill_read: `liest den Skill ${input.name ?? ''}`,
     signal_send: 'schreibt auf Signal',
     Read: 'liest eine Datei',
     Glob: 'sucht Dateien',
