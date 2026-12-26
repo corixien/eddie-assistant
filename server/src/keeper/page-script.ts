@@ -82,3 +82,32 @@ export const MARK_SECRETS_SCRIPT = `((secrets) => {
   if (document.body) walk(document.body);
   return shown;
 })`;
+
+/** Inhalt des fokussierten Passwortfelds, sonst null. */
+export const PASSWORD_FIELD_SCRIPT = `(() => {
+  let el = document.activeElement;
+  while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+  return el && el.tagName === 'INPUT' && el.type === 'password' ? el.value : null;
+})()`;
+
+/** Läuft in jeder Seite: meldet abgeschickte Anmeldungen an den Wächter. */
+export const LOGIN_SCRIPT = `((binding) => {
+  const report = (from) => {
+    const scope = (from && from.closest && from.closest('form')) || document;
+    const fields = [...scope.querySelectorAll('input')];
+    const filled = fields.filter((f) => f.type === 'password' && f.value);
+    if (!filled.length || typeof window[binding] !== 'function') return;
+    const password = filled[filled.length - 1];
+    const before = fields.slice(0, fields.indexOf(filled[0])).filter((f) => ['text', 'email', 'tel'].includes(f.type) && f.value);
+    const named = fields.find((f) => f.autocomplete === 'username' && f.value);
+    const username = (named || before[before.length - 1] || {}).value || '';
+    void window[binding]({ username, password: password.value });
+  };
+  document.addEventListener('submit', (e) => report(e.target), true);
+  document.addEventListener('click', (e) => {
+    const button = e.target && e.target.closest && e.target.closest('button, input[type=submit], input[type=button], [role=button]');
+    if (button) report(button);
+  }, true);
+  document.addEventListener('keydown', (e) => e.key === 'Enter' && report(e.target), true);
+  addEventListener('pagehide', () => report(null));
+})`;

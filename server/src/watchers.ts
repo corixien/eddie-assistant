@@ -159,7 +159,9 @@ export async function readMail(w: WatcherSetting, client?: MailClient): Promise<
     client = new ImapFlow({ host: w.host, port: 993, secure: true, auth: { user: w.user, pass: password }, logger: false, socketTimeout: 60_000 }) as unknown as MailClient;
   }
   const found: Found[] = [];
-  await client.connect();
+  await client.connect().catch((e: Error & { authenticationFailed?: boolean }) => {
+    throw new Error(e.authenticationFailed ? 'Anmeldung abgelehnt: E-Mail-Adresse oder App-Passwort prüfen' : `Postfach nicht erreichbar: ${e.message}`);
+  });
   try {
     const lock = await client.getMailboxLock('INBOX', { readOnly: true });
     try {

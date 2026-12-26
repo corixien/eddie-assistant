@@ -1,9 +1,11 @@
 /** Führt Aufträge auf diesem PC aus: Bildschirmfoto, Maus, Tastatur, Programme. */
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createInterface } from 'node:readline';
+import { createHash } from 'node:crypto';
 import { hostname } from 'node:os';
 import { desktopCapturer, screen, shell } from 'electron';
-import { parseKeys, toScreen } from './keys.ts';
+import { parseKeys, toScreen } from '../../../shared/keys.ts';
+import type { Frame, ScreenInput } from '../../../shared/screen.ts';
 
 export interface PcRequest {
   action: string;
@@ -57,7 +59,7 @@ export class PcControl {
     });
   }
 
-  async screenshot(maxWidth = 1366): Promise<PcResult> {
+  async #capture(maxWidth: number) {
     const display = screen.getPrimaryDisplay();
     const physical = { width: Math.round(display.size.width * display.scaleFactor), height: Math.round(display.size.height * display.scaleFactor) };
     const width = Math.min(maxWidth, physical.width);
@@ -65,9 +67,46 @@ export class PcControl {
     const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width, height } });
     const source = sources.find((s) => s.display_id === String(display.id)) ?? sources[0];
     if (!source) throw new Error('Kein Bildschirm gefunden');
-    const size = source.thumbnail.getSize();
+    return { display, physical, image: source.thumbnail };
+  }
+
+  async screenshot(maxWidth = 1366): Promise<PcResult> {
+    const { physical, image } = await this.#capture(maxWidth);
+    const size = image.getSize();
     this.#shot = { scale: physical.width / size.width, offsetX: 0, offsetY: 0, width: size.width, height: size.height };
-    return { image: source.thumbnail.toJPEG(70).toString('base64'), mimeType: 'image/jpeg', text: `Bildschirm ${size.width}×${size.height}` };
+    return { image: image.toJPEG(70).toString('base64'), mimeType: 'image/jpeg', text: `Bildschirm ${size.width}×${size.height}` };
+  }
+
+  /** Ein Bild für die Fernsteuerung; lässt die Koordinaten von Eddies eigenem Bildschirmfoto unberührt. */
+  async frame(known: string | undefined, maxWidth: number): Promise<Frame> {
+    const { display, image } = await this.#capture(maxWidth);
+    const jpeg = image.toJPEG(55);
+    const hash = createHash('sha1').update(jpeg).digest('hex');
+    const at = screen.getCursorScreenPoint();
+    const same = hash === known;
+    return {
+      data: same ? null : jpeg.toString('base64'),
+      same,
+      hash,
+      ...image.getSize(),
+      cursor: { fx: (at.x - display.bounds.x) / display.bounds.width, fy: (at.y - display.bounds.y) / display.bounds.height },
+    };
+  }
+
+  /** Eine Eingabe aus der Fernsteuerung, der Reihe nach mit den anderen Aufträgen. */
+  remote(input: ScreenInput): Promise<true> {
+    const result = this.#chain.then(async () => {
+      if (input.a === 'drag') throw new Error('Ziehen geht unter Windows noch nicht.');
+      const display = screen.getPrimaryDisplay();
+      const at = input.fx === undefined ? {} : { x: Math.round(input.fx * (display.size.width * display.scaleFactor - 1)), y: Math.round(input.fy! * (display.size.height * display.scaleFactor - 1)) };
+      if (input.a === 'type') await this.#input({ a: 'type', text: input.text });
+      else if (input.a === 'key') await this.#input({ a: 'key', keys: parseKeys(input.key!) });
+      else if (input.a === 'scroll') await this.#input({ a: 'scroll', amount: -input.amount! * 120, ...at });
+      else await this.#input({ a: input.a, ...at });
+      return true as const;
+    });
+    this.#chain = result.catch(() => {});
+    return result;
   }
 
   /** Aufträge nacheinander, damit sich Eingaben nicht vermischen. */

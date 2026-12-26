@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { FakeRunner, startApp, tempDir } from '../../server/test/helpers.ts';
 import { createPairCode } from '../../server/src/auth.ts';
 import { Connection, normalizeUrl, pairDevice, parsePairLink, wsUrl } from '../src/main/connection.ts';
-import { parseKeys, toScreen } from '../src/main/keys.ts';
+import { parseKeys, toScreen } from '../../shared/keys.ts';
 import { Store } from '../src/main/store.ts';
 
 test('Adressen und Kopplungslink', () => {

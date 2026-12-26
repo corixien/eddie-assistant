@@ -18,7 +18,7 @@ const SECRET = 'Sehr Geheim! &42#';
 const PAGE = `<!doctype html><meta charset="utf-8"><title>Anmelden</title>
 <h1>Testportal</h1>
 <form id="f">
-  <label>Benutzer <input name="user" type="text"></label>
+  <label>Benutzer <input name="user" type="text" autofocus></label>
   <label>Passwort <input name="pass" type="password" id="p"></label>
   <button type="button" onclick="p.type = p.type === 'text' ? 'password' : 'text'">Anzeigen</button>
   <button type="button" onclick="document.getElementById('o').textContent = 'Klartext: ' + p.value">Verraten</button>
@@ -133,4 +133,93 @@ test('Der Tresor gibt keine Passwörter heraus', { skip: !chromium && 'kein Chro
   await assert.rejects(call('vault.unlock', { sealed: await box({ master: 'ganz-falsch-123' }) }), /Falsches/);
   await call('vault.unlock', { sealed: await box({ master: MASTER }) });
   assert.equal((await call<unknown[]>('vault.list')).length, 2);
+});
+
+test('Passwort speichern: nur für selbst Getipptes, Tabs bleiben, das Passwort bleibt unsichtbar', { skip: !chromium && 'kein Chromium', timeout: 120_000 }, async () => {
+  const web = createServer((req, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(req.url === '/' ? PAGE : '<title>Drin</title><h1>Angemeldet</h1>'));
+  await new Promise<void>((done) => web.listen(0, 'localhost', done));
+  const base = `http://localhost:${(web.address() as { port: number }).port}/`;
+  const dir = tempDir('eddie-offer-', false);
+  const socket = process.platform === 'win32' ? `\\\\.\\pipe\\eddie-test-${randomUUID()}` : join(dir, 's.sock');
+  let keeper = await startKeeper({ socket, data: join(dir, 'data'), browser: chromium! });
+  let client = new KeeperClient(socket);
+  after(async () => {
+    client.close();
+    await keeper.close();
+    web.closeAllConnections();
+    web.close();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 });
+  });
+
+  const call = <T = any>(method: string, params?: unknown) => client.call<T>(method, params, 60_000);
+  const status = await call('vault.status');
+  const box = (payload: Record<string, unknown>) => seal(status.publicKey, payload);
+  const view = async (until: (v: any) => boolean) => {
+    for (let i = 0; i < 40; i++) {
+      const v = await call('browser.view');
+      if (until(v)) return v;
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    return call('browser.view');
+  };
+  const login = async (password: string) => {
+    await call('browser.go', { url: base });
+    await view((v) => v.url === base && v.data);
+    await call('browser.userType', { sealed: await box({ text: 'mia' }) });
+    await call('browser.userKey', { key: 'Tab' });
+    // Zeichen für Zeichen, wie beim echten Tippen
+    for (const char of password) await call('browser.userType', { sealed: await box({ text: char }) });
+    await call('browser.userKey', { key: 'Enter' });
+  };
+
+  await login(SECRET);
+  let seen = await view((v) => v.offer);
+  assert.deepEqual(seen.offer, { domain: 'localhost', username: 'mia', update: false });
+  assert.ok(!JSON.stringify(seen).includes(SECRET));
+  assert.ok(!seen.url.includes('Sehr+Geheim'), seen.url);
+  // unverändertes Bild wird nicht noch einmal geschickt
+  if (seen.hash) assert.equal((await call('browser.view', { known: seen.hash })).same, true);
+
+  // der Tresor wird beim ersten Speichern angelegt
+  await call('browser.offer', { choice: 'save', sealed: await box({ master: MASTER }) });
+  const saved = await call<{ domain: string; username: string }[]>('vault.list');
+  assert.deepEqual(saved.map((e) => [e.domain, e.username]), [['localhost', 'mia']]);
+  assert.ok(!JSON.stringify(saved).includes(SECRET));
+  await login(SECRET);
+  assert.equal((await view((v) => v.url !== base)).offer, null, 'bekannt: keine Nachfrage');
+
+  // Claude sieht den Tab des Menschen, darf ihn aber nicht schließen und lenkt ihn nicht um
+  const before = (await call('browser.view')).url;
+  assert.match(await call<string>('browser.tabs'), /0 \(aktiv\) \(vom Menschen geöffnet\)/);
+  await assert.rejects(call('browser.close_tab', { tab: 0 }), /bleibt offen/);
+  await call('browser.open', { url: `${base}eigene` });
+  assert.equal((await call('browser.view')).url, before);
+  assert.match(await call<string>('browser.tabs'), /1 \(aktiv\): Drin/);
+
+  // Was Claude tippt, führt nie zu einem Speichern-Angebot
+  let page = await call<string>('browser.open', { url: base });
+  const ref = (pattern: RegExp) => Number(page.split('\n').find((l) => pattern.test(l))!.match(/^\[(\d+)\]/)![1]);
+  await call('browser.type', { ref: ref(/input\(password\)/), text: 'von-claude-getippt' });
+  page = await call<string>('browser.snapshot');
+  await call('browser.click', { ref: ref(/"Anmelden"/) });
+  assert.equal((await call('browser.view')).offer, null);
+  await call('browser.close_tab');
+
+  // „Nie“ wird gemerkt
+  await login('ein-neues-geheimnis-7');
+  seen = await view((v) => v.offer);
+  assert.equal(seen.offer.update, true);
+  await call('browser.offer', { choice: 'never' });
+  await login('noch-ein-geheimnis-8');
+  assert.equal((await view((v) => v.url !== base)).offer, null);
+
+  // nach einem Neustart sind die Tabs wieder da
+  const url = (await call('browser.view')).url;
+  client.close();
+  await keeper.close();
+  keeper = await startKeeper({ socket, data: join(dir, 'data'), browser: chromium! });
+  client = new KeeperClient(socket);
+  seen = await view((v) => v.url);
+  assert.equal(seen.tabs.filter((t: any) => !t.mine).length, 1);
+  assert.equal(new URL(seen.url).pathname, new URL(url.replace(/•/g, 'x')).pathname);
 });

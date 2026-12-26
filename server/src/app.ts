@@ -13,6 +13,7 @@ import { Jobs } from './jobs.ts';
 import { KeeperClient } from './keeper/client.ts';
 import { quietReason } from './quiet.ts';
 import { CodeSessions, Terminals } from './remote.ts';
+import { RemoteScreen } from './screen.ts';
 import { SignalBridge } from './signal.ts';
 import type { Found } from './watchers.ts';
 
@@ -50,6 +51,7 @@ export function createApp(options: AppOptions = {}) {
   const chat = new Chat(deps);
   const jobs = new Jobs({ ...deps, chat, watch: options.watch });
   const terminals = new Terminals();
+  const screen = new RemoteScreen(() => config.value.screen.display);
   const sessions = new CodeSessions(approvals, claudePath);
   const started = Date.now();
   let timer: ReturnType<typeof setInterval> | null = null;
@@ -96,6 +98,7 @@ export function createApp(options: AppOptions = {}) {
     keeper,
     signal,
     terminals,
+    screen,
     sessions,
     port: config.value.port,
 

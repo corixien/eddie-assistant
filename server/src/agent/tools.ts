@@ -213,7 +213,7 @@ export function eddieTools(ctx: ToolContext, mode: 'chat' | 'background'): McpSe
       extra.push(
         tool(
           'browser',
-          'Dein eigener Browser auf dem Server. open/snapshot liefern die Seite als Text mit [Nummern]; click/type/select nehmen diese Nummer als ref. fill setzt Zugangsdaten aus dem Tresor ein, ohne dass du sie siehst.',
+          'Der Browser auf dem Server. Die Tabs, die der Mensch dort offen hat (z. B. Schulmail, Vertretungsplan, WhatsApp Web), siehst du mit tabs und wechselst mit tab; open nimmt immer einen eigenen Tab. open/snapshot liefern die Seite als Text mit [Nummern]; click/type/select nehmen diese Nummer als ref. Bist du abgemeldet, such mit vault_list den passenden Zugang und setz ihn mit fill ein (username, dann password, dann press Enter); die Passwörter siehst du nie. Ist der Tresor gesperrt, sag dem Menschen Bescheid.',
           {
             action: z.enum(BROWSER_ACTIONS),
             url: z.string().optional(),

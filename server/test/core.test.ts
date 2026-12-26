@@ -64,6 +64,10 @@ test('Ruhezeiten', () => {
   assert.equal(quietReason(q, { dnd: true, updated: monday(15).getTime() }, monday(15)), 'Nicht stören');
   assert.equal(quietReason(q, { mode: 'school', updated: monday(15).getTime() }, monday(15)), 'Schule');
   assert.equal(quietReason(q, { dnd: true, updated: monday(15).getTime() - 13 * 3_600_000 }, monday(15)), null, 'veraltet');
+  // ein Modus am Handy geht der Uhr vor
+  assert.equal(quietReason(q, { mode: 'night', updated: monday(15).getTime() }, monday(15)), 'Nacht');
+  assert.equal(quietReason(q, { mode: 'home', updated: monday(23).getTime() }, monday(23)), null, 'Zuhause: immer');
+  assert.equal(quietReason(q, { mode: 'home', dnd: true, updated: monday(9).getTime() }, monday(9)), null);
 });
 
 test('Anrufe: warten in Ruhezeiten, wiederholen, geben auf', () => {

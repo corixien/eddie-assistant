@@ -2,6 +2,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSy
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { DEFAULT_AVATAR, EYE_IDS, SHAPE_IDS } from '../../shared/avatar.ts';
 
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Uhrzeit als HH:MM');
 
@@ -51,6 +52,14 @@ export const settingsSchema = z.object({
   publicUrl: z.string().nullable().default(null),
   language: z.enum(['de', 'en']).default('de'),
   ownerName: z.string().default(''),
+  /** So sieht Eddie aus, auf allen Geräten gleich */
+  avatar: z
+    .object({
+      shape: z.enum(SHAPE_IDS).default(DEFAULT_AVATAR.shape),
+      color: z.string().regex(/^#[0-9a-f]{6}$/i, 'Farbe als #rrggbb').default(DEFAULT_AVATAR.color),
+      eyes: z.enum(EYE_IDS).default(DEFAULT_AVATAR.eyes),
+    })
+    .prefault({}),
   model: z
     .object({
       chat: z.string().default('claude-haiku-5-5'),
@@ -72,6 +81,8 @@ export const settingsSchema = z.object({
   /** ask = alles außer harmlosen Lesebefehlen fragt nach; free = nur Riskantes fragt nach */
   shell: z.enum(['ask', 'free']).default('ask'),
   allowTerminal: z.boolean().default(true),
+  /** Linux: welcher X-Bildschirm ferngesteuert wird, z. B. :99 */
+  screen: z.object({ display: z.string().regex(/^[\w.-]*:\d+(\.\d+)?$/).nullable().default(null) }).prefault({}),
   keeper: z.object({ socket: z.string().nullable().default(null), headless: z.boolean().default(true), executable: z.string().nullable().default(null) }).prefault({}),
   claudePath: z.string().nullable().default(null),
   mcpServers: z.record(z.string(), mcpServer).default({}),

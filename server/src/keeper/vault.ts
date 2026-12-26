@@ -23,7 +23,7 @@ export interface Sealed {
 const FRESH_MS = 5 * 60_000;
 const SCRYPT = { N: 2 ** 16, r: 8, p: 1, maxmem: 200 * 1024 * 1024 };
 /** Geld bleibt draußen: diese Adressen nimmt der Tresor nicht an. */
-const MONEY = /(^|\.)(paypal|klarna|revolut|wise|n26|dkb|comdirect|postbank|commerzbank|deutsche-bank|hypovereinsbank|targobank|consorsbank|sparkasse[\w-]*|[\w-]*volksbank[\w-]*|raiffeisen[\w-]*|ing|binance|coinbase|kraken|bitpanda|traderepublic|scalable|flatex|etoro)\.[a-z.]+$/;
+export const MONEY = /(^|\.)(paypal|klarna|revolut|wise|n26|dkb|comdirect|postbank|commerzbank|deutsche-bank|hypovereinsbank|targobank|consorsbank|sparkasse[\w-]*|[\w-]*volksbank[\w-]*|raiffeisen[\w-]*|ing|binance|coinbase|kraken|bitpanda|traderepublic|scalable|flatex|etoro)\.[a-z.]+$/;
 
 export function normalizeDomain(input: string): string {
   let text = input.trim().toLowerCase();
@@ -186,6 +186,22 @@ export class Vault {
     this.#entries = old ? this.#entries.map((e) => (e.id === old.id ? entry : e)) : [...this.#entries, entry];
     this.#store();
     return entry.id;
+  }
+
+  find(domain: string, username: string): Entry | undefined {
+    return this.#entries.find((e) => e.domain === domain && e.username === username);
+  }
+
+  /**
+   * Speichert, was der Mensch gerade selbst auf dieser Domain eingetippt hat (vom Wächter beobachtet).
+   * Ohne Tresor-Passwort, weil weder Domain noch Inhalt von außen kommen; der Tresor muss offen sein.
+   */
+  keep(domain: string, username: string, password: string): void {
+    this.#requireOpen();
+    const old = this.find(domain, username);
+    const entry: Entry = { id: old?.id ?? randomUUID().slice(0, 8), name: old?.name ?? domain, domain, username, password: password.slice(0, 1000) };
+    this.#entries = old ? this.#entries.map((e) => (e.id === old.id ? entry : e)) : [...this.#entries, entry];
+    this.#store();
   }
 
   remove(master: string, id: string): void {

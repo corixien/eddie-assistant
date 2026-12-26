@@ -47,10 +47,26 @@ export function keeperMethods(vault: Vault, browser: Browser): Record<string, (p
     'browser.close_tab': (p) => browser.closeTab(Number.isInteger(p.tab) ? p.tab : undefined),
     'browser.fill': (p) => browser.fill(p.ref, p.entry, p.field),
     'browser.screenshot': () => browser.screenshot(),
-    'browser.view': () => browser.view(),
+    // ab hier die Bedienung durch den Menschen (nur die Apps, nie Claudes Werkzeug)
+    'browser.view': (p) => browser.view(p.known),
+    'browser.size': (p) => browser.size(p.width, p.height),
     'browser.pointer': (p) => browser.pointer(p),
     'browser.userType': (p) => browser.userType(String(sealed<{ text: string }>(p).text ?? '')),
     'browser.userKey': (p) => browser.userKey(String(p.key)),
+    'browser.go': (p) => browser.go(p.url),
+    'browser.nav': (p) => browser.nav(String(p.direction)),
+    'browser.newTab': () => browser.newTab(),
+    'browser.show': (p) => browser.show(Number(p.tab)),
+    'browser.dismiss': (p) => browser.dismiss(Number(p.tab)),
+    'browser.offer': (p) => {
+      // beim ersten Mal wird der Tresor dabei angelegt oder entsperrt
+      if (p.sealed && vault.locked) {
+        const { master } = sealed<{ master: string }>(p);
+        if (vault.initialized) vault.unlock(master);
+        else vault.init(master);
+      }
+      return browser.answerOffer(String(p.choice));
+    },
   };
   // Aufrufe nacheinander: ein Browser, eine Hand. Fehlermeldungen ohne Geheimnisse.
   let chain: Promise<unknown> = Promise.resolve();

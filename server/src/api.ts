@@ -2,8 +2,10 @@
  * Schnittstelle für die Apps: POST /pair und ein WebSocket unter /ws.
  * Anfragen aus Browser-Seiten (mit Origin-Kopf) werden abgewiesen.
  */
+import { writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { homedir } from 'node:os';
+import { join } from 'node:path';
 import QRCode from 'qrcode';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { DeviceKind, Status, Today } from '../../shared/protocol.ts';
@@ -14,11 +16,13 @@ import { createArchive } from './backup.ts';
 import type { App } from './app.ts';
 import { parseWhen } from './agent/tools.ts';
 import type { Connection } from './hub.ts';
+import { PHONE_MODES } from './quiet.ts';
+import { maxWidth, screenInput } from '../../shared/screen.ts';
 
 const AUTH_TIMEOUT = 8000;
 const MAX_FRAME = 24 * 1024 * 1024;
-const SETTABLE = ['language', 'ownerName', 'model', 'quiet', 'briefing', 'nightRun', 'shell', 'watchers', 'mcpServers', 'allowRules', 'publicUrl', 'backup', 'claudePath', 'allowTerminal'];
-const KEEPER_METHODS = ['vault.status', 'vault.init', 'vault.unlock', 'vault.lock', 'vault.list', 'vault.save', 'vault.remove', 'browser.view', 'browser.pointer', 'browser.userType', 'browser.userKey', 'browser.open', 'browser.back', 'browser.tab', 'browser.close_tab'];
+const SETTABLE = ['avatar', 'language', 'ownerName', 'model', 'quiet', 'briefing', 'nightRun', 'shell', 'watchers', 'mcpServers', 'allowRules', 'publicUrl', 'backup', 'claudePath', 'allowTerminal'];
+const KEEPER_METHODS = ['vault.status', 'vault.init', 'vault.unlock', 'vault.lock', 'vault.list', 'vault.save', 'vault.remove', 'browser.view', 'browser.size', 'browser.pointer', 'browser.userType', 'browser.userKey', 'browser.go', 'browser.nav', 'browser.newTab', 'browser.show', 'browser.dismiss', 'browser.offer'];
 
 const hidden = '••••';
 
@@ -160,7 +164,7 @@ export class Api {
       this.#app.db.touchDevice(device.id);
       this.#register(peer, connection);
       leave = this.#app.hub.add(connection);
-      return { deviceId: device.id, name: device.name, kind: device.kind, protocol: PROTOCOL_VERSION };
+      return { deviceId: device.id, name: device.name, kind: device.kind, protocol: PROTOCOL_VERSION, avatar: this.#app.config.value.avatar };
     });
 
     ws.on('pong', () => (alive = true));
@@ -186,6 +190,18 @@ export class Api {
     const app = this.#app;
     const { db, brain, chat, calls, approvals, config, jobs, hub } = app;
     const changed = (what: string) => hub.broadcast('changed', { what });
+    const watched = new Set<string>();
+    const watch = (target: string) => {
+      if (!config.value.allowTerminal) throw new Error('Fernsteuerung ist abgeschaltet');
+      if (watched.has(target)) return;
+      watched.add(target);
+      db.addLog('fernsteuerung', `${connection.name} steuert ${target === 'server' ? 'den Server' : 'einen PC'} fern`);
+    };
+    const screenPc = (target: unknown) => {
+      const device = hub.all().find((c) => c.deviceId === target && c.kind === 'pc' && c.capabilities.includes('control'));
+      if (!device) throw new Error('Dieser PC ist gerade nicht erreichbar.');
+      return device;
+    };
     const phoneOnly = () => {
       if (connection.kind !== 'phone') throw new Error('Nur vom Handy aus');
     };
@@ -251,6 +267,7 @@ export class Api {
         if (patch.mcpServers) patch.mcpServers = restoreSecrets(patch.mcpServers, config.value.mcpServers);
         const next = config.update(patch);
         db.addLog('einstellung', `${connection.name} änderte: ${Object.keys(patch).join(', ')}`);
+        if (patch.avatar) hub.broadcast('avatar', next.avatar);
         changed('settings');
         return publicSettings(next);
       },
@@ -258,6 +275,16 @@ export class Api {
         await jobs.watch(String(p.id));
         jobs.tick();
         return jobs.watcherStatus();
+      },
+      // das App-Passwort einer Quelle: nur als Datei im geschützten Ordner, nie in Einstellungen oder Protokoll
+      'sources.secret': (p) => {
+        const id = String(p.id ?? '');
+        const password = String(p.password ?? '').replace(/\s+/g, '');
+        if (!/^[a-z0-9-]{1,60}$/.test(id) || !password || password.length > 200) throw new Error('Ungültige Angaben');
+        const file = join(config.paths.secrets, id);
+        writeFileSync(file, password, { mode: 0o600 });
+        db.addLog('einstellung', `${connection.name} hinterlegte ein Passwort für die Quelle ${id}`);
+        return file;
       },
       'devices.list': () => app.status().devices,
       'devices.remove': (p) => {
@@ -276,7 +303,7 @@ export class Api {
       },
       'phone.state': (p) => {
         phoneOnly();
-        hub.phoneState = { dnd: !!p.dnd, mode: p.mode === 'school' ? 'school' : p.mode === 'normal' ? 'normal' : null, updated: Date.now() };
+        hub.phoneState = { dnd: !!p.dnd, mode: PHONE_MODES.find((m) => m === p.mode) ?? null, updated: Date.now() };
         calls.tick();
         return { quiet: app.status().quiet };
       },
@@ -288,6 +315,22 @@ export class Api {
         const offset = Math.max(0, Number(p.offset) || 0);
         const size = 4 * 1024 * 1024;
         return { total: archive.length, offset, data: archive.subarray(offset, offset + size).toString('base64') };
+      },
+      // Bildschirm ansehen und bedienen: der Linux-Server selbst oder ein verbundener PC, der die Bedienung erlaubt
+      'screen.targets': () => [
+        ...(app.screen.available ? [{ id: 'server', name: 'Server' }] : []),
+        ...hub.all().filter((c) => c.kind === 'pc' && c.deviceId !== connection.deviceId && c.capabilities.includes('control')).map((c) => ({ id: c.deviceId, name: c.name })),
+      ],
+      'screen.frame': (p) => {
+        const known = typeof p.known === 'string' ? p.known : undefined;
+        const max = maxWidth(p.max);
+        watch(String(p.target));
+        return p.target === 'server' ? app.screen.frame(known, max) : screenPc(p.target).peer.request('pc.screen', { known, max, by: connection.name }, 20_000);
+      },
+      'screen.input': (p) => {
+        const input = screenInput(p);
+        watch(String(p.target));
+        return p.target === 'server' ? app.screen.input(input) : screenPc(p.target).peer.request('pc.input', { ...input, by: connection.name }, 20_000);
       },
       'terminal.run': (p) => {
         if (!config.value.allowTerminal) throw new Error('Das Terminal ist abgeschaltet');
