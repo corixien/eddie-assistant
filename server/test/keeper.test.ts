@@ -113,7 +113,12 @@ test('Der Tresor gibt keine Passwörter heraus', { skip: !chromium && 'kein Chro
   assert.ok(!page.includes(SECRET), page);
   assert.match(page, /Klartext: ••••••/);
   await assert.rejects(call('browser.screenshot'), /Geheimnis im Klartext/);
-  assert.equal((await call('browser.view')).data, null);
+  const bare = await call('browser.view');
+  assert.equal(bare.data, null);
+  // auch ohne Bild wartet die Abfrage, statt sofort wieder zu antworten
+  const asked = Date.now();
+  assert.equal((await call('browser.view', { known: bare.hash, wait: 600 })).data, null);
+  assert.ok(Date.now() - asked >= 500, 'die App würde pausenlos nachfragen');
 
   // Formular schickt es in die Adresszeile
   page = await call<string>('browser.click', { ref: ref(page, /"Anmelden"/) });

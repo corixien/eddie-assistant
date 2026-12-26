@@ -15,6 +15,12 @@ const SECRET_FIELDS = 'input[type=password], [data-eddie-secret]';
 const DESKTOP_ONLY = /(^|\.)(web\.whatsapp\.com|web\.telegram\.org|discord\.com)$/;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const within = <T>(work: Promise<T>, ms: number, otherwise: T) => Promise.race([work.catch(() => otherwise), pause(ms).then(() => otherwise)]);
+/** Wie `within`, aber wer nicht rechtzeitig antwortet, ist ein Fehler. */
+function timed<T>(work: Promise<T>, ms = 3000): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<never>((_, fail) => (timer = setTimeout(() => fail(new Error('Der Browser antwortet nicht.')), ms)));
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
 
 /** Wer gerade zuschaut: seine Größe in CSS-Pixeln, Pixeldichte und ob es ein Handy ist. */
 export interface Viewer {
@@ -618,38 +624,40 @@ export class Browser {
    * Geheimnis als Text auf der Seite, gibt es kein Bild. Claude bekommt dieses Bild nie.
    */
   async #picture(page: Page): Promise<{ data: string; masked: number[][] } | null> {
+    // Jeder Schritt hat eine Frist: lädt die Seite gerade um, bleibt eine Antwort sonst für immer aus
     const secrets = this.#secrets();
     if (secrets.length) {
       for (const frame of page.frames()) {
-        if (await frame.evaluate(`${MARK_SECRETS_SCRIPT}(${JSON.stringify(secrets)})`).catch(() => false)) return null;
+        if (await timed(frame.evaluate(`${MARK_SECRETS_SCRIPT}(${JSON.stringify(secrets)})`).catch(() => false))) return null;
       }
     }
     const hidden: { handle: ElementHandle; style: string | null }[] = [];
     const masked: number[][] = [];
     try {
       for (const frame of page.frames()) {
-        for (const handle of await frame.$$(SECRET_FIELDS)) {
-          const box = await handle.boundingBox();
-          const style = await handle.evaluate((node: any) => {
-            const before = node.getAttribute('style');
-            node.style.setProperty('transition', 'none', 'important');
-            node.style.setProperty('opacity', '0', 'important'); // unsichtbar, aber der Cursor bleibt drin
-            return before;
-          });
+        for (const handle of await timed(frame.$$(SECRET_FIELDS))) {
+          const box = await timed(handle.boundingBox());
+          const style = await timed(
+            handle.evaluate((node: any) => {
+              const before = node.getAttribute('style');
+              node.style.setProperty('transition', 'none', 'important');
+              node.style.setProperty('opacity', '0', 'important'); // unsichtbar, aber der Cursor bleibt drin
+              return before;
+            }),
+          );
           hidden.push({ handle, style });
-          if (!(await handle.evaluate((node: any) => getComputedStyle(node).opacity === '0'))) return null;
+          if (!(await timed(handle.evaluate((node: any) => getComputedStyle(node).opacity === '0')))) return null;
           if (box) masked.push([box.x, box.y, box.width, box.height]);
         }
       }
-      const cdp = await this.#session(page);
+      const cdp = await timed(this.#session(page));
       const quality = Date.now() - this.#activity < 700 ? 45 : 68;
-      const shot = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality, captureBeyondViewport: false });
+      // die Sitzung bleibt auch nach einer verpassten Frist: an ihr hängt die Geräte-Ansicht
+      const shot = await timed(cdp.send('Page.captureScreenshot', { format: 'jpeg', quality, captureBeyondViewport: false }), 4000);
       return { data: shot.data, masked };
     } finally {
       for (const { handle, style } of hidden) {
-        await handle
-          .evaluate((node: any, before) => (before === null ? node.removeAttribute('style') : node.setAttribute('style', before)), style)
-          .catch(() => {});
+        await timed(handle.evaluate((node: any, before) => (before === null ? node.removeAttribute('style') : node.setAttribute('style', before)), style)).catch(() => {});
       }
     }
   }
@@ -685,7 +693,8 @@ export class Browser {
       if (this.#owner && viewer && this.#owner.id === String(viewer.id).slice(0, 80)) this.#owner.seen = Date.now();
       await this.#apply(page).catch(() => this.#applied.delete(page));
       const blank = page.url() === 'about:blank';
-      const shot = blank ? null : await this.#picture(page).catch(() => null);
+      let failed = false; // die Seite lädt gerade um: das alte Bild bleibt stehen
+      const shot = blank ? null : await this.#picture(page).catch(() => ((failed = true), null));
       const context = await this.#start();
       const tabs = await Promise.all(context.pages().map(async (p) => ({ title: this.redact(await this.#title(p)), url: this.redact(p.url()), shown: p === this.#shown, mine: this.#mine.has(p) })));
       const size = this.#device(page) ?? page.viewportSize() ?? VIEWPORT;
@@ -697,15 +706,16 @@ export class Browser {
         offer: this.#offer && { domain: this.#offer.domain, username: this.redact(this.#offer.username), update: this.#offer.update },
         fields: blank ? [] : await this.#fields(page).catch(() => []),
         masked: shot?.masked ?? [],
-        loading: this.#loading.has(page),
+        loading: this.#loading.has(page) || failed,
         stale: this.#stale.has(page),
         desktop: this.#forced(page),
         owner: !viewer || this.#owner?.id === String(viewer.id).slice(0, 80),
       };
-      const image = shot ? createHash('sha1').update(shot.data).digest('hex') : '';
+      const image = shot ? createHash('sha1').update(shot.data).digest('hex') : failed ? (knownImage ?? '') : '';
       const meta = createHash('sha1').update(JSON.stringify(state)).digest('hex').slice(0, 16);
-      const same = !!image && image === knownImage && meta === knownState;
-      if (!same || Date.now() >= deadline) return { ...state, data: image && image === knownImage ? null : (shot?.data ?? null), same: !!image && image === knownImage, hash: image ? `${image}.${meta}` : '' };
+      // auch ohne Bild (leerer Tab, Geheimnis auf der Seite) wird gewartet, sonst fragt die App pausenlos nach
+      const unchanged = image === knownImage && meta === knownState;
+      if (!unchanged || Date.now() >= deadline) return { ...state, data: image && image === knownImage ? null : (shot?.data ?? null), same: !!image && image === knownImage, hash: `${image}.${meta}` };
       const busy = Date.now() - this.#activity < 2500 || state.loading;
       let wake!: () => void;
       const woken = new Promise<void>((done) => (wake = done));
@@ -775,7 +785,7 @@ export class Browser {
   /** Steht der Cursor in einem Passwortfeld, ist dessen Inhalt ab jetzt geheim. */
   async #watchPassword(page: Page): Promise<void> {
     for (const frame of page.frames()) {
-      const value = await frame.evaluate(PASSWORD_FIELD_SCRIPT).catch(() => null);
+      const value = await timed(frame.evaluate(PASSWORD_FIELD_SCRIPT), 2000).catch(() => null);
       if (typeof value === 'string') {
         this.#live = value;
         return;
