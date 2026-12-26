@@ -200,7 +200,7 @@ public final class EddiePairActivity extends Activity {
 
         section("Verhalten", 20);
         LinearLayout group = Ui.group(this);
-        Ui.addToGroup(this, group, Ui.switchRow(this, "Eddie am Displayrand", "Er schaut hervor: herausziehen oder gedrückt halten",
+        Ui.addToGroup(this, group, Ui.switchRow(this, "Eddie am Displayrand", "In anderen Apps schaut er hervor: herausziehen oder gedrückt halten",
                 EddiePrefs.flag(this, "edge", true), on -> {
                     EddiePrefs.setFlag(this, "edge", on);
                     EddieEdge.refresh(this);

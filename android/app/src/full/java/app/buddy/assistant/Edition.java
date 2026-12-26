@@ -72,6 +72,7 @@ final class Edition {
 
     /** Android started the app's process: opened, or woken after a restart of the phone or an update (BuddyApp). */
     static void onAppCreate(BuddyApp a) {
+        EddieEdge.watch(a);
         restoreAccess(a); // the accessibility service, if Android dropped it and Buddy may put it back
         BuddyCore.start(a);
         ScreenHost.set(new CoreScreenHost(BuddyCore.get())); // the Routines page needs it too, without the service

@@ -1,6 +1,8 @@
 package app.buddy.assistant;
 
 import android.animation.ValueAnimator;
+import android.app.Activity;
+import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Canvas;
@@ -9,6 +11,7 @@ import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
@@ -37,6 +40,8 @@ final class EddieEdge {
     private static EddieEdge current;
     /** "Schließen": gone until the app is opened again. */
     static boolean dismissed;
+    /** Our own screens in front: he doesn't stand over his own buttons. */
+    private static int screens;
 
     private static final int FIGURE = 54, PEEK_W = 34, PEEK_H = 72, OUT_W = 104, OUT_H = 148;
     private static final int TAP = 0, PULL = 1, MOVE = 2, HOLD = 3;
@@ -68,6 +73,41 @@ final class EddieEdge {
         y = EddiePrefs.sp(context).getInt("edgeY", -dp(80));
     }
 
+    /** From the app's start on: away while one of our screens shows, back when it is gone. */
+    static void watch(Application app) {
+        app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+            @Override
+            public void onActivityStarted(Activity a) {
+                if (screens++ == 0) remove();
+            }
+
+            @Override
+            public void onActivityStopped(Activity a) {
+                if (--screens == 0) refresh(a.getApplicationContext());
+            }
+
+            @Override
+            public void onActivityCreated(Activity a, Bundle state) {
+            }
+
+            @Override
+            public void onActivityResumed(Activity a) {
+            }
+
+            @Override
+            public void onActivityPaused(Activity a) {
+            }
+
+            @Override
+            public void onActivitySaveInstanceState(Activity a, Bundle out) {
+            }
+
+            @Override
+            public void onActivityDestroyed(Activity a) {
+            }
+        });
+    }
+
     /** Show or remove the handle as the settings and permissions say. */
     static void refresh(Context c) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
@@ -75,7 +115,7 @@ final class EddieEdge {
             return;
         }
         remove();
-        if (dismissed || !EddiePrefs.flag(c, "edge", true)) return;
+        if (screens > 0 || dismissed || !EddiePrefs.flag(c, "edge", true)) return;
         try {
             EddieEdge edge;
             if (Settings.canDrawOverlays(c)) {

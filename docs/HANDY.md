@@ -54,12 +54,14 @@ Eddie schaut halb aus dem Rand hervor.
   um ihn: **Sprechen, Chat, Lokal Claude, Schau hier, Schließen**.
 - **Gedrückt halten:** Dieselben Aktionen erscheinen sofort. Den Finger auf eine ziehen und loslassen.
 - Nach oben oder unten ziehen verschiebt ihn, quer über den Bildschirm wechselt er die Seite.
+- Solange Eddie selbst offen ist, bleibt der Rand frei.
 
 ## Diktieren
 
 Die Aufnahme läuft in der Eddie-App: Balken, Zeit, **✓** zum Beenden, **✕** zum Verwerfen. Ist Voiceo installiert und
 kann Aufnahmen abschreiben, kommt der Text von dort (Modell, Nachbearbeitung, Wörterbuch); sonst hört die
-Spracherkennung des Handys zu. Der Text steht erst im Feld und wird von dir gesendet.
+Spracherkennung des Handys zu. Der Text steht erst im Feld und wird von dir gesendet. Voiceos eigenes Fenster öffnet
+Eddie nie, auch nicht am PC; dort braucht das Diktat ein Voiceo, das Aufnahmen abschreiben kann.
 
 ## Anrufe und Modi
 
