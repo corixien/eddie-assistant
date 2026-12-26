@@ -9,7 +9,7 @@ import { Connection, normalizeUrl, pairDevice, parsePairLink, type ConnectionSta
 import { bitmapAvatar } from './icon.ts';
 import { APP_ID, brandShortcuts, brandWindow, iconFile, TESTING, TOAST_CLSID } from './brand.ts';
 import { PcControl, type PcRequest } from './pc-control.ts';
-import { maxWidth, screenInput, type ScreenInput } from '../../../shared/screen.ts';
+import { maxWidth, screenInput, waitTime, type ScreenInput } from '../../../shared/screen.ts';
 import { claudeExecutable, home, ServerHost, serverSettings } from './server-host.ts';
 import { Store, type DesktopSettings } from './store.ts';
 import { createVoiceo } from './voiceo.ts';
@@ -320,9 +320,9 @@ function connect(): void {
         return pc.run(request);
       },
       // Fernsteuerung durch den Menschen (Handy oder anderer PC)
-      'pc.screen': (p: { known?: string; max?: number; by?: string }) => {
+      'pc.screen': (p: { known?: string; max?: number; wait?: number; by?: string }) => {
         remoteBy(p.by);
-        return pc.frame(p.known, maxWidth(p.max));
+        return pc.frame(p.known, maxWidth(p.max), waitTime(p.wait));
       },
       'pc.input': (p: ScreenInput & { by?: string }) => {
         remoteBy(p.by);

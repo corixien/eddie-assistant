@@ -17,7 +17,7 @@ import type { App } from './app.ts';
 import { parseWhen } from './agent/tools.ts';
 import type { Connection } from './hub.ts';
 import { PHONE_MODES } from './quiet.ts';
-import { maxWidth, screenInput } from '../../shared/screen.ts';
+import { maxWidth, screenInput, waitTime } from '../../shared/screen.ts';
 
 const AUTH_TIMEOUT = 8000;
 const MAX_FRAME = 24 * 1024 * 1024;
@@ -390,8 +390,9 @@ export class Api {
       'screen.frame': (p) => {
         const known = typeof p.known === 'string' ? p.known : undefined;
         const max = maxWidth(p.max);
+        const wait = waitTime(p.wait);
         watch(String(p.target));
-        return p.target === 'server' ? app.screen.frame(known, max) : screenPc(p.target).peer.request('pc.screen', { known, max, by: connection.name }, 20_000);
+        return p.target === 'server' ? app.screen.frame(known, max, wait) : screenPc(p.target).peer.request('pc.screen', { known, max, wait, by: connection.name }, 25_000);
       },
       'screen.input': (p) => {
         const input = screenInput(p);

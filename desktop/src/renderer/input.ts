@@ -129,7 +129,7 @@ export function glide(vx: number, vy: number, step: (dx: number, dy: number) => 
     step(vx * dt, vy * dt);
     frame = requestAnimationFrame(tick);
   };
-  if (Math.hypot(vx, vy) > 0.25) frame = requestAnimationFrame(tick);
+  if (Math.hypot(vx, vy) > 0.18) frame = requestAnimationFrame(tick);
   return () => cancelAnimationFrame(frame);
 }
 

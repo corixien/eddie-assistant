@@ -111,12 +111,88 @@ try {
 
   const picture = (await page.screenshot({ type: 'jpeg', quality: 50 })).toString('base64');
   pc.peer.handle('pc.screen', () => ({ data: picture, same: false, hash: 'bild', width: 1920, height: 1080, cursor: { fx: 0.5, fy: 0.5 } }));
-  pc.peer.handle('pc.input', (input) => (inputs.push(input), true));
+  pc.peer.handle('pc.input', (input) => (inputs.push(input), { typing: input.a === 'click' }));
   await go('remote');
-  await page.getByAltText('Ferner Bildschirm').tap({ position: { x: 40, y: 20 } });
+  await page.getByAltText('Ferner Bildschirm').waitFor();
+  await page.waitForTimeout(400);
+
+  // echte Finger: über die Entwicklerschnittstelle, damit Zeigerereignisse wie am Handy entstehen
+  const touch = await page.context().newCDPSession(page);
+  const fingers = (type, points) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  const swipe = async (from, to, steps = 8, pause = 16) => {
+    await fingers('touchStart', [from]);
+    for (let i = 1; i <= steps; i++) {
+      await page.waitForTimeout(pause);
+      await fingers('touchMove', [[from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps]]);
+    }
+    await fingers('touchEnd', []);
+  };
+  const stage = await page.locator('.remote-stage').boundingBox();
+  const mid = [stage.x + stage.width / 2, stage.y + stage.height / 2];
+  const of = (a) => inputs.filter((i) => i.a === a);
+
+  // wischen weit unter dem Bild: der Zeiger wandert, ein schneller Schubs gleitet nach
+  await swipe([mid[0] - 30, stage.y + stage.height * 0.7], [mid[0] + 15, stage.y + stage.height * 0.7], 5, 8);
+  await page.waitForTimeout(60);
+  const atRelease = of('move').at(-1).fx;
+  await page.waitForTimeout(900);
+  assert.ok(atRelease > 0.55, `der Zeiger ist gewandert (${atRelease})`);
+  assert.ok(of('move').at(-1).fx > atRelease + 0.02, `er gleitet nach (${atRelease} → ${of('move').at(-1).fx})`);
+  assert.equal(of('click').length, 0);
+
+  // tippen klickt dort, wo der Zeiger steht, nicht unter dem Finger; im Textfeld kommt die Tastatur
+  const at = of('move').at(-1);
+  await fingers('touchStart', [mid]);
+  await fingers('touchEnd', []);
+  await page.waitForTimeout(700);
+  assert.equal(of('click').length, 1);
+  assert.ok(Math.abs(of('click')[0].fx - at.fx) < 0.01, JSON.stringify(of('click')[0]));
+  assert.ok(native.some(([m, p]) => m === 'native.keyboard' && p.show === true), 'die Tastatur öffnet sich von selbst');
+  await page.keyboard.type('Hallo');
+  await page.keyboard.press('Backspace');
   await page.waitForTimeout(600);
+  assert.equal(of('type').map((i) => i.text).join(''), 'Hallo');
+  assert.equal(of('key').filter((i) => i.key === 'backspace').length, 1);
+
+  // zwei Finger: Rechtsklick; zweimal tippen: Doppelklick; tippen und ziehen: gedrückt ziehen
+  await fingers('touchStart', [mid, [mid[0] + 60, mid[1]]]);
+  await fingers('touchEnd', []);
+  await page.waitForTimeout(300);
+  assert.equal(of('right_click').length, 1);
+  for (let i = 0; i < 2; i++) {
+    await fingers('touchStart', [mid]);
+    await fingers('touchEnd', []);
+    await page.waitForTimeout(60);
+  }
+  await page.waitForTimeout(500);
+  assert.equal(of('double_click').length, 1);
+  assert.equal(of('click').length, 1, 'kein dritter Klick');
+  await fingers('touchStart', [mid]);
+  await fingers('touchEnd', []);
+  await page.waitForTimeout(60);
+  await swipe(mid, [mid[0] + 40, mid[1] + 30], 4, 30);
+  await page.waitForTimeout(600);
+  assert.equal(of('down').length, 1);
+  assert.equal(of('up').length, 1);
+
+  // zwei Finger wischen: scrollen
+  await fingers('touchStart', [mid, [mid[0] + 60, mid[1]]]);
+  for (let i = 1; i <= 5; i++) {
+    await page.waitForTimeout(20);
+    await fingers('touchMove', [[mid[0], mid[1] - i * 20], [mid[0] + 60, mid[1] - i * 20]]);
+  }
+  await fingers('touchEnd', []);
+  await page.waitForTimeout(900);
+  assert.ok(of('scroll').reduce((sum, i) => sum + i.amount, 0) > 1, 'nach unten gescrollt');
+
   await shot('Remote Control', '5-bildschirm');
-  assert.equal(inputs[0]?.a, 'click', JSON.stringify(inputs));
+  await page.getByRole('button', { name: 'Vollbild' }).tap();
+  await page.waitForTimeout(300);
+  assert.ok(native.some(([m, p]) => m === 'native.fullscreen' && p.on && p.landscape), 'Vollbild, quer');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await shot('Vollbild quer', '5a-vollbild');
+  await page.getByRole('button', { name: 'Vollbild beenden' }).tap();
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('tab', { name: 'Befehlszeile' }).tap();
   await page.getByLabel('Befehl').fill('echo vom-handy');
   await page.getByRole('button', { name: 'Ausführen' }).tap();

@@ -222,6 +222,7 @@ textarea.editor { flex: 1; min-height: 240px; resize: none; font-family: var(--o
 .screen > .elsewhere, .screen > .unzoom { position: absolute; left: 50%; bottom: var(--ob-3); translate: -50% 0; z-index: 2; max-width: 92%; box-shadow: 0 8px 24px var(--ob-shadow); animation: rise var(--ob-slow) var(--ob-ease-out); }
 .screen > .unzoom { bottom: auto; top: var(--ob-2); }
 .browser.full { background: var(--ob-bg-canvas); }
+body[data-platform="phone"] .remote .toolbar .seg button { padding-inline: var(--ob-2); }
 body[data-platform="phone"] .browser.full .toolbar { padding-block: 2px; }
 .keys { position: absolute; left: 0; bottom: 0; width: 2px; height: 2px; padding: 0; border: 0; opacity: 0; resize: none; }
 .screen:focus-within { box-shadow: inset 0 0 0 2px var(--ob-accent-soft); }
@@ -247,10 +248,18 @@ body[data-platform="phone"] .browser.full .toolbar { padding-block: 2px; }
 /* ---------- Bildschirm ---------- */
 .remote { display: flex; flex-direction: column; gap: var(--ob-2); min-height: 0; }
 .remote .toolbar { display: flex; align-items: center; gap: var(--ob-2); flex-wrap: wrap; }
-.remote-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; display: grid; place-items: center; container-type: size; border-radius: 14px; background: #000; }
-.remote-picture { position: relative; width: min(100cqw, calc(100cqh * var(--ratio))); transform-origin: 0 0; touch-action: none; cursor: crosshair; }
-.remote-picture img { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-drag: none; }
-.remote-cursor { position: absolute; width: 14px; height: 14px; margin: -7px; border-radius: 50%; border: 2px solid var(--ob-accent); box-shadow: 0 0 0 1px #0009; pointer-events: none; scale: calc(1 / var(--k)); }
+.remote-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 14px; background: #000; touch-action: none; }
+.remote-stage > .screen-wait { display: grid; place-items: center; height: 100%; }
+.remote-zoom { position: absolute; inset: 0; transform-origin: 0 0; }
+.remote-picture { position: absolute; cursor: none; }
+.remote-picture img { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.remote-cursor { position: absolute; width: 13px; height: 18px; margin: -1px; overflow: visible; fill: #fff; stroke: #000; stroke-width: 1.4; pointer-events: none; transform-origin: 1px 1px; scale: calc(1 / var(--k)); filter: drop-shadow(0 0 2px var(--ob-accent)); }
+.remote-stage .remote-hint { position: absolute; left: 50%; bottom: var(--ob-3); translate: -50% 0; width: max-content; max-width: 92%; height: auto; padding: var(--ob-2) var(--ob-3); white-space: normal; text-align: center; box-shadow: 0 8px 24px var(--ob-shadow); animation: rise var(--ob-slow) var(--ob-ease-out); }
+.remote.full { position: fixed; inset: 0; z-index: 20; gap: 0; background: #000; }
+.remote.full .remote-stage { border-radius: 0; }
+.remote.full .toolbar { padding: var(--ob-1) var(--ob-2); background: var(--ob-bg-canvas); }
+.remote.full .remote-keys { padding: var(--ob-1) var(--ob-2); background: var(--ob-bg-canvas); }
+.browser.full { position: fixed; inset: 0; z-index: 20; }
 .remote-keys { display: flex; gap: var(--ob-1); overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; flex: 0 0 auto; }
 .remote-keys .ob-btn { flex: 0 0 auto; }
 

@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { hostname } from 'node:os';
 import { desktopCapturer, screen, shell } from 'electron';
 import { parseKeys, toScreen } from '../../../shared/keys.ts';
-import type { Frame, ScreenInput } from '../../../shared/screen.ts';
+import { frameHash, sameImage, type Frame, type InputResult, type ScreenInput } from '../../../shared/screen.ts';
 
 export interface PcRequest {
   action: string;
@@ -27,12 +27,14 @@ export class PcControl {
   #waiting: ((line: string) => void)[] = [];
   #shot = { scale: 1, offsetX: 0, offsetY: 0, width: 0, height: 0 };
   #chain: Promise<unknown> = Promise.resolve();
+  /** letzte Eingabe aus der Fernsteuerung: danach wird dichter aufgenommen */
+  #activity = 0;
 
   constructor(script: string) {
     this.#script = script;
   }
 
-  async #input(command: Record<string, unknown>): Promise<void> {
+  async #input(command: Record<string, unknown>): Promise<{ typing?: boolean }> {
     if (process.platform !== 'win32') throw new Error('Maus und Tastatur gibt es nur unter Windows');
     if (!this.#helper || this.#helper.exitCode !== null) {
       const helper = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', this.#script], { windowsHide: true });
@@ -47,6 +49,7 @@ export class PcControl {
     this.#helper.stdin.write(`${JSON.stringify(command)}\n`);
     const result = JSON.parse(await answer);
     if (!result.ok) throw new Error(result.error);
+    return result;
   }
 
   #next(ms: number): Promise<string> {
@@ -77,33 +80,41 @@ export class PcControl {
     return { image: image.toJPEG(70).toString('base64'), mimeType: 'image/jpeg', text: `Bildschirm ${size.width}×${size.height}` };
   }
 
-  /** Ein Bild für die Fernsteuerung; lässt die Koordinaten von Eddies eigenem Bildschirmfoto unberührt. */
-  async frame(known: string | undefined, maxWidth: number): Promise<Frame> {
-    const { display, image } = await this.#capture(maxWidth);
-    const jpeg = image.toJPEG(55);
-    const hash = createHash('sha1').update(jpeg).digest('hex');
-    const at = screen.getCursorScreenPoint();
-    const same = hash === known;
-    return {
-      data: same ? null : jpeg.toString('base64'),
-      same,
-      hash,
-      ...image.getSize(),
-      cursor: { fx: (at.x - display.bounds.x) / display.bounds.width, fy: (at.y - display.bounds.y) / display.bounds.height },
-    };
+  /**
+   * Ein Bild für die Fernsteuerung; lässt die Koordinaten von Eddies eigenem Bildschirmfoto unberührt. Mit `wait`
+   * kommt die Antwort erst, wenn sich Bild oder Zeiger geändert haben.
+   */
+  async frame(known: string | undefined, maxWidth: number, wait = 0): Promise<Frame> {
+    const deadline = Date.now() + wait;
+    for (;;) {
+      const { display, image } = await this.#capture(maxWidth);
+      const jpeg = image.toJPEG(55);
+      const sum = createHash('sha1').update(jpeg).digest('hex');
+      const at = screen.getCursorScreenPoint();
+      const cursor = { fx: (at.x - display.bounds.x) / display.bounds.width, fy: (at.y - display.bounds.y) / display.bounds.height };
+      const hash = frameHash(sum, cursor);
+      const same = sameImage(known, sum);
+      if (hash !== known || Date.now() >= deadline) return { data: same ? null : jpeg.toString('base64'), same, hash, ...image.getSize(), cursor };
+      await new Promise((done) => setTimeout(done, Date.now() - this.#activity < 3000 ? 30 : 200));
+    }
   }
 
   /** Eine Eingabe aus der Fernsteuerung, der Reihe nach mit den anderen Aufträgen. */
-  remote(input: ScreenInput): Promise<true> {
+  remote(input: ScreenInput): Promise<InputResult> {
     const result = this.#chain.then(async () => {
-      if (input.a === 'drag') throw new Error('Ziehen geht unter Windows noch nicht.');
+      this.#activity = Date.now();
       const display = screen.getPrimaryDisplay();
       const at = input.fx === undefined ? {} : { x: Math.round(input.fx * (display.size.width * display.scaleFactor - 1)), y: Math.round(input.fy! * (display.size.height * display.scaleFactor - 1)) };
+      let typing = false;
       if (input.a === 'type') await this.#input({ a: 'type', text: input.text });
       else if (input.a === 'key') await this.#input({ a: 'key', keys: parseKeys(input.key!) });
-      else if (input.a === 'scroll') await this.#input({ a: 'scroll', amount: -input.amount! * 120, ...at });
-      else await this.#input({ a: input.a, ...at });
-      return true as const;
+      else if (input.a === 'scroll') await this.#input({ a: 'scroll', amount: Math.round(-(input.amount ?? 0) * 120), across: Math.round((input.across ?? 0) * 120), ...at });
+      else if (input.a === 'drag') {
+        const to = { x: Math.round(input.tx! * (display.size.width * display.scaleFactor - 1)), y: Math.round(input.ty! * (display.size.height * display.scaleFactor - 1)) };
+        await this.#input({ a: 'down', ...at });
+        await this.#input({ a: 'up', ...to });
+      } else typing = !!(await this.#input({ a: input.a, probe: input.a === 'click' || input.a === 'up', ...at })).typing;
+      return { typing };
     });
     this.#chain = result.catch(() => {});
     return result;
