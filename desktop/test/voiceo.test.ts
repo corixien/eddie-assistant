@@ -42,3 +42,16 @@ test('Fehler von Voiceo und ein fehlendes Voiceo werden gemeldet', async () => {
   await voiceo.close();
   await assert.rejects(createVoiceo(voiceo.base).dictate(), /Voiceo läuft nicht/);
 });
+
+test('mit „transcribe“ geht die eigene Aufnahme als WAV an Voiceo, ohne dessen Mikrofon', async () => {
+  const voiceo = await fake({ features: ['transcribe'] });
+  const client = createVoiceo(voiceo.base);
+  assert.equal(await client.engine(), 'transcribe');
+  assert.equal(await client.transcribe(new TextEncoder().encode('RIFF….WAVE')), 'Hallo Eddie');
+  assert.equal(voiceo.bodies.length, 1);
+  assert.match(voiceo.bodies[0]!, /^RIFF/);
+  await voiceo.close();
+  const old = await fake({});
+  assert.equal(await createVoiceo(old.base).engine(), 'voiceo');
+  await old.close();
+});

@@ -1,18 +1,22 @@
 /** Die große App: Seitenleiste und Ansichten; davor die Einrichtung. */
 import { useEffect, useState } from 'react';
-import { app, call, errorText, useAppState, useApprovals, useChat, useEvent, useServer, when, type AppState } from './api.ts';
+import { app, call, errorText, onPhone, useAppState, useApprovals, useChat, useEvent, useServer, when, type AppState } from './api.ts';
 import type { Status, Today } from '../../../shared/protocol.ts';
 import { Approvals, Composer, Eddie, Empty, Icon, IconButton, Messages } from './ui.tsx';
 import { Brain } from './brain.tsx';
-import { Vault } from './vault.tsx';
+import { BrowserView } from './browser.tsx';
 import { Logs, Server, Settings } from './admin.tsx';
+import { Sources } from './sources.tsx';
+import { ScreenView } from './screen.tsx';
 
 const VIEWS = [
   ['today', 'today', 'Heute'],
   ['chat', 'chat', 'Chat'],
   ['brain', 'brain', 'Gehirn'],
-  ['vault', 'shield', 'Browser & Tresor'],
+  ['browser', 'globe', 'Browser'],
+  ['sources', 'bell', 'Quellen'],
   ['logs', 'clock', 'Protokoll'],
+  ['screen', 'monitor', 'Bildschirm'],
   ['server', 'terminal', 'Server'],
   ['settings', 'gear', 'Einstellungen'],
 ] as const;
@@ -26,6 +30,8 @@ export function App() {
   const approvals = useApprovals();
   useEvent('navigate', setView);
   if (!state) return null;
+  // am Handy ist der Chat die eigene Ansicht der App
+  const views = onPhone() ? VIEWS.filter(([id]) => id !== 'chat') : VIEWS;
   if (state.mode === 'unset' || state.connection === 'rejected') return <Setup state={state} />;
 
   return (
@@ -38,7 +44,7 @@ export function App() {
       </div>
       <div className="frame">
         <nav className="nav" aria-label="Bereiche">
-          {VIEWS.map(([id, icon, label]) => (
+          {views.map(([id, icon, label]) => (
             <button key={id} className="nav-item" aria-current={view === id ? 'page' : undefined} onClick={() => setView(id)}>
               <Icon name={icon} />
               <span>{label}</span>
@@ -47,11 +53,13 @@ export function App() {
           ))}
         </nav>
         <main className="content" key={view}>
-          {view === 'today' && <TodayView goChat={() => setView('chat')} />}
+          {view === 'today' && <TodayView goChat={() => (onPhone() ? void app('native.chat') : setView('chat'))} />}
           {view === 'chat' && <ChatView />}
           {view === 'brain' && <Brain />}
-          {view === 'vault' && <Vault />}
+          {view === 'browser' && <BrowserView />}
+          {view === 'sources' && <Sources />}
           {view === 'logs' && <Logs />}
+          {view === 'screen' && <ScreenView />}
           {view === 'server' && <Server />}
           {view === 'settings' && <Settings state={state} />}
         </main>
@@ -185,7 +193,7 @@ function TodayView({ goChat }: { goChat(): void }) {
       <section>
         <h2>Neuigkeiten</h2>
         {d && !d.items.length ? (
-          <p className="ob-muted">Nichts Offenes. Quellen wie Schule, Mail oder Kalender richtest du unter Einstellungen ein.</p>
+          <p className="ob-muted">Nichts Offenes. Schule, Mail oder Kalender richtest du unter Quellen ein.</p>
         ) : (
           <div className="list">
             {d?.items.map((i) => (

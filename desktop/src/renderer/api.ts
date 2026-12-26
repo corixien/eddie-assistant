@@ -1,10 +1,14 @@
 /** Zugriff auf den Hauptprozess und gemeinsame React-Haken. */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Avatar } from '../../../shared/avatar.ts';
 import type { Approval, ChatMessage } from '../../../shared/protocol.ts';
 
 declare global {
   interface Window {
     eddie: {
+      /** am Handy: dieselbe Oberfläche in der App, ohne Electron */
+      platform?: 'phone';
+      theme?: 'light' | 'dark';
       call<T = any>(method: string, params?: unknown): Promise<T>;
       app<T = any>(action: string, params?: unknown): Promise<T>;
       on(listener: (name: string, data: any) => void): () => void;
@@ -13,6 +17,7 @@ declare global {
   }
 }
 
+export const onPhone = () => window.eddie.platform === 'phone';
 export const call = <T = any,>(method: string, params?: unknown) => window.eddie.call<T>(method, params);
 export const app = <T = any,>(action: string, params?: unknown) => window.eddie.app<T>(action, params);
 
@@ -30,6 +35,7 @@ export interface AppState {
   backupCopy: boolean;
   lastBackup: number;
   localModel: string;
+  avatar: Avatar;
   dockVisible: boolean;
   hosting: { running: boolean; error: string | null };
   lan: boolean;

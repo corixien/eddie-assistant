@@ -4,8 +4,11 @@ import { hostname } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, Notification, powerMonitor, safeStorage, screen, session, shell, Tray, type IpcMainInvokeEvent } from 'electron';
+import { normalizeAvatar } from '../../../shared/avatar.ts';
 import { Connection, normalizeUrl, pairDevice, parsePairLink, type ConnectionState } from './connection.ts';
+import { bitmapAvatar } from './icon.ts';
 import { PcControl, type PcRequest } from './pc-control.ts';
+import { maxWidth, screenInput, type ScreenInput } from '../../../shared/screen.ts';
 import { claudeExecutable, home, ServerHost, serverSettings } from './server-host.ts';
 import { Store, type DesktopSettings } from './store.ts';
 import { createVoiceo } from './voiceo.ts';
@@ -13,7 +16,6 @@ import { createVoiceo } from './voiceo.ts';
 const dist = dirname(fileURLToPath(import.meta.url));
 const assets = join(dist, '..', 'assets');
 const page = pathToFileURL(join(dist, 'renderer', 'index.html')).href;
-const DOCK = 76;
 
 /** Für Tests: anderer Ordner, damit nichts Echtes angefasst wird */
 if (process.env.EDDIE_DESKTOP_DATA) app.setPath('userData', process.env.EDDIE_DESKTOP_DATA);
@@ -26,7 +28,6 @@ let pc: PcControl;
 let host: ServerHost;
 let tray: Tray | null = null;
 let dock: BrowserWindow | null = null;
-let chat: BrowserWindow | null = null;
 let main: BrowserWindow | null = null;
 let approve: BrowserWindow | null = null;
 let state: ConnectionState = 'offline';
@@ -37,7 +38,7 @@ let local: import('./local-claude.ts').LocalClaude | null = null;
 const localApprovals = new Map<string, { title: string; detail: string; resolve: (ok: boolean) => void }>();
 let serverApprovals: { id: string; title: string; detail: string; canRemember: boolean }[] = [];
 
-const windows = () => [dock, chat, main, approve].filter((w): w is BrowserWindow => !!w && !w.isDestroyed());
+const windows = () => [dock, main, approve].filter((w): w is BrowserWindow => !!w && !w.isDestroyed());
 const send = (name: string, data?: unknown) => {
   for (const w of windows()) w.webContents.send('eddie:event', name, data);
 };
@@ -55,6 +56,7 @@ function publicState() {
     backupCopy: s.backupCopy,
     lastBackup: s.lastBackup,
     localModel: s.localModel,
+    avatar: s.avatar,
     dockVisible: s.dock.visible,
     hosting: { running: host.running, error: host.error },
     lan: serverSettings().host === '0.0.0.0',
@@ -68,11 +70,16 @@ const pendingApprovals = () => [
   ...[...localApprovals].map(([id, a]) => ({ id, title: a.title, detail: a.detail, canRemember: false, local: true })),
 ];
 
+/** Eddies Figur als Symbol für Infobereich, Fenster und Meldungen. */
+function figure(size: number) {
+  return nativeImage.createFromBitmap(bitmapAvatar(store.value.avatar, size), { width: size, height: size });
+}
+
 function createWindow(view: string, options: Electron.BrowserWindowConstructorOptions): BrowserWindow {
   const win = new BrowserWindow({
     show: false,
     backgroundColor: options.transparent ? '#00000000' : nativeTheme.shouldUseDarkColors ? '#0a0a0b' : '#f5f5f6',
-    icon: join(assets, 'icon.png'),
+    icon: figure(64),
     ...options,
     webPreferences: { preload: join(dist, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
   });
@@ -86,63 +93,71 @@ function createWindow(view: string, options: Electron.BrowserWindowConstructorOp
   return win;
 }
 
-/* ---------- Figur am Rand ---------- */
+/* ---------- Dock an der Kante ---------- */
 
-function dockBounds() {
+const DOCK_WIDTH = 440;
+const DOCK_HEIGHT = 690;
+let chatOpen = false;
+
+const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b);
+
+/** Ein Fenster fester Größe an der Kante; `tab` ist die Höhe des Reiters darin. */
+function dockLayout() {
   const area = screen.getPrimaryDisplay().workArea;
   const { edge, y } = store.value.dock;
-  const top = Math.min(Math.max(y ?? area.y + Math.round(area.height * 0.42), area.y), area.y + area.height - DOCK);
-  return { x: edge === 'left' ? area.x : area.x + area.width - DOCK, y: top, width: DOCK, height: DOCK };
+  const width = Math.min(DOCK_WIDTH, area.width);
+  const height = Math.min(DOCK_HEIGHT, area.height);
+  const center = clamp(y ?? area.y + Math.round(area.height * 0.45), area.y + 80, area.y + area.height - 80);
+  const top = clamp(Math.round(center - height / 2), area.y, area.y + area.height - height);
+  return { edge, tab: center - top, bounds: { x: edge === 'left' ? area.x : area.x + area.width - width, y: top, width, height } };
+}
+
+function placeDock(): void {
+  if (!dock || dock.isDestroyed()) return;
+  const layout = dockLayout();
+  dock.setBounds(layout.bounds);
+  dock.webContents.send('eddie:event', 'dock', { edge: layout.edge, tab: layout.tab });
 }
 
 function createDock(): void {
-  dock = createWindow('dock', { ...dockBounds(), frame: false, transparent: true, resizable: false, movable: false, skipTaskbar: true, alwaysOnTop: true, focusable: false, hasShadow: false, maximizable: false, fullscreenable: false, title: 'Eddie' });
+  dock = createWindow('dock', { ...dockLayout().bounds, frame: false, transparent: true, resizable: false, movable: false, skipTaskbar: true, alwaysOnTop: true, hasShadow: false, maximizable: false, minimizable: false, fullscreenable: false, title: 'Eddie' });
   dock.setAlwaysOnTop(true, 'screen-saver');
+  // alles außerhalb der Form lässt Klicks durch; das Fenster meldet trotzdem die Mausbewegung
+  dock.setIgnoreMouseEvents(true, { forward: true });
+  dock.on('blur', () => {
+    // Beim Diktieren oder angeheftet bleibt der Chat offen
+    if (chatOpen && !store.value.pinned && !dictating) toggleChat(false);
+  });
+  dock.on('close', (event) => {
+    if (!quitting) {
+      event.preventDefault();
+      toggleChat(false);
+    }
+  });
   dock.once('ready-to-show', () => store.value.dock.visible && dock?.showInactive());
 }
 
-function placeChat(): void {
-  if (!chat) return;
-  const area = screen.getPrimaryDisplay().workArea;
-  const d = dockBounds();
-  const [width, height] = [384, Math.min(600, area.height - 16)];
-  const x = store.value.dock.edge === 'left' ? d.x + DOCK + 4 : d.x - width - 4;
-  const y = Math.min(Math.max(d.y + DOCK / 2 - height / 2, area.y + 8), area.y + area.height - height - 8);
-  chat.setBounds({ x: Math.round(x), y: Math.round(y), width, height });
-}
-
-function toggleChat(open?: boolean): void {
-  if (!chat || chat.isDestroyed()) {
-    chat = createWindow('chat', { width: 384, height: 600, frame: false, resizable: false, skipTaskbar: true, alwaysOnTop: true, title: 'Eddie Chat', roundedCorners: true });
-    chat.on('blur', () => {
-      // Beim Diktieren oder angeheftet bleibt der Chat offen
-      if (!store.value.pinned && !dictating) chat?.hide();
-    });
-    chat.on('close', (event) => {
-      if (!quitting) {
-        event.preventDefault();
-        chat?.hide();
-      }
-    });
-    chat.once('ready-to-show', () => {
-      placeChat();
-      if (open !== false) chat?.show();
-    });
-    return;
+function toggleChat(open = !chatOpen): void {
+  if (!dock || dock.isDestroyed()) return;
+  const was = chatOpen;
+  chatOpen = open;
+  dock.webContents.send('eddie:event', 'dock.open', { open });
+  if (open) {
+    dock.show();
+    dock.focus();
+    dock.webContents.send('eddie:event', 'focus-input');
+  } else if (was) {
+    // Fokus zurück an das Programm davor, danach die ausgeblendete Figur verstecken
+    dock.blur();
+    if (!store.value.dock.visible) setTimeout(() => !chatOpen && dock?.hide(), 450);
   }
-  const show = open ?? !chat.isVisible();
-  if (show) {
-    placeChat();
-    chat.show();
-    chat.focus();
-  } else chat.hide();
 }
 
 /** Farben der Fensterknöpfe passend zum hellen oder dunklen Windows */
 const overlay = () => (nativeTheme.shouldUseDarkColors ? { color: '#040405', symbolColor: '#d2d2d5', height: 36 } : { color: '#ececee', symbolColor: '#2a2a2e', height: 36 });
 
 function openMain(view?: string): void {
-  chat?.hide();
+  toggleChat(false);
   if (!main || main.isDestroyed()) {
     main = createWindow('app', { width: 1120, height: 740, minWidth: 760, minHeight: 520, title: 'Eddie', titleBarStyle: 'hidden', titleBarOverlay: overlay() });
     main.once('ready-to-show', () => {
@@ -163,7 +178,7 @@ function showApprovals(): void {
     return;
   }
   // wer gerade im Chat oder in der App ist, sieht die Rückfrage dort
-  if (chat?.isFocused() || main?.isFocused()) return;
+  if (chatOpen || main?.isFocused()) return;
   if (!approve || approve.isDestroyed()) {
     const area = screen.getPrimaryDisplay().workArea;
     approve = createWindow('approve', { width: 400, height: 300, x: area.x + area.width - 416, y: area.y + area.height - 316, frame: false, resizable: false, skipTaskbar: true, alwaysOnTop: true, title: 'Eddie fragt' });
@@ -174,7 +189,7 @@ function showApprovals(): void {
 
 function notify(title: string, body: string, onClick: () => void = () => toggleChat(true)): void {
   if (!Notification.isSupported()) return;
-  const n = new Notification({ title, body: body.slice(0, 240), icon: join(assets, 'icon.png') });
+  const n = new Notification({ title, body: body.slice(0, 240), icon: figure(128) });
   n.on('click', onClick);
   n.show();
 }
@@ -187,6 +202,14 @@ function disconnect(): void {
   connection = null;
   state = 'offline';
   serverApprovals = [];
+}
+
+let remoteSeen = 0;
+/** Sagt am PC Bescheid, wenn jemand von außen zuschaut, und prüft den Schalter „PC bedienen“. */
+function remoteBy(name = 'Ein Gerät'): void {
+  if (!store.value.allowControl) throw new Error('Die PC-Bedienung ist auf diesem PC abgeschaltet');
+  if (Date.now() - remoteSeen > 5 * 60_000) notify('Fernsteuerung', `${name} sieht gerade deinen Bildschirm.`, () => openMain());
+  remoteSeen = Date.now();
 }
 
 function connect(): void {
@@ -203,6 +226,15 @@ function connect(): void {
         if (!store.value.allowControl) throw new Error('Die PC-Bedienung ist auf diesem PC abgeschaltet');
         send('working', request.action);
         return pc.run(request);
+      },
+      // Fernsteuerung durch den Menschen (Handy oder anderer PC)
+      'pc.screen': (p: { known?: string; max?: number; by?: string }) => {
+        remoteBy(p.by);
+        return pc.frame(p.known, maxWidth(p.max));
+      },
+      'pc.input': (p: ScreenInput & { by?: string }) => {
+        remoteBy(p.by);
+        return pc.remote(screenInput(p));
       },
     },
   });
@@ -250,14 +282,20 @@ async function copyBackup(): Promise<void> {
 }
 
 function onEvent(name: string, data: any): void {
+  if (name === 'avatar') {
+    store.save({ avatar: normalizeAvatar(data) });
+    tray?.setImage(figure(32));
+    for (const w of windows()) w.setIcon(figure(64));
+    return pushState();
+  }
   send(name, data);
   if (name === 'notify') notify(data.title, data.text);
-  else if (name === 'chat.message' && data.role !== 'user' && !chat?.isVisible() && !main?.isFocused()) notify('Eddie', data.text);
+  else if (name === 'chat.message' && data.role !== 'user' && !chatOpen && !main?.isFocused()) notify('Eddie', data.text);
   else if (name === 'approval.new') {
     serverApprovals = [...serverApprovals.filter((a) => a.id !== data.id), data];
     send('approvals', pendingApprovals());
     showApprovals();
-    if (!chat?.isFocused() && !main?.isFocused()) notify('Eddie fragt', data.title, () => showApprovals());
+    if (!chatOpen && !main?.isFocused()) notify('Eddie fragt', data.title, () => showApprovals());
   } else if (name === 'approval.resolved') {
     serverApprovals = serverApprovals.filter((a) => a.id !== data.id);
     send('approvals', pendingApprovals());
@@ -341,7 +379,7 @@ const actions: Record<string, Action> = {
     if (typeof p.dockVisible === 'boolean') {
       patch.dock = { ...store.value.dock, visible: p.dockVisible };
       if (p.dockVisible) dock?.showInactive();
-      else dock?.hide();
+      else if (!chatOpen) dock?.hide();
     }
     store.save(patch);
     if ('autostart' in patch && app.isPackaged) app.setLoginItemSettings({ openAtLogin: patch.autostart!, args: ['--hidden'] });
@@ -349,43 +387,51 @@ const actions: Record<string, Action> = {
     pushState();
   },
   'chat.toggle': () => toggleChat(),
-  'chat.close': () => chat?.hide(),
+  'chat.close': () => toggleChat(false),
   'app.open': (p) => openMain(p?.view),
   'approve.close': () => approve?.hide(),
+  'dock.layout': () => {
+    const { edge, tab } = dockLayout();
+    return { edge, tab };
+  },
+  'dock.ignore': (p) => dock?.setIgnoreMouseEvents(p.ignore === true, { forward: true }),
   'dock.dragStart': () => {
     if (!dock) return;
     const start = screen.getCursorScreenPoint();
-    const [x, y] = dock.getPosition();
+    const from = dock.getBounds();
     if (dragTimer) clearInterval(dragTimer);
     dragTimer = setInterval(() => {
       const now = screen.getCursorScreenPoint();
-      dock?.setBounds({ x: x! + now.x - start.x, y: y! + now.y - start.y, width: DOCK, height: DOCK });
+      dock?.setBounds({ ...from, x: from.x + now.x - start.x, y: from.y + now.y - start.y });
     }, 16);
   },
   'dock.drop': () => {
     if (!dragTimer || !dock) return;
     clearInterval(dragTimer);
     dragTimer = null;
-    const bounds = dock.getBounds();
+    const cursor = screen.getCursorScreenPoint();
     const area = screen.getPrimaryDisplay().workArea;
-    const edge = bounds.x + DOCK / 2 < area.x + area.width / 2 ? 'left' : 'right';
-    store.save({ dock: { ...store.value.dock, edge, y: bounds.y } });
-    dock.setBounds(dockBounds());
-    send('dock', edge);
+    store.save({ dock: { ...store.value.dock, edge: cursor.x < area.x + area.width / 2 ? 'left' : 'right', y: cursor.y } });
+    placeDock();
   },
-  'dock.edge': () => store.value.dock.edge,
-  // kommt erst zurück, wenn das Diktat endet; so lange bleibt der kleine Chat offen
-  dictate: async (_p, event) => {
+  // während des Diktats bleibt der kleine Chat offen, auch kurz danach (Voiceo kann den Fokus nehmen)
+  dictating: (p) => {
     clearTimeout(dictationOver);
-    dictating = true;
+    if (p.on) dictating = true;
+    else dictationOver = setTimeout(() => (dictating = false), 1500);
+  },
+  'dictate.engine': () => voiceo.engine(),
+  transcribe: (p) => {
+    if (!(p.wav instanceof Uint8Array) || p.wav.length > 10 * 1024 * 1024) throw new Error('Die Aufnahme ist zu lang.');
+    return voiceo.transcribe(p.wav);
+  },
+  // nur für ältere Voiceo-Versionen: sie nehmen selbst auf; kommt erst zurück, wenn das Diktat endet
+  dictate: (_p, event) => {
     BrowserWindow.fromWebContents(event.sender)?.focus();
-    try {
-      return await voiceo.dictate();
-    } finally {
-      dictationOver = setTimeout(() => (dictating = false), 4000);
-    }
+    return voiceo.dictate();
   },
   'dictate.stop': () => voiceo.stop(),
+  'dictate.cancel': () => voiceo.cancel(),
   'local.send': async (p) => {
     const { LocalClaude } = await import('./local-claude.ts');
     local ??= new LocalClaude();
@@ -447,7 +493,11 @@ app.on('before-quit', (event) => {
 });
 
 void app.whenReady().then(async () => {
-  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+  // nur das Mikrofon, und nur für Eddies eigene Fenster (Diktat)
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback, details) => {
+    const types = (details as Electron.MediaAccessPermissionRequest).mediaTypes ?? [];
+    callback(permission === 'media' && types.length === 1 && types[0] === 'audio' && details.requestingUrl.startsWith(page));
+  });
   store = new Store(join(app.getPath('userData'), 'desktop.json'), {
     isAvailable: () => safeStorage.isEncryptionAvailable(),
     encrypt: (text) => safeStorage.encryptString(text).toString('base64'),
@@ -456,7 +506,7 @@ void app.whenReady().then(async () => {
   host = new ServerHost(dist);
   pc = new PcControl(join(dist, 'input.ps1'));
 
-  tray = new Tray(nativeImage.createFromPath(join(assets, 'tray.png')));
+  tray = new Tray(figure(32));
   tray.setToolTip('Eddie');
   tray.setContextMenu(
     Menu.buildFromTemplate([
@@ -471,7 +521,7 @@ void app.whenReady().then(async () => {
 
   createDock();
   nativeTheme.on('updated', () => main?.setTitleBarOverlay(overlay()));
-  screen.on('display-metrics-changed', () => dock?.setBounds(dockBounds()));
+  screen.on('display-metrics-changed', placeDock);
   powerMonitor.on('unlock-screen', () => void connection?.call('presence').catch(() => {}));
   globalShortcut.register('Control+Alt+E', () => toggleChat());
 

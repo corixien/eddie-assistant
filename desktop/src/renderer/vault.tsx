@@ -1,10 +1,10 @@
-/** Tresor verwalten und Eddies Browser fernsteuern (z. B. für QR-Anmeldungen). */
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+/** Der Tresor: Zugänge, die Eddie einsetzen, aber nie lesen kann. */
+import { useEffect, useState, type FormEvent } from 'react';
 import { call, errorText, useServer } from './api.ts';
 import { fingerprint, seal } from './seal.ts';
-import { Empty, Icon, IconButton } from './ui.tsx';
+import { Icon, IconButton } from './ui.tsx';
 
-interface VaultStatus {
+export interface VaultStatus {
   initialized: boolean;
   locked: boolean;
   publicKey: string;
@@ -18,7 +18,7 @@ interface Entry {
 }
 
 /** Der erste gesehene Schlüssel wird gemerkt; ändert er sich, warnt die App. */
-function usePinnedKey(key: string | undefined) {
+export function usePinnedKey(key: string | undefined) {
   const [print, setPrint] = useState<{ value: string; changed: boolean } | null>(null);
   useEffect(() => {
     if (!key) return;
@@ -31,42 +31,32 @@ function usePinnedKey(key: string | undefined) {
   return print;
 }
 
-export function Vault() {
-  const status = useServer<VaultStatus>('vault.status');
-  const entries = useServer<Entry[]>('vault.list');
-  const key = usePinnedKey(status.data?.publicKey);
+/** Die gespeicherten Zugänge: ansehen, von Hand ergänzen, löschen, sperren. */
+export function VaultPanel({ status: s, reload }: { status: VaultStatus; reload(): void }) {
+  const entries = useServer<Entry[]>('vault.list', undefined, ['vault']);
+  const key = usePinnedKey(s.publicKey);
   const [error, setError] = useState<string | null>(null);
-  const s = status.data;
 
-  if (status.error) {
-    return (
-      <Empty title="Tresor und Browser sind nicht erreichbar">
-        {status.error}
-      </Empty>
-    );
-  }
-  if (!s) return null;
-
-  const reload = () => (void status.reload(), void entries.reload());
+  const done = () => (reload(), void entries.reload());
   const act = async (method: string, payload: Record<string, unknown>) => {
     if (key?.changed) throw new Error('Der Schlüssel des Tresors hat sich geändert. Prüfe den Server, bevor du Passwörter eingibst.');
     setError(null);
     await call(method, { sealed: await seal(s.publicKey, payload) });
-    reload();
+    done();
   };
   const guard = (task: Promise<unknown>) => task.catch((e) => setError(errorText(e)));
 
   return (
-    <div className="column wide">
-      <header className="view-head">
-        <h1>Browser & Tresor</h1>
+    <div className="form">
+      <div className="view-head">
+        <h2>Gespeicherte Zugänge</h2>
         {s.initialized && !s.locked && (
-          <button className="ob-btn" data-size="sm" onClick={() => void guard(call('vault.lock').then(reload))}>
+          <button className="ob-btn" data-size="sm" onClick={() => void guard(call('vault.lock').then(done))}>
             <Icon name="lock" />
             Sperren
           </button>
         )}
-      </header>
+      </div>
       {key?.changed && (
         <p className="note danger">
           Der Schlüssel des Tresors ist ein anderer als beim ersten Mal ({key.value}). Wenn du den Server nicht neu eingerichtet hast, gib nichts ein.{' '}
@@ -83,7 +73,6 @@ export function Vault() {
       ) : (
         <Entries entries={entries.data ?? []} act={act} onError={setError} />
       )}
-      {s.browser ? <RemoteBrowser publicKey={s.publicKey} blocked={!!key?.changed} /> : <p className="ob-muted">Auf dem Server wurde kein Chromium gefunden.</p>}
       {key && <p className="ob-muted small">Fingerabdruck des Tresors: {key.value}</p>}
     </div>
   );
@@ -151,13 +140,6 @@ function Entries({ entries, act, onError }: { entries: Entry[]; act(method: stri
 
   return (
     <section>
-      <div className="view-head">
-        <h2>Zugänge</h2>
-        <button className="ob-btn" data-size="sm" onClick={() => setForm({})}>
-          <Icon name="plus" />
-          Zugang
-        </button>
-      </div>
       <p className="ob-muted small">Eddie kann diese Zugänge auf der passenden Seite einsetzen, die Passwörter aber nie lesen. Keine Bank- oder Bezahlkonten eintragen.</p>
       <div className="list">
         {!entries.length && <p className="ob-muted">Noch keine Zugänge.</p>}
@@ -175,6 +157,12 @@ function Entries({ entries, act, onError }: { entries: Entry[]; act(method: stri
           </div>
         ))}
       </div>
+      {!form && (
+        <button className="ob-btn" data-size="sm" onClick={() => setForm({})}>
+          <Icon name="plus" />
+          Zugang von Hand
+        </button>
+      )}
       {form && (
         <form className="ob-card form" onSubmit={(e) => void submit(e)}>
           <h3>{form.id ? 'Zugang ändern' : 'Neuer Zugang'}</h3>
@@ -215,116 +203,6 @@ function Entries({ entries, act, onError }: { entries: Entry[]; act(method: stri
             </button>
           </div>
         </form>
-      )}
-    </section>
-  );
-}
-
-interface View {
-  data: string | null;
-  width: number;
-  height: number;
-  url: string;
-  tabs: { title: string; url: string; active: boolean }[];
-}
-
-function RemoteBrowser({ publicKey, blocked }: { publicKey: string; blocked: boolean }) {
-  const [on, setOn] = useState(false);
-  const [view, setView] = useState<View | null>(null);
-  const [url, setUrl] = useState('');
-  const [text, setText] = useState('');
-  const [secret, setSecret] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const busy = useRef(false);
-
-  const refresh = async () => {
-    if (busy.current) return;
-    busy.current = true;
-    try {
-      setView(await call<View>('browser.view'));
-      setError(null);
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      busy.current = false;
-    }
-  };
-  useEffect(() => {
-    if (!on) return;
-    void refresh();
-    const t = setInterval(refresh, 1500);
-    return () => clearInterval(t);
-  }, [on]);
-
-  const act = (method: string, params: unknown) => call(method, params).then(refresh, (e) => setError(errorText(e)));
-
-  return (
-    <section>
-      <div className="view-head">
-        <h2>Eddies Browser</h2>
-        <button className="ob-btn" data-size="sm" onClick={() => setOn(!on)}>
-          <Icon name="globe" />
-          {on ? 'Ausblenden' : 'Ansehen und steuern'}
-        </button>
-      </div>
-      {on && (
-        <>
-          <form
-            className="row"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void act('browser.open', { url, newTab: false });
-            }}
-          >
-            <IconButton icon="back" label="Zurück" onClick={() => void act('browser.back', {})} />
-            <input className="ob-input grow" placeholder="Adresse, z. B. web.whatsapp.com" value={url} onChange={(e) => setUrl(e.target.value)} />
-            <button className="ob-btn" disabled={!url.trim()}>
-              Öffnen
-            </button>
-          </form>
-          {view && view.tabs.length > 1 && (
-            <div className="chips">
-              {view.tabs.map((t, i) => (
-                <button key={i} className={`chip ${t.active ? 'active' : ''}`} onClick={() => void act('browser.tab', { tab: i })}>
-                  {t.title || t.url}
-                </button>
-              ))}
-            </div>
-          )}
-          {error && <p className="note danger">{error}</p>}
-          {view?.data ? (
-            <img
-              className="remote"
-              src={`data:image/jpeg;base64,${view.data}`}
-              alt={`Bildschirm von Eddies Browser: ${view.url}`}
-              onClick={(e) => {
-                const r = e.currentTarget.getBoundingClientRect();
-                void act('browser.pointer', { x: ((e.clientX - r.left) / r.width) * view.width, y: ((e.clientY - r.top) / r.height) * view.height });
-              }}
-              onWheel={(e) => void act('browser.pointer', { scroll: e.deltaY })}
-            />
-          ) : (
-            <p className="ob-muted">Noch keine Seite offen.</p>
-          )}
-          <form
-            className="row"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (blocked) return;
-              await act('browser.userType', { sealed: await seal(publicKey, { text }) });
-              setText('');
-            }}
-          >
-            <input className="ob-input grow" type={secret ? 'password' : 'text'} autoComplete="off" placeholder="Text in das angeklickte Feld tippen (verschlüsselt)" value={text} onChange={(e) => setText(e.target.value)} />
-            <IconButton icon="lock" label={secret ? 'Text anzeigen' : 'Text verbergen'} pressed={secret} onClick={() => setSecret(!secret)} />
-            <button className="ob-btn" disabled={!text || blocked}>
-              Tippen
-            </button>
-            <button type="button" className="ob-btn" onClick={() => void act('browser.userKey', { key: 'Enter' })}>
-              Enter
-            </button>
-          </form>
-        </>
       )}
     </section>
   );

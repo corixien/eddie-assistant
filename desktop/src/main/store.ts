@@ -1,6 +1,7 @@
 /** Einstellungen der PC-App. Das Zugangstoken liegt mit Windows verschlüsselt (safeStorage). */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { DEFAULT_AVATAR, normalizeAvatar, type Avatar } from '../../../shared/avatar.ts';
 
 export interface DesktopSettings {
   mode: 'unset' | 'remote' | 'local';
@@ -15,6 +16,8 @@ export interface DesktopSettings {
   backupCopy: boolean;
   lastBackup: number;
   localModel: string;
+  /** zuletzt vom Server gemeldet, damit die Figur sofort richtig aussieht */
+  avatar: Avatar;
 }
 
 export interface Crypter {
@@ -35,6 +38,7 @@ const DEFAULTS: DesktopSettings = {
   backupCopy: true,
   lastBackup: 0,
   localModel: 'claude-haiku-5-5',
+  avatar: DEFAULT_AVATAR,
 };
 
 export class Store {
@@ -53,7 +57,7 @@ export class Store {
         saved = {};
       }
     }
-    this.value = { ...DEFAULTS, ...saved, dock: { ...DEFAULTS.dock, ...saved.dock } };
+    this.value = { ...DEFAULTS, ...saved, dock: { ...DEFAULTS.dock, ...saved.dock }, avatar: normalizeAvatar(saved.avatar) };
     if (this.value.token) {
       try {
         this.value.token = crypter.decrypt(this.value.token);

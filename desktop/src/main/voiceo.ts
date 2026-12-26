@@ -22,15 +22,31 @@ export function createVoiceo(base = 'http://127.0.0.1:17431', timeout = 5000, di
     }
   };
 
+  const features = async (): Promise<string[]> => {
+    const status = await call('/v1/status', {}, timeout);
+    return Array.isArray(status.features) ? status.features.map(String) : [];
+  };
+
   return {
+    /** 'transcribe': Eddie nimmt selbst auf und Voiceo schreibt nur ab. 'voiceo': Voiceo nimmt auf. */
+    async engine(): Promise<'transcribe' | 'voiceo'> {
+      return (await features()).includes('transcribe') ? 'transcribe' : 'voiceo';
+    },
+    /** WAV (16 kHz, mono, 16 Bit) durch Voiceos Modell, Nachbearbeitung und Wörterbuch. */
+    async transcribe(wav: Uint8Array): Promise<string> {
+      const result = await call('/v1/transcribe', { method: 'POST', headers: { 'content-type': 'audio/wav' }, body: new Uint8Array(wav) }, dictateTimeout);
+      if (result.ok !== true) throw new Error(String(result.error || 'Voiceo konnte das nicht abschreiben.'));
+      return String(result.text ?? '');
+    },
     async dictate(): Promise<Dictation> {
-      const status = await call('/v1/status', {}, timeout);
       // ohne dieses Merkmal ignoriert Voiceo den Body und tippt trotzdem
-      const quiet = Array.isArray(status.features) && status.features.includes('insert');
+      const quiet = (await features()).includes('insert');
       const result = await call('/v1/dictate', { method: 'POST', body: quiet ? JSON.stringify({ insert: false }) : null }, dictateTimeout);
       if (result.ok === false) throw new Error(String(result.error || 'Voiceo konnte nichts aufnehmen.'));
       return { text: String(result.text ?? ''), typed: !quiet };
     },
     stop: () => call('/v1/stop', { method: 'POST' }, timeout),
+    /** Verwerfen; ältere Versionen kennen nur Beenden. */
+    cancel: async () => call((await features()).includes('cancel') ? '/v1/cancel' : '/v1/stop', { method: 'POST' }, timeout),
   };
 }

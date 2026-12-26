@@ -113,9 +113,10 @@ export class Connection extends EventEmitter {
 
     ws.on('open', async () => {
       try {
-        await peer.request('hello', { token: this.#options.token, capabilities: this.#options.capabilities() }, 15_000);
+        const hello = await peer.request<{ avatar?: unknown }>('hello', { token: this.#options.token, capabilities: this.#options.capabilities() }, 15_000);
         this.#delay = 1000;
         this.#set('online');
+        if (hello.avatar) this.emit('event', 'avatar', hello.avatar);
         this.#alive = setInterval(() => {
           if (Date.now() - heard > 75_000) ws.terminate();
         }, 15_000);

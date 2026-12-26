@@ -157,7 +157,7 @@ export function Brain() {
             />
           </>
         ) : (
-          <Empty title="Eddies Gehirn">Links eine Akte öffnen. Alles hier sind einfache Textdateien, die du ändern darfst.</Empty>
+          <Empty title="Eddies Gehirn">Öffne eine Akte. Alles hier sind einfache Textdateien, die du ändern darfst.</Empty>
         )}
       </section>
     </div>

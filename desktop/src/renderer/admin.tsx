@@ -1,50 +1,20 @@
 /** Protokoll, Server-Fernsteuerung und Einstellungen. */
 import { useEffect, useRef, useState } from 'react';
-import { app, call, errorText, useEvent, useServer, when, type AppState } from './api.ts';
+import { app, call, errorText, useEvent, useServer, when, type AppState, onPhone } from './api.ts';
 import type { Status } from '../../../shared/protocol.ts';
 import { Icon, IconButton } from './ui.tsx';
+import { Look } from './look.tsx';
 
 export function Logs() {
   const logs = useServer<{ id: number; ts: number; kind: string; text: string }[]>('log.list');
-  const status = useServer<Status>('status.get', undefined, ['today', 'settings']);
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<{ ts: number; title: string; text: string }[] | null>(null);
-  const [running, setRunning] = useState<string | null>(null);
   return (
     <div className="column wide">
       <header className="view-head">
         <h1>Protokoll</h1>
-        <IconButton icon="refresh" label="Neu laden" onClick={() => (void logs.reload(), void status.reload())} />
+        <IconButton icon="refresh" label="Neu laden" onClick={() => void logs.reload()} />
       </header>
-      <section>
-        <h2>Quellen</h2>
-        <div className="list">
-          {!status.data?.watchers.length && <p className="ob-muted">Noch keine Quelle eingerichtet (Einstellungen).</p>}
-          {status.data?.watchers.map((w) => (
-            <div key={w.id} className="row-item">
-              <span className={`level ${w.error ? 'call' : w.enabled ? 'ok' : 'list'}`} />
-              <div className="grow">
-                <div>{w.name}</div>
-                <div className={`small ${w.error ? 'danger-text' : 'ob-muted'}`}>{w.error ?? (w.lastRun ? `zuletzt ${when(w.lastRun)}` : 'noch nicht gelaufen')}</div>
-              </div>
-              <button
-                className="ob-btn"
-                data-size="sm"
-                disabled={running === w.id}
-                onClick={async () => {
-                  setRunning(w.id);
-                  await call('watchers.run', { id: w.id }).catch(() => {});
-                  setRunning(null);
-                  void status.reload();
-                  void logs.reload();
-                }}
-              >
-                {running === w.id ? 'Prüft …' : 'Jetzt prüfen'}
-              </button>
-            </div>
-          ))}
-        </div>
-      </section>
       <section>
         <h2>Archiv durchsuchen</h2>
         <form
@@ -316,27 +286,14 @@ function Sessions() {
   );
 }
 
-const WATCHER_EXAMPLES: Record<string, object> = {
-  'Kalender (iCal-Adresse)': { id: 'kalender', name: 'Kalender', type: 'ics', url: 'https://…/basic.ics', everyMinutes: 60, instruction: 'Termine der nächsten Tage' },
-  'Mail (IMAP)': { id: 'mail', name: 'Mail', type: 'imap', host: 'imap.gmail.com', user: 'du@example.com', passwordFile: '/home/eddie/.eddie/secrets/mail', everyMinutes: 15, instruction: 'Werbung ist egal' },
-  'MCP-Werkzeug': { id: 'schule', name: 'Schule', type: 'mcp', server: 'website', tool: 'moodle_fristen', args: {}, split: 'blocks', everyMinutes: 60, instruction: 'Fristen und Ausfälle sind wichtig' },
-  Signal: { id: 'signal', name: 'Signal', type: 'signal', everyMinutes: 5, instruction: '' },
-  WhatsApp: { id: 'whatsapp', name: 'WhatsApp', type: 'browser', url: 'https://web.whatsapp.com', everyMinutes: 15, instruction: '' },
-  Telegram: { id: 'telegram', name: 'Telegram', type: 'browser', url: 'https://web.telegram.org', everyMinutes: 15, instruction: '' },
-  Discord: { id: 'discord', name: 'Discord', type: 'browser', url: 'https://discord.com/channels/@me', everyMinutes: 30, instruction: '' },
-  'Webseite': { id: 'seite', name: 'Webseite', type: 'browser', url: 'https://…', everyMinutes: 180, instruction: 'Melde nur Änderungen, die mich betreffen' },
-};
-
 export function Settings({ state }: { state: AppState }) {
   const settings = useServer<any>('settings.get', undefined, ['settings']);
   const [draft, setDraft] = useState<any>(null);
-  const [watchers, setWatchers] = useState('');
   const [servers, setServers] = useState('');
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   useEffect(() => {
     if (!settings.data) return;
     setDraft(structuredClone(settings.data));
-    setWatchers(JSON.stringify(settings.data.watchers, null, 2));
     setServers(JSON.stringify(settings.data.mcpServers, null, 2));
   }, [settings.data]);
 
@@ -351,7 +308,6 @@ export function Settings({ state }: { state: AppState }) {
         briefing: draft.briefing,
         allowRules: draft.allowRules,
         publicUrl: draft.publicUrl?.trim() || null,
-        watchers: JSON.parse(watchers),
         mcpServers: JSON.parse(servers),
       };
       await call('settings.set', { patch });
@@ -400,27 +356,30 @@ export function Settings({ state }: { state: AppState }) {
       {message && <p className={`note ${message.ok ? 'ok' : 'danger'}`}>{message.text}</p>}
       {settings.error && <p className="note danger">{settings.error}</p>}
 
-      <section className="ob-card form">
-        <h3>Dieser PC</h3>
-        {toggle('Mit Windows starten', state.autostart, (v) => void app('set', { autostart: v }))}
-        {toggle('Figur am Bildschirmrand', state.dockVisible, (v) => void app('set', { dockVisible: v }), 'Strg+Alt+E öffnet den Chat auch ohne Figur.')}
-        {toggle('Eddie darf diesen PC bedienen', state.allowControl, (v) => void app('set', { allowControl: v }), 'Jede Aktion wird vorher bestätigt.')}
-        {state.mode === 'remote' && toggle('Täglich eine Sicherung auf diesen PC holen', state.backupCopy, (v) => void app('set', { backupCopy: v }), state.lastBackup ? `Zuletzt ${when(state.lastBackup)}` : undefined)}
-        {state.mode === 'local' && toggle('Handy darf im Heimnetz zugreifen', state.lan, (v) => void app('host.lan', { on: v }), 'Windows fragt eventuell nach der Firewall.')}
-        <div className="row">
-          {state.mode === 'remote' && (
-            <button className="ob-btn" data-size="sm" onClick={() => void app('backup.open')}>
-              Sicherungsordner öffnen
+      {!onPhone() && (
+        <section className="ob-card form">
+          <h3>Dieser PC</h3>
+          {toggle('Mit Windows starten', state.autostart, (v) => void app('set', { autostart: v }))}
+          {toggle('Figur am Bildschirmrand', state.dockVisible, (v) => void app('set', { dockVisible: v }), 'Strg+Alt+E öffnet den Chat auch ohne Figur.')}
+          {toggle('Eddie darf diesen PC bedienen', state.allowControl, (v) => void app('set', { allowControl: v }), 'Jede Aktion wird vorher bestätigt.')}
+          {state.mode === 'remote' && toggle('Täglich eine Sicherung auf diesen PC holen', state.backupCopy, (v) => void app('set', { backupCopy: v }), state.lastBackup ? `Zuletzt ${when(state.lastBackup)}` : undefined)}
+          {state.mode === 'local' && toggle('Handy darf im Heimnetz zugreifen', state.lan, (v) => void app('host.lan', { on: v }), 'Windows fragt eventuell nach der Firewall.')}
+          <div className="row">
+            {state.mode === 'remote' && (
+              <button className="ob-btn" data-size="sm" onClick={() => void app('backup.open')}>
+                Sicherungsordner öffnen
+              </button>
+            )}
+            <button className="ob-btn" data-size="sm" data-variant="danger" onClick={() => confirm('Verbindung trennen? Eddies Daten bleiben erhalten.') && void app('unpair')}>
+              Trennen
             </button>
-          )}
-          <button className="ob-btn" data-size="sm" data-variant="danger" onClick={() => confirm('Verbindung trennen? Eddies Daten bleiben erhalten.') && void app('unpair')}>
-            Trennen
-          </button>
-        </div>
-      </section>
+          </div>
+        </section>
+      )}
 
       {draft && (
         <>
+          <Look />
           <section className="ob-card form">
             <h3>Eddie</h3>
             <label className="setting">
@@ -468,31 +427,11 @@ export function Settings({ state }: { state: AppState }) {
             ))}
             {toggle('Morgenbriefing beim ersten Entsperren', draft.briefing.enabled, (v) => set('briefing.enabled', v))}
           </section>
-          <section className="ob-card form">
-            <h3>Quellen</h3>
-            <p className="ob-muted small">Jede Quelle wird ohne Claude geprüft; nur Neues wird günstig eingeordnet.</p>
-            <div className="chips">
-              {Object.entries(WATCHER_EXAMPLES).map(([name, example]) => (
-                <button
-                  key={name}
-                  className="chip"
-                  onClick={() => {
-                    try {
-                      setWatchers(JSON.stringify([...JSON.parse(watchers || '[]'), example], null, 2));
-                    } catch {
-                      setMessage({ ok: false, text: 'Die Liste der Quellen ist gerade kein gültiges JSON.' });
-                    }
-                  }}
-                >
-                  + {name}
-                </button>
-              ))}
-            </div>
-            <textarea className="ob-input mono json" spellCheck={false} value={watchers} onChange={(e) => setWatchers(e.target.value)} aria-label="Quellen als JSON" />
-            <h3>MCP-Server</h3>
-            <p className="ob-muted small">Zusätzliche Werkzeuge. Form: {'{ "website": { "command": "python", "args": ["server.py"], "cwd": "…" } }'}</p>
+          <details className="ob-card form advanced">
+            <summary>Für Fortgeschrittene: MCP-Server</summary>
+            <p className="ob-muted small">Zusätzliche Werkzeuge für Eddie. Form: {'{ "website": { "command": "python", "args": ["server.py"], "cwd": "…" } }'}</p>
             <textarea className="ob-input mono json" spellCheck={false} value={servers} onChange={(e) => setServers(e.target.value)} aria-label="MCP-Server als JSON" />
-          </section>
+          </details>
           {draft.allowRules.length > 0 && (
             <section className="ob-card form">
               <h3>Immer erlaubt</h3>

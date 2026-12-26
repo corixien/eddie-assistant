@@ -1,85 +1,18 @@
-/** Die drei kleinen Fenster: Figur am Rand, Chat-Popup, Rückfrage. */
-import { useEffect, useRef, useState } from 'react';
-import { app, call, errorText, useApprovals, useAppState, useChat, useEvent } from './api.ts';
-import { Approvals, Composer, Eddie, Empty, Icon, IconButton, Messages, type Mood } from './ui.tsx';
+/** Der Chat im Dock und das kleine Fenster für Rückfragen. */
+import { useEffect, useState } from 'react';
+import { app, errorText, useApprovals, useAppState, useChat, useEvent } from './api.ts';
+import { Approvals, Composer, Eddie, Empty, Icon, IconButton, Messages } from './ui.tsx';
 
-export function Dock() {
-  const approvals = useApprovals();
-  const [busy, setBusy] = useState(false);
-  const [working, setWorking] = useState(false);
-  const [edge, setEdge] = useState<'left' | 'right'>('right');
-  const [unread, setUnread] = useState(false);
-  const state = useAppState();
-  const press = useRef<{ x: number; y: number; dragging: boolean } | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  useEffect(() => void app<'left' | 'right'>('dock.edge').then(setEdge), []);
-  useEvent('dock', setEdge);
-  useEvent('chat.busy', (d) => setBusy(d.busy));
-  useEvent('chat.message', (m) => m.role !== 'user' && setUnread(true));
-  useEvent('working', () => {
-    setWorking(true);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setWorking(false), 3000);
-  });
-
-  const mood: Mood = state && state.connection !== 'online' ? 'asleep' : busy || working ? 'thinking' : 'idle';
-  const count = approvals.length;
-
-  return (
-    <div className={`dock ${edge}`}>
-      <button
-        className="dock-button"
-        aria-label={count ? `Eddie, ${count} Rückfragen` : 'Eddie öffnen'}
-        onPointerDown={(e) => {
-          if (e.button !== 0) return;
-          e.currentTarget.setPointerCapture(e.pointerId);
-          press.current = { x: e.screenX, y: e.screenY, dragging: false };
-        }}
-        onPointerMove={(e) => {
-          const p = press.current;
-          if (p && !p.dragging && Math.hypot(e.screenX - p.x, e.screenY - p.y) > 5) {
-            p.dragging = true;
-            void app('dock.dragStart');
-          }
-        }}
-        onPointerUp={() => {
-          const p = press.current;
-          press.current = null;
-          if (!p) return;
-          if (p.dragging) void app('dock.drop');
-          else {
-            setUnread(false);
-            void app('chat.toggle');
-          }
-        }}
-        onContextMenu={() => void app('app.open')}
-        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && void app('chat.toggle')}
-      >
-        <Eddie size={46} mood={mood} />
-        {count > 0 && <span className="dock-badge ob-num">{count}</span>}
-        {count === 0 && unread && <span className="dock-dot" />}
-      </button>
-    </div>
-  );
-}
-
-export function ChatPopup() {
+/** Der Chat im Dock; die Figur in der Kopfzeile zeichnet der Dock selbst. */
+export function ChatPanel() {
   const [who, setWho] = useState<'eddie' | 'local'>('eddie');
   const state = useAppState();
   const chat = useChat();
   const approvals = useApprovals();
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && void app('chat.close');
-    addEventListener('keydown', onKey);
-    return () => removeEventListener('keydown', onKey);
-  }, []);
-
   return (
-    <div className="popup">
-      <header className="popup-head drag">
-        <Eddie size={26} mood={chat.busy ? 'thinking' : state?.connection === 'online' ? 'idle' : 'asleep'} />
+    <div className="panel">
+      <header className="popup-head panel-head">
         <div className="seg" role="tablist" aria-label="Wer antwortet">
           <button role="tab" aria-selected={who === 'eddie'} onClick={() => setWho('eddie')}>
             Eddie
@@ -171,4 +104,3 @@ export function ApprovePopup() {
   );
 }
 
-export { call };

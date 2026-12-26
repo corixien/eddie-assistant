@@ -1,7 +1,9 @@
 /** Kleine Bausteine: Icon, Eddie-Figur, Nachrichtenliste, Eingabe, Rückfragen. */
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { app, errorText, time, useEvent, type PendingApproval } from './api.ts';
+import { app, time, useEvent, type PendingApproval } from './api.ts';
+import { useDictation } from './dictation.ts';
 import type { ChatMessage } from '../../../shared/protocol.ts';
+import { Eddie, type Mood } from './figure.tsx';
 
 export function Icon({ name }: { name: string }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -17,17 +19,7 @@ export function IconButton({ icon, label, onClick, pressed, disabled, variant = 
   );
 }
 
-export type Mood = 'idle' | 'thinking' | 'listening' | 'happy' | 'asleep';
-
-export function Eddie({ size = 44, mood = 'idle' }: { size?: number; mood?: Mood }) {
-  return (
-    <span className={`eddie is-${mood}`} style={{ '--s': `${size}px` } as React.CSSProperties} aria-hidden="true">
-      <span className="eb" />
-      <span className="ee l" />
-      <span className="ee r" />
-    </span>
-  );
-}
+export { Eddie, type Mood };
 
 /** Sehr sparsames Markdown: Absätze, Listen, Fett, Code und Links – ohne HTML aus dem Text zu übernehmen. */
 export function Rich({ text }: { text: string }) {
@@ -118,81 +110,131 @@ export function Messages({ messages, streaming, activity, busy, empty }: { messa
   );
 }
 
+/** Die laufende Aufnahme: verwerfen, Pegel, Zeit, fertig. */
+function Recorder({ dictation }: { dictation: ReturnType<typeof useDictation> }) {
+  const { phase, finish, cancel, level, limit } = dictation;
+  const [bars, setBars] = useState<number[]>(() => Array(48).fill(0));
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (phase !== 'recording') return;
+    const started = Date.now();
+    const timer = setInterval(() => {
+      setBars((old) => [...old.slice(1), level()]);
+      const past = Math.floor((Date.now() - started) / 1000);
+      setSeconds(past);
+      if (past >= limit) void finish();
+    }, 70);
+    return () => clearInterval(timer);
+  }, [phase, level, finish, limit]);
+
+  return (
+    <div className="recorder">
+      <button className="round" aria-label="Diktat verwerfen" title="Verwerfen (Esc)" onClick={cancel}>
+        <Icon name="close" />
+      </button>
+      {phase === 'writing' ? (
+        <span className="activity grow">
+          <Eddie size={20} mood="thinking" />
+          <span className="ob-shimmer">wird geschrieben</span>
+        </span>
+      ) : (
+        <>
+          <span className="wave" aria-hidden="true">
+            {bars.map((v, i) => (
+              <i key={i} style={{ height: `${3 + v * 25}px` }} />
+            ))}
+          </span>
+          <span className="time ob-num">
+            {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
+          </span>
+        </>
+      )}
+      <button className="round primary" aria-label="Diktat beenden" title="Fertig (Enter)" disabled={phase !== 'recording'} onClick={() => void finish()}>
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
 export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Eddie', autoFocus }: { onSend(text: string, via: 'text' | 'voice'): Promise<boolean>; onStop(): void; busy: boolean; placeholder?: string; autoFocus?: boolean }) {
   const [text, setText] = useState('');
-  const [listening, setListening] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const dictated = useRef(false);
-  const round = useRef(0);
+  // Der Text landet im Feld; erst ansehen, dann senden.
+  const dictation = useDictation((words) => {
+    dictated.current = true;
+    setText((now) => (now.trim() ? `${now.trimEnd()} ${words}` : words));
+  });
+  const recording = dictation.phase !== 'off';
 
   useLayoutEffect(() => {
     const el = field.current;
-    if (!el) return;
+    if (!el || recording) return;
     el.style.height = '0';
     el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
-  }, [text]);
+  }, [text, recording]);
   useEffect(() => {
     if (autoFocus) field.current?.focus();
   }, [autoFocus]);
+  // ältere Voiceo-Versionen tippen in das fokussierte Feld: es bleibt auch während der Aufnahme fokussiert
+  useEffect(() => {
+    field.current?.focus();
+  }, [dictation.phase]);
   useEvent('focus-input', () => field.current?.focus());
 
   const submit = async () => {
     const value = text.trim();
     if (!value) return;
     setText('');
-    setListening(false);
     const ok = await onSend(value, dictated.current ? 'voice' : 'text');
     dictated.current = false;
     if (!ok) setText(value);
   };
 
-  // Der Text landet im Feld; erst ansehen, dann senden. Ältere Voiceo-Versionen tippen ihn selbst,
-  // deshalb muss das Feld den Fokus haben.
-  const mic = async () => {
-    setError(null);
-    field.current?.focus();
-    if (listening) {
-      setListening(false);
-      await app('dictate.stop').catch((failure) => setError(errorText(failure)));
-      return; // der Text kommt mit der Antwort auf 'dictate'
-    }
-    const current = ++round.current;
-    setListening(true);
-    dictated.current = true;
-    try {
-      const { text: words, typed } = await app<{ text: string; typed: boolean }>('dictate');
-      if (words && !typed) setText((now) => (now.trim() ? `${now.trimEnd()} ${words}` : words));
-    } catch (failure) {
-      dictated.current = false;
-      setError(errorText(failure));
-    }
-    if (current === round.current) setListening(false);
-  };
-
   return (
     <div className="composer-wrap">
-      {error && <p className="note danger">{error}</p>}
-      <div className="composer">
+      {dictation.error && <p className="note danger">{dictation.error}</p>}
+      <div className={`composer ${recording ? 'recording' : ''}`} onClick={(e) => e.target === e.currentTarget && field.current?.focus()}>
         <textarea
           ref={field}
           rows={1}
           value={text}
-          placeholder={listening ? 'Sprich jetzt, dann noch einmal aufs Mikrofon' : placeholder}
+          placeholder={placeholder}
           aria-label={placeholder}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            if (recording) dictated.current = true;
+            setText(e.target.value);
+          }}
           onKeyDown={(e) => {
+            if (recording && e.key === 'Escape') return dictation.cancel();
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              void submit();
+              if (recording) void dictation.finish();
+              else void submit();
             }
           }}
         />
-        <IconButton icon="mic" label={listening ? 'Diktat beenden' : 'Diktieren'} pressed={listening} onClick={() => void mic()} />
-        {busy && !text.trim() ? (
-          <IconButton icon="close" label="Abbrechen" variant="default" onClick={onStop} />
+        {recording ? (
+          <Recorder dictation={dictation} />
         ) : (
-          <IconButton icon="send" label="Senden" variant="primary" disabled={!text.trim()} onClick={() => void submit()} />
+          <>
+            <button className="round" aria-label="Diktieren" title="Diktieren" onClick={() => void dictation.start()}>
+              <Icon name="mic" />
+            </button>
+            {busy && !text.trim() ? (
+              <button className="round primary" aria-label="Abbrechen" title="Abbrechen" onClick={onStop}>
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                  <rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor" />
+                </svg>
+              </button>
+            ) : (
+              <button className="round primary" aria-label="Senden" title="Senden" disabled={!text.trim()} onClick={() => void submit()}>
+                <Icon name="send" />
+              </button>
+            )}
+          </>
         )}
       </div>
     </div>
