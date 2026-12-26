@@ -516,7 +516,7 @@ const actions: Record<string, Action> = {
     floating = true;
     dock.setOpacity(0);
     dock.setBounds(area);
-    return { x: bounds.x - area.x + (edge === 'right' ? bounds.width - DOCK_DROP : DOCK_DROP), y: bounds.y - area.y + tab };
+    return { x: bounds.x - area.x + (edge === 'right' ? bounds.width - DOCK_DROP : DOCK_DROP), y: bounds.y - area.y + tab, width: area.width };
   },
   'dock.shown': () => dock?.setOpacity(1),
   'dock.drop': (p) => {

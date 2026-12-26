@@ -341,9 +341,11 @@ export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Edd
           <Recorder dictation={dictation} />
         ) : (
           <>
-            <button className="round" aria-label="Diktieren" title="Diktieren" onClick={() => void dictation.start()}>
-              <Icon name="mic" />
-            </button>
+            {!onPhone() && (
+              <button className="round" aria-label="Diktieren" title="Diktieren" onClick={() => void dictation.start()}>
+                <Icon name="mic" />
+              </button>
+            )}
             {busy && !text.trim() && !attached.items.length ? (
               <button className="round primary" aria-label="Abbrechen" title="Abbrechen" onClick={onStop}>
                 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">

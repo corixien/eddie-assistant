@@ -103,10 +103,14 @@ try {
   await shot('Mehr', '3-mehr');
 
   await tile('Quellen', '4-quellen');
+  await page.getByRole('button', { name: 'Quelle hinzufügen' }).tap();
+  await page.getByText('Was soll ich im Blick behalten?').waitFor();
+  await page.screenshot({ path: join(out, '4a-quellen-chat.png') });
+  await page.getByRole('button', { name: 'Von Hand' }).tap();
   await page.getByRole('button', { name: /Kalender/ }).tap();
   await page.getByLabel('iCal-Adresse').fill('http://localhost:1/kalender.ics');
   await page.screenshot({ path: join(out, '4b-quelle.png') });
-  await page.getByRole('button', { name: 'Hinzufügen' }).tap();
+  await page.getByRole('button', { name: 'Hinzufügen', exact: true }).tap();
   await page.locator('.source', { hasText: 'Kalender' }).waitFor();
 
   const picture = (await page.screenshot({ type: 'jpeg', quality: 50 })).toString('base64');

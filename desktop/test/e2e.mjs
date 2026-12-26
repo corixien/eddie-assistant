@@ -222,21 +222,32 @@ try {
   step('Fernen Bildschirm gesehen, geklickt und getippt');
 
   await nav('Quellen');
-  await main.getByRole('button', { name: /Kalender/ }).click();
+  const manual = async (kind) => {
+    await main.getByRole('button', { name: 'Quelle hinzufügen' }).click();
+    await main.getByRole('button', { name: 'Von Hand' }).click();
+    await main.getByRole('button', { name: kind }).click();
+  };
+  // „+“ öffnet den Chat mit Eddie (hier ohne zu senden: das fragt Claude)
+  await main.getByRole('button', { name: 'Quelle hinzufügen' }).click();
+  await main.getByRole('dialog', { name: 'Quelle mit Eddie hinzufügen' }).waitFor();
+  await main.getByText('Was soll ich im Blick behalten?').waitFor();
+  await main.screenshot({ path: join(out, '07c-quellen-chat.png') });
+  await main.getByRole('button', { name: 'Schließen' }).last().click();
+  await manual(/Kalender/);
   await main.getByLabel('iCal-Adresse').fill(`http://localhost:${site.address().port}/kalender.ics`);
   await main.getByRole('radio', { name: '3 h' }).click();
   await main.screenshot({ path: join(out, '07c-quelle.png') });
-  await main.getByRole('button', { name: 'Hinzufügen' }).click();
+  await main.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
   await main.locator('.source', { hasText: 'Kalender' }).waitFor();
-  await main.getByRole('button', { name: /E-Mail/ }).click();
+  await manual(/E-Mail/);
   await main.getByLabel('E-Mail-Adresse').fill('test@example.org');
   await main.getByLabel('App-Passwort').fill('nur fuer den test');
-  await main.getByRole('button', { name: 'Hinzufügen' }).click();
+  await main.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
   await main.locator('.source', { hasText: 'Mail' }).waitFor();
   assert.ok(!readFileSync(join(root, 'home', 'settings.json'), 'utf8').includes('nurfuerdentest'), 'Passwort nicht in den Einstellungen');
   await main.waitForTimeout(2500);
   await main.screenshot({ path: join(out, '07d-quellen.png') });
-  step('Quellen als Karten angelegt, Passwort nur im geschützten Ordner');
+  step('Quellen: Liste, „+“ öffnet den Chat; von Hand angelegt, Passwort nur im geschützten Ordner');
 
   const chat = await view('dock');
   await chat.screenshot({ path: join(out, '08-figur.png'), omitBackground: true });

@@ -41,6 +41,8 @@ interface Float {
   /** Wo die Maus ist, und wie weit der Tropfen daneben hängt (das schrumpft). */
   cursor: { x: number; y: number };
   off: { x: number; y: number };
+  /** So breit ist das Fenster, das den Bildschirm füllt: woran man Koordinaten darin erkennt. */
+  width: number;
   target?: { edge: Edge; x: number; y: number };
 }
 
@@ -293,11 +295,11 @@ export function Dock() {
   /** Vom Reiter ablösen: Das Fenster füllt jetzt den Bildschirm, der Tropfen liegt genau auf dem Reiter. */
   const liftOff = async (grab: { x: number; y: number }) => {
     const from = { x: window.innerWidth, edge: target.current.layout.edge, tab: target.current.layout.tab };
-    const at = await app<{ x: number; y: number } | null>('dock.dragStart');
+    const at = await app<{ x: number; y: number; width: number } | null>('dock.dragStart');
     if (!at) return;
     const centre = { x: from.edge === 'right' ? from.x - DROP : DROP, y: from.tab };
     const off = { x: centre.x - grab.x, y: centre.y - grab.y };
-    float.current = { phase: 'drag', x: { x: at.x, v: 0 }, y: { x: at.y, v: 0 }, cursor: { x: at.x - off.x, y: at.y - off.y }, off };
+    float.current = { phase: 'drag', x: { x: at.x, v: 0 }, y: { x: at.y, v: 0 }, cursor: { x: at.x - off.x, y: at.y - off.y }, off, width: at.width };
     cancelAnimationFrame(frame.current);
     paintFloat();
     await painted();
@@ -382,9 +384,12 @@ export function Dock() {
       document.body.classList.remove('dragging');
       if (!p) return;
       if (!p.dragging) return void (p.tap && e.type === 'pointerup' && app('chat.toggle'));
+      const released = { x: e.clientX, y: e.clientY, width: window.innerWidth };
       await p.started;
       const f = float.current;
       if (!f) return;
+      // wo losgelassen wurde, zählt, auch wenn eine letzte Mausbewegung unterging
+      if (e.type === 'pointerup' && released.width === f.width) f.cursor = { x: released.x, y: released.y };
       // wohin die Maus zeigt, samt dem Schwung eines Wurfs
       const to = await app<{ edge: Edge; x: number; y: number } | null>('dock.drop', { x: f.cursor.x + f.x.v * 0.12, y: f.cursor.y + f.y.v * 0.12 });
       if (!to) return;

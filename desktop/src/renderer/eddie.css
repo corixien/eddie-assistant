@@ -234,6 +234,13 @@ body[data-platform="phone"] .browser.full .toolbar { padding-block: 2px; }
 
 /* ---------- Quellen ---------- */
 .source-list { display: grid; gap: var(--ob-2); }
+.source-add { width: 36px; height: 36px; }
+.sheet-back { position: fixed; inset: 0; z-index: 30; display: flex; justify-content: flex-end; background: color-mix(in srgb, #000 45%, transparent); animation: fade var(--ob-fast, 150ms) ease-out; }
+.sheet { display: flex; flex-direction: column; width: min(420px, 100%); height: 100%; background: var(--ob-bg-canvas); border-left: 1px solid var(--ob-border, transparent); animation: sheet-in var(--ob-slow) var(--ob-ease-out); }
+.sheet > .messages { flex: 1; min-height: 0; }
+.sheet > .composer-wrap, .sheet > .approvals { flex: none; }
+body[data-platform="phone"] .sheet { width: 100%; border: 0; }
+@keyframes sheet-in { from { transform: translateX(24px); opacity: 0; } }
 .source { display: flex; align-items: center; gap: var(--ob-3); padding: var(--ob-3); }
 .source.off > :not(.switch):not(.ob-btn) { opacity: 0.5; }
 .source-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 auto; border-radius: 11px; background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }

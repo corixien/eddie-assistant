@@ -1,10 +1,11 @@
 /**
- * Quellen: was Eddie regelmäßig prüft, als Karten. Art antippen, die wenigen Felder ausfüllen, fertig.
+ * Quellen: was Eddie regelmäßig prüft, als Liste. Über „+“ sagt man ihm im Chat, was dazukommen soll; wer lieber selbst
+ * einträgt, wählt eine Art und füllt die wenigen Felder aus.
  */
 import { useEffect, useState, type FormEvent } from 'react';
-import { call, errorText, useServer, when } from './api.ts';
+import { call, errorText, useApprovals, useChat, useServer, when } from './api.ts';
 import type { Status } from '../../../shared/protocol.ts';
-import { Icon, IconButton } from './ui.tsx';
+import { Approvals, Composer, Empty, Icon, IconButton, Messages } from './ui.tsx';
 import { ask, Select } from './select.tsx';
 
 export interface Source {
@@ -90,12 +91,55 @@ function Tile({ kind }: { kind: Kind }) {
   );
 }
 
+const WISHES = ['Meinen Vertretungsplan', 'Mein E-Mail-Postfach', 'Meinen Kalender', 'WhatsApp'];
+
+/** Der Chat mit Eddie, um Quellen einzurichten: derselbe Chat wie sonst, hier nur ab dem Öffnen gezeigt. */
+function SourceChat({ onClose, onManual }: { onClose(): void; onManual(): void }) {
+  const chat = useChat();
+  const approvals = useApprovals();
+  const [since] = useState(() => Date.now() - 2000);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && onClose();
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="sheet-back" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="sheet" role="dialog" aria-label="Quelle mit Eddie hinzufügen">
+        <header className="popup-head">
+          <strong>Quelle hinzufügen</strong>
+          <span className="grow" />
+          <button className="ob-btn" data-size="sm" data-variant="ghost" onClick={onManual}>
+            Von Hand
+          </button>
+          <IconButton icon="close" label="Schließen" onClick={onClose} />
+        </header>
+        <Messages
+          messages={chat.messages.filter((m) => m.ts >= since)}
+          streaming={chat.streaming}
+          activity={chat.activity}
+          busy={chat.busy}
+          empty={
+            <Empty title="Was soll ich im Blick behalten?" examples={WISHES} onExample={(t) => void chat.send(`Behalte bitte Folgendes für mich im Blick und richte die Quelle ein: ${t}.`)}>
+              Sag es in deinen Worten. Ich richte es ein und frage dich vorher.
+            </Empty>
+          }
+        />
+        <Approvals list={approvals} />
+        {chat.error && <p className="note danger">{chat.error}</p>}
+        <Composer onSend={chat.send} onStop={chat.stop} busy={chat.busy} placeholder="Was soll dazukommen?" autoFocus attach />
+      </div>
+    </div>
+  );
+}
+
 export function Sources() {
   const settings = useServer<{ watchers: Source[]; mcpServers: Record<string, unknown> }>('settings.get', undefined, ['settings']);
   const status = useServer<Status>('status.get', undefined, ['today', 'settings']);
   const [form, setForm] = useState<{ source: Source; secret: string; fresh: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState<string | null>(null);
+  const [adding, setAdding] = useState<'chat' | 'manual' | null>(null);
   const list = settings.data?.watchers ?? [];
 
   useEffect(() => {
@@ -145,14 +189,19 @@ export function Sources() {
     <div className="column wide">
       <header className="view-head">
         <h1>Quellen</h1>
+        <button className="round primary source-add" aria-label="Quelle hinzufügen" title="Quelle hinzufügen" onClick={() => setAdding('chat')}>
+          <Icon name="plus" />
+        </button>
       </header>
       <p className="ob-muted">Was Eddie für dich im Blick behält. Geprüft wird ohne Claude; nur Neues wird günstig eingeordnet.</p>
-      <p className="ob-muted">Du musst hier nichts selbst eintragen: Sag Eddie im Chat, was er im Auge behalten soll, z. B. „Behalte meinen Vertretungsplan und WhatsApp im Blick“. Er richtet es ein und du bestätigst.</p>
       {(error || settings.error) && <p className="note danger">{error ?? settings.error}</p>}
+      {adding === 'chat' && <SourceChat onClose={() => setAdding(null)} onManual={() => setAdding('manual')} />}
 
+      {!list.length && !form && adding !== 'manual' && settings.data && (
+        <Empty title="Noch keine Quelle">Tipp auf + und sag Eddie, was er für dich im Blick behalten soll.</Empty>
+      )}
       {!!list.length && (
         <section>
-          <h2>Aktiv</h2>
           <div className="source-list">
             {list.map((s) => {
               const kind = kindOf(s);
@@ -187,12 +236,15 @@ export function Sources() {
             if ((await ask(`„${form.source.name}“ entfernen? Bereits Gefundenes bleibt im Archiv.`, 'Entfernen')) && (await save(list.filter((s) => s.id !== form.source.id)))) setForm(null);
           }}
         />
-      ) : (
+      ) : adding === 'manual' && (
         <section>
-          <h2>Hinzufügen</h2>
+          <div className="row">
+            <h2 className="grow">Von Hand eintragen</h2>
+            <IconButton icon="close" label="Doch nicht" onClick={() => setAdding(null)} />
+          </div>
           <div className="source-kinds">
             {KINDS.map((kind) => (
-              <button key={kind.id} className="ob-card source-kind" onClick={() => setForm({ source: { id: '', ...kind.make() }, secret: '', fresh: true })}>
+              <button key={kind.id} className="ob-card source-kind" onClick={() => (setAdding(null), setForm({ source: { id: '', ...kind.make() }, secret: '', fresh: true }))}>
                 <Tile kind={kind} />
                 <strong>{kind.label}</strong>
                 <span className="ob-muted small">{kind.hint}</span>
