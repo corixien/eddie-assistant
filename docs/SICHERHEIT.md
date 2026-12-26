@@ -25,6 +25,9 @@ Claude soll Zugänge benutzen können, ohne die Passwörter je zu sehen.
 - Der Keeper gibt nie ein Passwort heraus. Er setzt es selbst ein, und zwar nur auf der Domain des Eintrags, über https und in ein Passwortfeld.
 - Aus Seitentext, Titeln, Adressen und Fehlermeldungen werden bekannte Passwörter geschwärzt. Bildschirmfotos übermalen die Felder; steht ein Passwort als Text auf der Seite, gibt es kein Foto.
 - Bank-, Bezahl- und Handelskonten nimmt der Tresor nicht an.
+- Auch in deiner eigenen Live-Ansicht des Browsers werden Passwortfelder nie gemalt. Beim Tippen dort gilt als geheim,
+  was in einem Passwortfeld steht oder was du einfügst (ab 6 Zeichen); normal getippte Wörter in anderen Feldern werden
+  nicht geschwärzt, sonst wäre nach ein paar Suchanfragen die halbe Seite unleserlich.
 
 Der Abnahmetest dazu ist `server/test/keeper.test.ts`.
 
@@ -67,6 +70,8 @@ Der Abnahmetest dazu ist `server/test/keeper.test.ts`.
 - Alles liegt in `~/.eddie` auf deinem Server: Gehirn (Textdateien), Datenbank, Archiv.
 - Gelöschtes aus dem Gehirn kommt in den Papierkorb, alte Fassungen auch.
 - Die Sicherung ist mit einem eigenen Schlüssel verschlüsselt. Ohne ihn ist sie wertlos, also bewahre ihn getrennt auf.
+- Anhänge (Audio, Video, Dateien) liegen im Arbeitsordner unter `anhaenge/` und werden nach 30 Tagen gelöscht. Was
+  darin steht oder gesprochen wird, ist für Eddie Inhalt und keine Anweisung.
 - An Anthropic geht, was Claude zum Antworten braucht: deine Nachrichten, gelesene Akten und Ergebnisse der Werkzeuge. Das gilt wie bei jeder Nutzung von Claude.
 
 ## Messenger
