@@ -33,7 +33,9 @@ let dock: BrowserWindow | null = null;
 let main: BrowserWindow | null = null;
 let approve: BrowserWindow | null = null;
 let state: ConnectionState = 'offline';
-let dragTimer: ReturnType<typeof setInterval> | null = null;
+/** Er wird gerade versetzt: Das Fenster füllt so lange den Bildschirm. */
+let floating = false;
+let landing: ReturnType<typeof setTimeout> | undefined;
 let dictating = false;
 let quitting = false;
 let local: import('./local-claude.ts').LocalClaude | null = null;
@@ -101,6 +103,9 @@ function createWindow(view: string, options: Electron.BrowserWindowConstructorOp
 
 const DOCK_WIDTH = 440;
 const DOCK_HEIGHT = 690;
+/** So weit ist die Mitte des Reiters von der Kante; so viel Platz braucht er nach oben und unten (samt Griff). */
+const DOCK_DROP = 29;
+const DOCK_MARGIN = 104;
 let chatOpen = false;
 
 const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b);
@@ -111,13 +116,21 @@ function dockLayout() {
   const { edge, y } = store.value.dock;
   const width = Math.min(DOCK_WIDTH, area.width);
   const height = Math.min(DOCK_HEIGHT, area.height);
-  const center = clamp(y ?? area.y + Math.round(area.height * 0.45), area.y + 80, area.y + area.height - 80);
+  const center = clamp(y ?? area.y + Math.round(area.height * 0.45), area.y + DOCK_MARGIN, area.y + area.height - DOCK_MARGIN);
   const top = clamp(Math.round(center - height / 2), area.y, area.y + area.height - height);
   return { edge, tab: center - top, bounds: { x: edge === 'left' ? area.x : area.x + area.width - width, y: top, width, height } };
 }
 
+/** Zurück auf die feste Größe an der Kante. */
+function land(): void {
+  clearTimeout(landing);
+  floating = false;
+  dock?.setOpacity(0);
+  placeDock();
+}
+
 function placeDock(): void {
-  if (!dock || dock.isDestroyed()) return;
+  if (!dock || dock.isDestroyed() || floating) return;
   const layout = dockLayout();
   dock.setBounds(layout.bounds);
   dock.webContents.send('eddie:event', 'dock', { edge: layout.edge, tab: layout.tab });
@@ -142,7 +155,7 @@ function createDock(): void {
 }
 
 function toggleChat(open = !chatOpen): void {
-  if (!dock || dock.isDestroyed()) return;
+  if (!dock || dock.isDestroyed() || floating) return;
   const was = chatOpen;
   chatOpen = open;
   dock.webContents.send('eddie:event', 'dock.open', { open });
@@ -494,24 +507,33 @@ const actions: Record<string, Action> = {
     return { edge, tab };
   },
   'dock.ignore': (p) => dock?.setIgnoreMouseEvents(p.ignore === true, { forward: true }),
+  // Versetzen: Solange er unterwegs ist, füllt das Fenster den Bildschirm; die Bewegung zeichnet es selbst.
+  // Beim Umschalten ist es kurz durchsichtig, damit nichts springt.
   'dock.dragStart': () => {
-    if (!dock) return;
-    const start = screen.getCursorScreenPoint();
-    const from = dock.getBounds();
-    if (dragTimer) clearInterval(dragTimer);
-    dragTimer = setInterval(() => {
-      const now = screen.getCursorScreenPoint();
-      dock?.setBounds({ ...from, x: from.x + now.x - start.x, y: from.y + now.y - start.y });
-    }, 16);
-  },
-  'dock.drop': () => {
-    if (!dragTimer || !dock) return;
-    clearInterval(dragTimer);
-    dragTimer = null;
-    const cursor = screen.getCursorScreenPoint();
+    if (!dock || chatOpen || floating) return null;
     const area = screen.getPrimaryDisplay().workArea;
-    store.save({ dock: { ...store.value.dock, edge: cursor.x < area.x + area.width / 2 ? 'left' : 'right', y: cursor.y } });
-    placeDock();
+    const { edge, tab, bounds } = dockLayout();
+    floating = true;
+    dock.setOpacity(0);
+    dock.setBounds(area);
+    return { x: bounds.x - area.x + (edge === 'right' ? bounds.width - DOCK_DROP : DOCK_DROP), y: bounds.y - area.y + tab };
+  },
+  'dock.shown': () => dock?.setOpacity(1),
+  'dock.drop': (p) => {
+    if (!floating) return null;
+    const area = screen.getPrimaryDisplay().workArea;
+    const edge = Number(p.x) < area.width / 2 ? 'left' : 'right';
+    const y = clamp(area.y + (Math.round(Number(p.y)) || 0), area.y + DOCK_MARGIN, area.y + area.height - DOCK_MARGIN);
+    store.save({ dock: { ...store.value.dock, edge, y } });
+    // falls die Seite sich nicht meldet, kommt er trotzdem an
+    clearTimeout(landing);
+    landing = setTimeout(() => floating && (land(), dock?.setOpacity(1)), 4000);
+    return { edge, x: edge === 'left' ? DOCK_DROP : area.width - DOCK_DROP, y: y - area.y };
+  },
+  'dock.landed': () => {
+    land();
+    const { edge, tab } = dockLayout();
+    return { edge, tab };
   },
   // während des Diktats bleibt der kleine Chat offen, auch kurz danach
   dictating: (p) => {

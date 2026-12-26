@@ -1,6 +1,8 @@
 /**
  * Der Dock an der Bildschirmkante. Reiter und Chat sind eine einzige Form, die aus der Kante wächst:
- * Federn bewegen Tiefe, Ober- und Unterkante, und die Geschwindigkeit wölbt die Vorderseite.
+ * Federn bewegen Tiefe, Ober- und Unterkante, und die Geschwindigkeit wölbt die Vorderseite. Am Griff darunter
+ * (oder am Reiter) lässt er sich versetzen: Er reißt als freier Tropfen ab, fliegt zur anderen Seite und saugt
+ * sich dort wieder an die Kante.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { app, useApprovals, useAppState, useEvent } from './api.ts';
@@ -11,6 +13,13 @@ const TAB_DEPTH = 58;
 /** So hoch wie tief: um Eddie bleibt an allen Seiten gleich viel Platz. */
 const TAB_HEIGHT = 58;
 const INSET = 26;
+/** Der freie Tropfen ist so groß wie der Reiter. */
+const DROP = TAB_HEIGHT / 2;
+/** Ab diesem Abstand zur Kante greift er nach ihr. */
+const REACH = 70;
+const GRIP_DEPTH = 15;
+const GRIP_HEIGHT = 40;
+const GRIP_GAP = 16;
 
 export type Edge = 'left' | 'right';
 interface Layout {
@@ -22,6 +31,17 @@ interface Layout {
 interface Spring {
   x: number;
   v: number;
+}
+
+/** Unterwegs: an der Maus (`drag`) oder im Flug zur neuen Kante (`land`). Koordinaten im Fenster, das dann den Bildschirm füllt. */
+interface Float {
+  phase: 'drag' | 'land';
+  x: Spring;
+  y: Spring;
+  /** Wo die Maus ist, und wie weit der Tropfen daneben hängt (das schrumpft). */
+  cursor: { x: number; y: number };
+  off: { x: number; y: number };
+  target?: { edge: Edge; x: number; y: number };
 }
 
 function step(s: Spring, target: number, k: number, c: number, dt: number): void {
@@ -55,6 +75,44 @@ export function shape(edge: Edge, width: number, depth: number, top: number, bot
   );
 }
 
+const round = (v: number) => Math.round(v * 10) / 10;
+
+/**
+ * Der Tropfen, der Abstand `u` von der Kante hat. Weit weg ist er rund (und streckt sich in Flugrichtung); nah an der
+ * Kante wächst ihm ein Hals dorthin, der bei `u = DROP` genau die Form des Reiters ergibt.
+ */
+export function drop(edge: Edge, width: number, u: number, y: number, vx = 0, vy = 0): string {
+  const x = (v: number) => round(edge === 'right' ? width - v : v);
+  const r = DROP;
+  const attach = clamp(1 - (u - r) / REACH, 0, 1);
+  if (attach <= 0) {
+    const stretch = Math.min(Math.hypot(vx, vy) * 0.00012, 0.22);
+    const rx = r * (1 + stretch);
+    const ry = r * (1 - stretch * 0.6);
+    const angle = Math.atan2(vy, vx);
+    const cx = x(u);
+    const dx = Math.cos(angle) * rx;
+    const dy = Math.sin(angle) * rx;
+    const arc = `A ${round(rx)} ${round(ry)} ${round((angle * 180) / Math.PI)} 1 0`;
+    return `M ${round(cx - dx)} ${round(y - dy)} ${arc} ${round(cx + dx)} ${round(y + dy)} ${arc} ${round(cx - dx)} ${round(y - dy)} Z`;
+  }
+  const phi = lerp(0.35, Math.PI / 2, attach);
+  const base = lerp(3, r + 20, attach ** 1.6);
+  const px = u - r * Math.cos(phi);
+  const high = r * Math.sin(phi);
+  const pull = Math.max(Math.min(px, r) * 0.55, 0);
+  const tx = -Math.sin(phi) * pull;
+  const ty = Math.cos(phi) * pull;
+  const sweep = edge === 'right' ? 0 : 1;
+  const large = phi < Math.PI / 2 - 0.001 ? 1 : 0;
+  return (
+    `M ${x(-2)} ${round(y - base)} ` +
+    `C ${x(0)} ${round(y - base * 0.45)} ${x(px + tx)} ${round(y - high + ty)} ${x(px)} ${round(y - high)} ` +
+    `A ${r} ${r} 0 ${large} ${sweep} ${x(px)} ${round(y + high)} ` +
+    `C ${x(px + tx)} ${round(y + high - ty)} ${x(0)} ${round(y + base * 0.45)} ${x(-2)} ${round(y + base)} Z`
+  );
+}
+
 export function Dock() {
   const approvals = useApprovals();
   const state = useAppState();
@@ -66,12 +124,15 @@ export function Dock() {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const path = useRef<SVGPathElement>(null);
+  const grip = useRef<SVGGElement>(null);
+  const gripPath = useRef<SVGPathElement>(null);
+  const float = useRef<Float | null>(null);
   const clip = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const figure = useRef<HTMLDivElement>(null);
   const current = useRef('');
   const springs = useRef({ depth: { x: TAB_DEPTH, v: 0 }, top: { x: 300 - TAB_HEIGHT / 2, v: 0 }, bottom: { x: 300 + TAB_HEIGHT / 2, v: 0 } });
-  const press = useRef<{ x: number; y: number; dragging: boolean } | null>(null);
+  const press = useRef<{ x: number; y: number; dragging: boolean; tap: boolean; started?: Promise<void> } | null>(null);
   const ignored = useRef<boolean | null>(null);
   const hover = useRef(false);
   const frame = useRef(0);
@@ -100,7 +161,21 @@ export function Dock() {
 
   /* ---------- Bewegung ---------- */
 
+  const paintFloat = () => {
+    const f = float.current!;
+    const width = window.innerWidth;
+    const edge = f.target?.edge ?? (f.x.x < width / 2 ? 'left' : 'right');
+    const d = drop(edge, width, edge === 'right' ? width - f.x.x : f.x.x, f.y.x, f.x.v, f.y.v);
+    current.current = d;
+    path.current?.setAttribute('d', d);
+    if (grip.current) grip.current.style.display = 'none';
+    if (clip.current) clip.current.style.clipPath = `path("${d}")`;
+    if (panel.current) panel.current.style.visibility = 'hidden';
+    if (figure.current) figure.current.style.transform = `translate(${f.x.x - 20}px, ${f.y.x - 20}px)`;
+  };
+
   const paint = () => {
+    if (float.current) return paintFloat();
     const { layout, open } = target.current;
     const s = springs.current;
     const width = window.innerWidth;
@@ -110,6 +185,17 @@ export function Dock() {
     const d = shape(layout.edge, width, s.depth.x, s.top.x, s.bottom.x, bulge);
     current.current = d;
     path.current?.setAttribute('d', d);
+    if (grip.current && gripPath.current) {
+      // der Griff hängt unter dem Reiter und verschwindet, sobald der Chat aufgeht
+      const top = layout.tab + TAB_HEIGHT / 2 + GRIP_GAP;
+      gripPath.current.setAttribute('d', shape(layout.edge, width, GRIP_DEPTH, top, top + GRIP_HEIGHT, 0));
+      const x = layout.edge === 'right' ? width - GRIP_DEPTH / 2 : GRIP_DEPTH / 2;
+      grip.current.querySelectorAll('circle').forEach((dot, i) => {
+        dot.setAttribute('cx', String(x));
+        dot.setAttribute('cy', String(top + GRIP_HEIGHT / 2 + (i - 1) * 6));
+      });
+      grip.current.style.display = p > 0.05 || open ? 'none' : '';
+    }
     if (clip.current) clip.current.style.clipPath = `path("${d}")`;
     if (panel.current) {
       const shown = clamp((p - 0.45) / 0.5, 0, 1);
@@ -162,7 +248,78 @@ export function Dock() {
     frame.current = requestAnimationFrame(tick);
   };
 
+  /* ---------- Unterwegs ---------- */
+
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Ein unsichtbares Fenster zeichnet unter Umständen nicht: Dann geht es nach einem Augenblick trotzdem weiter.
+  const painted = () =>
+    new Promise<void>((done) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => done()));
+      setTimeout(done, 80);
+    });
+
+  const fly = () => {
+    cancelAnimationFrame(frame.current);
+    let last = performance.now();
+    const tick = (now: number) => {
+      const f = float.current;
+      if (!f) return;
+      let rest = Math.min(now - last, 48) / 1000;
+      last = now;
+      while (rest > 0) {
+        const dt = Math.min(rest, 1 / 240);
+        rest -= dt;
+        if (f.phase === 'drag') {
+          f.off.x *= Math.exp(-dt * 9);
+          f.off.y *= Math.exp(-dt * 9);
+          step(f.x, f.cursor.x + f.off.x, 900, 46, dt);
+          step(f.y, f.cursor.y + f.off.y, 900, 46, dt);
+        } else {
+          step(f.x, f.target!.x, 150, 19, dt);
+          step(f.y, f.target!.y, 150, 21, dt);
+          // nicht durch die Kante hindurch
+          const near = f.target!.edge === 'right' ? window.innerWidth - DROP + 5 : DROP - 5;
+          if (f.target!.edge === 'right' ? f.x.x > near : f.x.x < near) f.x = { x: near, v: f.x.v * -0.2 };
+        }
+      }
+      paintFloat();
+      const t = f.target;
+      if (f.phase === 'land' && t && (calm() || (Math.abs(f.x.x - t.x) < 0.8 && Math.abs(f.y.x - t.y) < 0.8 && Math.hypot(f.x.v, f.y.v) < 14))) return void land();
+      frame.current = requestAnimationFrame(tick);
+    };
+    frame.current = requestAnimationFrame(tick);
+  };
+
+  /** Vom Reiter ablösen: Das Fenster füllt jetzt den Bildschirm, der Tropfen liegt genau auf dem Reiter. */
+  const liftOff = async (grab: { x: number; y: number }) => {
+    const from = { x: window.innerWidth, edge: target.current.layout.edge, tab: target.current.layout.tab };
+    const at = await app<{ x: number; y: number } | null>('dock.dragStart');
+    if (!at) return;
+    const centre = { x: from.edge === 'right' ? from.x - DROP : DROP, y: from.tab };
+    const off = { x: centre.x - grab.x, y: centre.y - grab.y };
+    float.current = { phase: 'drag', x: { x: at.x, v: 0 }, y: { x: at.y, v: 0 }, cursor: { x: at.x - off.x, y: at.y - off.y }, off };
+    cancelAnimationFrame(frame.current);
+    paintFloat();
+    await painted();
+    paintFloat();
+    await app('dock.shown');
+    fly();
+  };
+
+  /** Angekommen: Fenster wieder klein an die Kante. */
+  const land = async () => {
+    const next = await app<Layout>('dock.landed');
+    float.current = null;
+    target.current = { open: false, layout: next };
+    springs.current = { depth: { x: TAB_DEPTH, v: 0 }, top: { x: next.tab - TAB_HEIGHT / 2, v: 0 }, bottom: { x: next.tab + TAB_HEIGHT / 2, v: 0 } };
+    setLayout(next);
+    await painted();
+    paint();
+    await app('dock.shown');
+  };
+
   useLayoutEffect(() => {
+    if (float.current) return;
     paint();
     animate();
     return () => cancelAnimationFrame(frame.current);
@@ -179,7 +336,8 @@ export function Dock() {
   useEffect(() => {
     const context = document.createElement('canvas').getContext('2d')!;
     const move = (e: MouseEvent) => {
-      const inside = !!press.current || context.isPointInPath(new Path2D(current.current), e.clientX, e.clientY);
+      const hit = (d: string) => !!d && context.isPointInPath(new Path2D(d), e.clientX, e.clientY);
+      const inside = !!press.current || hit(current.current) || (grip.current?.style.display !== 'none' && hit(gripPath.current?.getAttribute('d') ?? ''));
       pass(!inside);
       if (hover.current !== inside) {
         hover.current = inside;
@@ -202,32 +360,56 @@ export function Dock() {
     };
   }, []);
 
-  /* ---------- Reiter: tippen öffnet, ziehen verschiebt ---------- */
+  /* ---------- Reiter und Griff: tippen öffnet, ziehen versetzt ---------- */
 
-  const tab = {
-    onPointerDown(e: React.PointerEvent) {
-      if (e.button !== 0) return;
-      e.currentTarget.setPointerCapture(e.pointerId);
-      press.current = { x: e.screenX, y: e.screenY, dragging: false };
-    },
-    onPointerMove(e: React.PointerEvent) {
+  // am Fenster gelauscht: Beim Ablösen ändert sich die Fenstergröße, und der Zug geht weiter
+  useEffect(() => {
+    const move = (e: PointerEvent) => {
       const p = press.current;
-      if (p && !p.dragging && !target.current.open && Math.hypot(e.screenX - p.x, e.screenY - p.y) > 5) {
+      if (!p) return;
+      if (!p.dragging) {
+        if (target.current.open || float.current || Math.hypot(e.clientX - p.x, e.clientY - p.y) <= 5) return;
         p.dragging = true;
         document.body.classList.add('dragging');
-        void app('dock.dragStart');
+        p.started = liftOff({ x: e.clientX, y: e.clientY });
+      } else if (float.current?.phase === 'drag') {
+        float.current.cursor = { x: e.clientX, y: e.clientY };
       }
-    },
-    onPointerUp() {
+    };
+    const up = async (e: PointerEvent) => {
       const p = press.current;
       press.current = null;
       document.body.classList.remove('dragging');
       if (!p) return;
-      if (p.dragging) void app('dock.drop');
-      else void app('chat.toggle');
+      if (!p.dragging) return void (p.tap && e.type === 'pointerup' && app('chat.toggle'));
+      await p.started;
+      const f = float.current;
+      if (!f) return;
+      // wohin die Maus zeigt, samt dem Schwung eines Wurfs
+      const to = await app<{ edge: Edge; x: number; y: number } | null>('dock.drop', { x: f.cursor.x + f.x.v * 0.12, y: f.cursor.y + f.y.v * 0.12 });
+      if (!to) return;
+      f.target = to;
+      f.phase = 'land';
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', up);
+    addEventListener('pointercancel', up);
+    return () => {
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', up);
+      removeEventListener('pointercancel', up);
+    };
+  }, []);
+
+  /** `tap`: Loslassen ohne Ziehen öffnet den Chat. */
+  const handle = (tap: boolean) => ({
+    onPointerDown(e: React.PointerEvent) {
+      if (e.button !== 0 || float.current) return;
+      press.current = { x: e.clientX, y: e.clientY, dragging: false, tap };
     },
     onContextMenu: () => void app('app.open'),
-  };
+  });
+  const tab = handle(true);
 
   const mood: Mood = state && state.connection !== 'online' ? 'asleep' : busy || working ? 'thinking' : 'idle';
   const count = approvals.length;
@@ -236,6 +418,12 @@ export function Dock() {
     <div className={`liquid ${layout.edge} ${open ? 'open' : ''}`}>
       <svg className="liquid-shape">
         <path ref={path} {...tab} />
+        <g ref={grip} className="liquid-grip">
+          <path ref={gripPath} {...handle(false)} aria-label="Eddie verschieben" />
+          <circle r="1.6" />
+          <circle r="1.6" />
+          <circle r="1.6" />
+        </g>
       </svg>
       <div className="liquid-clip" ref={clip}>
         <div className="liquid-panel" ref={panel} style={{ top: INSET, bottom: INSET, width: `calc(100% - ${INSET * 2}px)` }}>
