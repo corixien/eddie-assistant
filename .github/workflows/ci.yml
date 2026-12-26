@@ -63,6 +63,7 @@ jobs:
       - name: Fernsteuerung an einem virtuellen Bildschirm
         run: |
           apt-get install -y -qq --no-install-recommends xvfb >/dev/null
-          Xvfb :99 -screen 0 1280x720x24 >/dev/null 2>&1 &
+          # -noreset: ohne Fenstermanager würde er sonst nach jedem Befehl von vorn beginnen
+          Xvfb :99 -screen 0 1280x720x24 -noreset >/dev/null 2>&1 &
           sleep 2
           DISPLAY=:99 "$(command -v node || echo /usr/local/lib/eddie-node/bin/node)" install/screen-test.mjs
