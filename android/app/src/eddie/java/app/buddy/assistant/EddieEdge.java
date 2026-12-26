@@ -37,16 +37,19 @@ import java.util.List;
 /**
  * Eddie at the edge of the display. A tap brings him out and spreads his actions around him; a tap on him once he is
  * out opens the chat. Pulled out and held, the actions open under the finger and letting go on one runs it. Pulled
- * further, or up and down, he comes loose, stays under the finger and can be thrown to either edge.
+ * further, or up and down, he comes loose as a drop ({@link EddieDrop}), can be thrown to either edge and is sucked
+ * onto it.
  */
-final class EddieEdge {
+final class EddieEdge implements EddieDrop.Watch {
     private static EddieEdge current;
     /** "Schließen": gone until the app is opened again. */
     static boolean dismissed;
     /** Our own screens in front: he doesn't stand over his own buttons. */
     private static int screens;
 
-    private static final int FIGURE = 54, PEEK_W = 34, PEEK_H = 72, OUT_W = 104, OUT_H = 148, LOOSE = 76;
+    private static final int FIGURE = 54, PEEK_W = 40, PEEK_H = 104, OUT_W = 104, OUT_H = 148, LOOSE = 76;
+    /** The bay he is stuck in while he only peeks: depth and height. */
+    private static final int REST_DEPTH = 36, REST_HEIGHT = 62;
     private static final int TAP = 0, PULL = 1, CARRY = 2, HELD = 3;
 
     private final Context context;
@@ -58,6 +61,8 @@ final class EddieEdge {
     private EddieFigure figure;
     private WindowManager.LayoutParams params;
     private ValueAnimator motion;
+    /** The window over the whole screen while he is loose. */
+    private EddieDrop drop;
     private boolean left;
     /** How far down the screen he sits, as a share of its height. */
     private float at;
@@ -159,7 +164,13 @@ final class EddieEdge {
         gone.main.removeCallbacksAndMessages(null);
         if (gone.motion != null) gone.motion.cancel();
         gone.menu.close(false);
+        gone.clearDrop();
         if (gone.bay != null && gone.bay.isAttachedToWindow()) gone.windows.removeView(gone.bay);
+    }
+
+    private void clearDrop() {
+        if (drop != null && drop.isAttachedToWindow()) windows.removeView(drop);
+        drop = null;
     }
 
     private int dp(float v) {
@@ -227,16 +238,13 @@ final class EddieEdge {
 
         @Override
         protected void onDraw(Canvas canvas) {
-            if (bare) return;
+            if (bare || loose) return; // loose, the drop draws him
             fill.setColor(Ui.CARD);
             fill.setShadowLayer(dp(6), 0, dp(2), 0x55000000);
             float cy = getHeight() / 2f;
-            if (loose) {
-                canvas.drawCircle(getWidth() / 2f, cy, dp(32), fill);
-                return;
-            }
-            if (out <= 0.02f) return;
-            float depth = out * dp(82), half = (dp(40) + Math.min(out, 1) * dp(52)) / 2f, shoulder = Math.min(dp(20), depth / 2);
+            // stuck to the edge even while he only peeks
+            float depth = dp(REST_DEPTH) + out * dp(82 - REST_DEPTH);
+            float half = (dp(REST_HEIGHT) + Math.min(out, 1) * dp(92 - REST_HEIGHT)) / 2f, shoulder = Math.min(dp(20), depth / 2);
             float top = cy - half, bottom = cy + half;
             float corner = Math.max(0, Math.min(half, depth - shoulder));
             shape.reset();
@@ -342,6 +350,7 @@ final class EddieEdge {
                 figure.animate().scaleX(1.1f).scaleY(1.1f).setDuration(140).start();
                 if (loose) { // caught in the air
                     gesture = CARRY;
+                    if (drop != null) drop.grab(x, y);
                     return true;
                 }
                 gesture = TAP;
@@ -386,8 +395,8 @@ final class EddieEdge {
                         main.removeCallbacks(still);
                         main.postDelayed(still, 260);
                     }
-                } else if (gesture == CARRY) {
-                    follow(x, y);
+                } else if (gesture == CARRY && drop != null) {
+                    drop.hold(x, y);
                 }
                 return true;
             }
@@ -444,23 +453,53 @@ final class EddieEdge {
         main.removeCallbacks(still);
         main.removeCallbacks(retract);
         if (motion != null) motion.cancel();
+        float inward = dp(4) + out * dp(38); // where his middle is right now
+        clearDrop();
+        Rect s = screen();
+        drop = new EddieDrop(context, s.width(), s.height(), this);
+        drop.lift(left ? inward : s.width() - inward, centreY(), x, y, () -> {
+            // the bay goes only once the drop is up, or he would blink
+            if (current != this || !loose) return;
+            bare = true;
+            figure.setAlpha(0f);
+            bay.invalidate();
+            params.width = params.height = dp(LOOSE);
+        });
+        try {
+            windows.addView(drop, sky());
+        } catch (RuntimeException e) { // the overlay permission or the service went away meanwhile
+            drop = null;
+            return;
+        }
         gesture = CARRY;
         loose = true;
         out = 0;
-        params.width = params.height = dp(LOOSE);
-        figure.mood(EddieFigure.HAPPY);
         figure.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-        follow(x, y);
     }
 
-    private void follow(float x, float y) {
+    /** The whole screen, for looking only: touches go to the handle below. */
+    private WindowManager.LayoutParams sky() {
+        Rect s = screen();
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams(s.width(), s.height(), type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT);
+        p.gravity = Gravity.TOP | Gravity.LEFT;
+        p.setFitInsetsTypes(0);
+        p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        return p;
+    }
+
+    /** The handle, unseen, stays under the drop, so that he can be caught in the air. */
+    @Override
+    public void moved(float x, float y) {
+        if (current != this || !loose || !bare) return;
         params.x = Math.round(x - params.width / 2f);
         params.y = Math.round(y - params.height / 2f);
         windows.updateViewLayout(bay, params);
-        bay.place();
     }
 
-    /** Let go in the air: to the edge he was thrown at, or the nearer one. */
+    /** Let go in the air: the drop flies on with the finger's speed. */
     private void fling() {
         float vx = 0, vy = 0;
         float[] first = trail.peekFirst(), last = trail.peekLast();
@@ -468,35 +507,28 @@ final class EddieEdge {
             vx = (last[1] - first[1]) / (last[0] - first[0]) * 1000;
             vy = (last[2] - first[2]) / (last[0] - first[0]) * 1000;
         }
-        Rect s = screen();
-        final int size = params.width;
-        final boolean toLeft = Math.abs(vx) > dp(450) ? vx < 0 : params.x + size / 2f < s.width() / 2f;
-        final float toY = Math.max(dp(90), Math.min(s.height() - dp(90), params.y + size / 2f + vy * 0.12f));
-        final float fromX = params.x, fromY = params.y;
-        final float tx = toLeft ? -dp(8) : s.width() - size + dp(8), ty = toY - size / 2f;
-        double distance = Math.hypot(tx - fromX, ty - fromY), speed = Math.hypot(vx, vy);
-        motion = ValueAnimator.ofFloat(0f, 1f);
-        motion.setDuration((long) Math.max(180, Math.min(420, distance / Math.max(speed, dp(1400)) * 1000 + 140)));
-        motion.setInterpolator(new OvershootInterpolator(1.1f));
-        motion.addUpdateListener(a -> {
-            if (current != this || !loose) return;
-            float p = (float) a.getAnimatedValue();
-            params.x = Math.round(fromX + (tx - fromX) * p);
-            params.y = Math.round(fromY + (ty - fromY) * p);
-            windows.updateViewLayout(bay, params);
-            if (a.getAnimatedFraction() >= 1f) land(toLeft, toY / s.height());
-        });
-        motion.start();
+        if (drop != null) drop.fly(vx, vy);
     }
 
-    private void land(boolean toLeft, float share) {
+    /** Sucked onto the edge: the bay takes over from the drop, then draws in until he only peeks. */
+    @Override
+    public void landed(boolean toLeft, float y) {
+        if (current != this || !loose) return;
         loose = false;
         left = toLeft;
-        at = share;
+        at = y / screen().height();
         EddiePrefs.sp(context).edit().putFloat("edgeAt", at).putBoolean("edgeLeft", left).apply();
-        figure.mood(EddieFigure.IDLE);
-        out = 0;
-        dock(dp(PEEK_W));
+        bare = false;
+        figure.setAlpha(1f);
+        out = 1;
+        dock(dp(OUT_W));
+        bay.invalidate();
+        bay.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        EddieDrop gone = drop; // a moment longer, until the bay is drawn
+        if (gone != null) gone.postDelayed(() -> {
+            if (drop == gone) clearDrop();
+        }, 48);
+        main.postDelayed(retract, 550);
     }
 
     /** He slips back, unless his menu is open. */

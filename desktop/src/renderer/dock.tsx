@@ -1,8 +1,7 @@
 /**
  * Der Dock an der Bildschirmkante. Reiter und Chat sind eine einzige Form, die aus der Kante wächst:
- * Federn bewegen Tiefe, Ober- und Unterkante, und die Geschwindigkeit wölbt die Vorderseite. Am Griff darunter
- * (oder am Reiter) lässt er sich versetzen: Er reißt als freier Tropfen ab, fliegt zur anderen Seite und saugt
- * sich dort wieder an die Kante.
+ * Federn bewegen Tiefe, Ober- und Unterkante, und die Geschwindigkeit wölbt die Vorderseite. Am Reiter lässt er
+ * sich versetzen: Er reißt als freier Tropfen ab, fliegt zur anderen Seite und saugt sich dort wieder an die Kante.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { app, useApprovals, useAppState, useEvent } from './api.ts';
@@ -17,9 +16,6 @@ const INSET = 26;
 const DROP = TAB_HEIGHT / 2;
 /** Ab diesem Abstand zur Kante greift er nach ihr. */
 const REACH = 70;
-const GRIP_DEPTH = 15;
-const GRIP_HEIGHT = 40;
-const GRIP_GAP = 16;
 
 export type Edge = 'left' | 'right';
 interface Layout {
@@ -126,15 +122,13 @@ export function Dock() {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const path = useRef<SVGPathElement>(null);
-  const grip = useRef<SVGGElement>(null);
-  const gripPath = useRef<SVGPathElement>(null);
   const float = useRef<Float | null>(null);
   const clip = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const figure = useRef<HTMLDivElement>(null);
   const current = useRef('');
   const springs = useRef({ depth: { x: TAB_DEPTH, v: 0 }, top: { x: 300 - TAB_HEIGHT / 2, v: 0 }, bottom: { x: 300 + TAB_HEIGHT / 2, v: 0 } });
-  const press = useRef<{ x: number; y: number; dragging: boolean; tap: boolean; started?: Promise<void> } | null>(null);
+  const press = useRef<{ x: number; y: number; dragging: boolean; started?: Promise<void> } | null>(null);
   const ignored = useRef<boolean | null>(null);
   const hover = useRef(false);
   const frame = useRef(0);
@@ -170,7 +164,6 @@ export function Dock() {
     const d = drop(edge, width, edge === 'right' ? width - f.x.x : f.x.x, f.y.x, f.x.v, f.y.v);
     current.current = d;
     path.current?.setAttribute('d', d);
-    if (grip.current) grip.current.style.display = 'none';
     if (clip.current) clip.current.style.clipPath = `path("${d}")`;
     if (panel.current) panel.current.style.visibility = 'hidden';
     if (figure.current) figure.current.style.transform = `translate(${f.x.x - 20}px, ${f.y.x - 20}px)`;
@@ -187,17 +180,6 @@ export function Dock() {
     const d = shape(layout.edge, width, s.depth.x, s.top.x, s.bottom.x, bulge);
     current.current = d;
     path.current?.setAttribute('d', d);
-    if (grip.current && gripPath.current) {
-      // der Griff hängt unter dem Reiter und verschwindet, sobald der Chat aufgeht
-      const top = layout.tab + TAB_HEIGHT / 2 + GRIP_GAP;
-      gripPath.current.setAttribute('d', shape(layout.edge, width, GRIP_DEPTH, top, top + GRIP_HEIGHT, 0));
-      const x = layout.edge === 'right' ? width - GRIP_DEPTH / 2 : GRIP_DEPTH / 2;
-      grip.current.querySelectorAll('circle').forEach((dot, i) => {
-        dot.setAttribute('cx', String(x));
-        dot.setAttribute('cy', String(top + GRIP_HEIGHT / 2 + (i - 1) * 6));
-      });
-      grip.current.style.display = p > 0.05 || open ? 'none' : '';
-    }
     if (clip.current) clip.current.style.clipPath = `path("${d}")`;
     if (panel.current) {
       const shown = clamp((p - 0.45) / 0.5, 0, 1);
@@ -339,7 +321,7 @@ export function Dock() {
     const context = document.createElement('canvas').getContext('2d')!;
     const move = (e: MouseEvent) => {
       const hit = (d: string) => !!d && context.isPointInPath(new Path2D(d), e.clientX, e.clientY);
-      const inside = !!press.current || hit(current.current) || (grip.current?.style.display !== 'none' && hit(gripPath.current?.getAttribute('d') ?? ''));
+      const inside = !!press.current || hit(current.current);
       pass(!inside);
       if (hover.current !== inside) {
         hover.current = inside;
@@ -362,7 +344,7 @@ export function Dock() {
     };
   }, []);
 
-  /* ---------- Reiter und Griff: tippen öffnet, ziehen versetzt ---------- */
+  /* ---------- Reiter: tippen öffnet, ziehen versetzt ---------- */
 
   // am Fenster gelauscht: Beim Ablösen ändert sich die Fenstergröße, und der Zug geht weiter
   useEffect(() => {
@@ -383,7 +365,7 @@ export function Dock() {
       press.current = null;
       document.body.classList.remove('dragging');
       if (!p) return;
-      if (!p.dragging) return void (p.tap && e.type === 'pointerup' && app('chat.toggle'));
+      if (!p.dragging) return void (e.type === 'pointerup' && app('chat.toggle'));
       const released = { x: e.clientX, y: e.clientY, width: window.innerWidth };
       await p.started;
       const f = float.current;
@@ -406,15 +388,14 @@ export function Dock() {
     };
   }, []);
 
-  /** `tap`: Loslassen ohne Ziehen öffnet den Chat. */
-  const handle = (tap: boolean) => ({
+  /** Loslassen ohne Ziehen öffnet den Chat. */
+  const tab = {
     onPointerDown(e: React.PointerEvent) {
       if (e.button !== 0 || float.current) return;
-      press.current = { x: e.clientX, y: e.clientY, dragging: false, tap };
+      press.current = { x: e.clientX, y: e.clientY, dragging: false };
     },
     onContextMenu: () => void app('app.open'),
-  });
-  const tab = handle(true);
+  };
 
   const mood: Mood = state && state.connection !== 'online' ? 'asleep' : busy || working ? 'thinking' : 'idle';
   const count = approvals.length;
@@ -423,12 +404,6 @@ export function Dock() {
     <div className={`liquid ${layout.edge} ${open ? 'open' : ''}`}>
       <svg className="liquid-shape">
         <path ref={path} {...tab} />
-        <g ref={grip} className="liquid-grip">
-          <path ref={gripPath} {...handle(false)} aria-label="Eddie verschieben" />
-          <circle r="1.6" />
-          <circle r="1.6" />
-          <circle r="1.6" />
-        </g>
       </svg>
       <div className="liquid-clip" ref={clip}>
         <div className="liquid-panel" ref={panel} style={{ top: INSET, bottom: INSET, width: `calc(100% - ${INSET * 2}px)` }}>

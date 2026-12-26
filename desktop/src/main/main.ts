@@ -103,7 +103,7 @@ function createWindow(view: string, options: Electron.BrowserWindowConstructorOp
 
 const DOCK_WIDTH = 440;
 const DOCK_HEIGHT = 690;
-/** So weit ist die Mitte des Reiters von der Kante; so viel Platz braucht er nach oben und unten (samt Griff). */
+/** So weit ist die Mitte des Reiters von der Kante; so viel Platz braucht er nach oben und unten. */
 const DOCK_DROP = 29;
 const DOCK_MARGIN = 104;
 let chatOpen = false;

@@ -52,14 +52,15 @@ Die App fragt nichts von selbst. Unter den Einstellungen (Regler oben rechts) st
 
 ## Eddie am Displayrand
 
-Eddie schaut halb aus dem Rand hervor.
+Eddie klebt am Rand und schaut halb daraus hervor.
 
 - **Antippen:** Er kommt heraus, rund um ihn steht der innere Ring: **Eddie, Lokal Claude, Schließen**. Ein Tipp auf
   Eddie oder Lokal Claude öffnet außen einen zweiten Ring mit **Sprechen, Chat, Ausschnitt**. Noch einmal auf die
   Figur in der Mitte tippen öffnet direkt Eddies Chat.
 - **Herausziehen und kurz still halten:** Die Ringe erscheinen; den Finger über Eddie oder Lokal Claude nach außen auf
   eine Aktion ziehen und loslassen.
-- **Weiter ziehen:** Er hängt unter dem Finger und lässt sich an jeden Rand werfen oder höher und tiefer absetzen.
+- **Weiter ziehen:** Er reißt als Tropfen ab, hängt unter dem Finger und lässt sich an jeden Rand werfen oder höher
+  und tiefer absetzen. Dort saugt er sich wieder an; im Flug kann man ihn auch wieder fangen.
 - Fängt eine andere App Wischgesten am Rand ab (zum Beispiel Samsungs „One Hand Operation+“), erst einen Moment auf
   Eddie halten und dann ziehen.
 - Solange Eddie selbst offen ist, bleibt der Rand frei.

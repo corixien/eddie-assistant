@@ -44,8 +44,6 @@ body[data-view="dock"] { background: transparent; overflow: hidden; user-select:
 .liquid-shape { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; filter: drop-shadow(0 6px 18px var(--ob-shadow)); }
 .liquid-shape path { fill: var(--ob-bg-canvas); pointer-events: visiblePainted; cursor: pointer; }
 .liquid.open .liquid-shape path { cursor: default; }
-.liquid-shape .liquid-grip path { cursor: grab; }
-.liquid-grip circle { fill: var(--ob-text-muted); pointer-events: none; }
 body.dragging .liquid-shape path { cursor: grabbing; }
 /* Der Chat wird von derselben Form beschnitten, so kommt er sichtbar aus der Kante heraus. */
 .liquid-clip { position: absolute; inset: 0; pointer-events: none; }

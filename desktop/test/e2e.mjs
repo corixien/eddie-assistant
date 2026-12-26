@@ -251,13 +251,13 @@ try {
 
   const chat = await view('dock');
   await chat.screenshot({ path: join(out, '08-figur.png'), omitBackground: true });
-  // Versetzen: am Griff abziehen, als freier Tropfen auf die andere Seite, dort saugt er sich an
+  // Versetzen: am Reiter abziehen, als freier Tropfen auf die andere Seite, dort saugt er sich an
   const bounds = () => app.evaluate(({ BrowserWindow, screen }) => ({ ...BrowserWindow.getAllWindows().find((w) => w.getTitle() === 'Eddie' && w.isAlwaysOnTop()).getBounds(), area: screen.getPrimaryDisplay().workArea }));
   const before = await bounds();
   // Ziel in Koordinaten des dann bildschirmfüllenden Fensters (innerhalb: außerhalb meldet der Testtreiber nichts)
   const pull = async (to, name) => {
-    const grip = await chat.locator('.liquid-grip path').boundingBox();
-    const x = grip.x + grip.width / 2, y = grip.y + grip.height / 2;
+    const tab = await chat.locator('.liquid-figure button').boundingBox();
+    const x = tab.x + tab.width / 2, y = tab.y + tab.height / 2;
     await chat.mouse.move(x, y);
     await chat.mouse.down();
     await chat.mouse.move(x - 12, y);
@@ -276,7 +276,7 @@ try {
   await chat.screenshot({ path: join(out, '08a-links.png'), omitBackground: true });
   const back = await pull(before.area.width * 0.8);
   assert.equal(back.x + back.width, back.area.x + back.area.width, 'und wieder rechts');
-  step('Dock am Griff auf die andere Seite und zurück versetzt');
+  step('Dock am Reiter auf die andere Seite und zurück versetzt');
   await chat.getByRole('button', { name: 'Eddie öffnen' }).click();
   await chat.getByText('Was steht an?').waitFor();
   await chat.waitForTimeout(60);
