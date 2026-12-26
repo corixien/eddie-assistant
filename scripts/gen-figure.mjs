@@ -73,12 +73,33 @@ ${EYE_IDS.map(parts).join(',\n')}};
 `;
 };
 
+/** Alles, woraus der Android-Build die App-Symbole in jedem Aussehen baut (android/app/build.gradle.kts). */
+const icons = () =>
+  `${JSON.stringify(
+    {
+      shapes: SHAPE_IDS.map((id) => ({ id, d: SHAPES[id].d })),
+      eyes: EYE_IDS.map((id) => ({
+        id,
+        parts: EYES[id].eyes.flatMap((eye) => eye.parts).map((p) => ({ d: p.d, color: p.fill === 'ink' ? argb(INK) : '#FFFFFFFF' })),
+        holes: EYES[id].eyes.map((eye) => ellipse(eye.cx, eye.cy, 7.6, 9)).join(''),
+      })),
+      colors: COLORS.map((c) => {
+        const { light, base, dark } = shades(c.value);
+        return { light: argb(light), base: argb(base), dark: argb(dark) };
+      }),
+      default: { shape: DEFAULT_AVATAR.shape, color: COLORS.findIndex((c) => c.value === DEFAULT_AVATAR.color), eyes: DEFAULT_AVATAR.eyes },
+    },
+    null,
+    1,
+  )}\n`;
+
 export function files() {
   const color = DEFAULT_AVATAR.color;
   const eyes = EYES[DEFAULT_AVATAR.eyes].eyes;
   const face = (inner) => vector(60, 56, group(0.56, 0, inner));
   const res = 'android/app/src/main/res/drawable';
   return {
+    'android/app/eddie-icons.json': icons(),
     'android/app/src/eddie/java/app/buddy/assistant/EddieShapes.java': java(),
     'android/app/src/eddie/res/drawable/ic_eddie.xml': vector(24, 24, group(0.24, 0, mono())),
     [`${res}/ic_launcher_foreground.xml`]: vector(108, 108, group(0.62, 23, body(color) + eyeParts(eyes))),

@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -14,6 +15,7 @@ import android.hardware.display.DisplayManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.Display;
 import android.view.Gravity;
@@ -27,14 +29,15 @@ import android.view.animation.OvershootInterpolator;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 /**
- * Eddie at the edge of the display: he peeks out, is pulled out, and held (or tapped once he is out) he spreads his
- * actions around himself (Sprechen, Chat, Lokal Claude, Schau hier, Schließen). Dragged up or down he moves, dragged
- * across he changes sides.
+ * Eddie at the edge of the display. A tap brings him out and spreads his actions around him; a tap on him once he is
+ * out opens the chat. Pulled out and held, the actions open under the finger and letting go on one runs it. Pulled
+ * further, or up and down, he comes loose, stays under the finger and can be thrown to either edge.
  */
 final class EddieEdge {
     private static EddieEdge current;
@@ -43,25 +46,32 @@ final class EddieEdge {
     /** Our own screens in front: he doesn't stand over his own buttons. */
     private static int screens;
 
-    private static final int FIGURE = 54, PEEK_W = 34, PEEK_H = 72, OUT_W = 104, OUT_H = 148;
-    private static final int TAP = 0, PULL = 1, MOVE = 2, HOLD = 3;
+    private static final int FIGURE = 54, PEEK_W = 34, PEEK_H = 72, OUT_W = 104, OUT_H = 148, LOOSE = 76;
+    private static final int TAP = 0, PULL = 1, CARRY = 2, HELD = 3;
 
     private final Context context;
     private final WindowManager windows;
-    private final int type;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private View handle;
-    private boolean left;
-    private int y;
+    private final EddieRadialMenu menu;
+    private final int type;
     private Bay bay;
     private EddieFigure figure;
-    private final EddieRadialMenu menu;
     private WindowManager.LayoutParams params;
-    private ValueAnimator spring;
+    private ValueAnimator motion;
+    private boolean left;
+    /** How far down the screen he sits, as a share of its height. */
+    private float at;
     /** 0 peeking, 1 out of the edge. */
-    private float out, downX, downY, downOut;
-    private int downAt, gesture;
+    private float out, downX, downY, downOut, lastX, lastY, stillX, stillY;
+    private int gesture;
+    /** Off the edge, in the hand or in the air. */
+    private boolean loose;
+    /** The menu shows him in its middle: the handle draws nothing meanwhile. */
+    private boolean bare;
+    /** The finger's last moments: time, x, y — for the throw. */
+    private final ArrayDeque<float[]> trail = new ArrayDeque<>();
     private final Runnable hold = this::onHold;
+    private final Runnable still = this::onStill;
     private final Runnable retract = this::retract;
 
     private EddieEdge(Context context, int type) {
@@ -70,7 +80,11 @@ final class EddieEdge {
         windows = context.getSystemService(WindowManager.class);
         menu = new EddieRadialMenu(context, windows, type);
         left = EddiePrefs.flag(context, "edgeLeft", false);
-        y = EddiePrefs.sp(context).getInt("edgeY", -dp(80));
+        at = EddiePrefs.sp(context).getFloat("edgeAt", 0.4f);
+    }
+
+    static boolean screenShown() {
+        return screens > 0;
     }
 
     /** From the app's start on: away while one of our screens shows, back when it is gone. */
@@ -83,7 +97,10 @@ final class EddieEdge {
 
             @Override
             public void onActivityStopped(Activity a) {
-                if (--screens == 0) refresh(a.getApplicationContext());
+                if (--screens == 0) {
+                    EddieLauncher.apply(a.getApplicationContext());
+                    refresh(a.getApplicationContext());
+                }
             }
 
             @Override
@@ -137,34 +154,31 @@ final class EddieEdge {
 
     static void remove() {
         if (current == null) return;
-        current.main.removeCallbacksAndMessages(null);
-        current.menu.close(false);
-        current.take(current.handle);
+        EddieEdge gone = current;
         current = null;
+        gone.main.removeCallbacksAndMessages(null);
+        if (gone.motion != null) gone.motion.cancel();
+        gone.menu.close(false);
+        if (gone.bay != null && gone.bay.isAttachedToWindow()) gone.windows.removeView(gone.bay);
     }
 
-    private int dp(int v) {
+    private int dp(float v) {
         return Math.round(v * context.getResources().getDisplayMetrics().density);
     }
 
-    private int gravity() {
-        return (left ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL;
+    private Rect screen() {
+        return windows.getMaximumWindowMetrics().getBounds();
     }
 
-    private void take(View v) {
-        if (v != null && v.isAttachedToWindow()) windows.removeView(v);
-    }
-
-    private WindowManager.LayoutParams params(int width, int height, int flags) {
-        WindowManager.LayoutParams p = new WindowManager.LayoutParams(width, height, type,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | flags, PixelFormat.TRANSLUCENT);
-        p.gravity = gravity();
-        return p;
+    /** His height on the screen, kept clear of the top and the bottom. */
+    private int centreY() {
+        int h = screen().height();
+        return Math.round(Math.max(dp(90), Math.min(h - dp(90), at * h)));
     }
 
     /**
-     * The window at the edge: a small one while Eddie only peeks out, a larger one while he is out. It draws the
-     * bay he sits in, grown out of the edge with soft shoulders.
+     * The window at the edge: a small one while Eddie only peeks out, a larger one while he is out, a round one while
+     * he is loose. At the edge it draws the bay he sits in, grown out of the edge with soft shoulders.
      */
     private final class Bay extends FrameLayout {
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -173,7 +187,7 @@ final class EddieEdge {
         Bay() {
             super(context);
             setWillNotDraw(false);
-            setContentDescription("Eddie öffnen");
+            setContentDescription("Eddie");
             figure = new EddieFigure(context);
             addView(figure, new FrameLayout.LayoutParams(dp(FIGURE), dp(FIGURE), Gravity.TOP | Gravity.LEFT));
         }
@@ -186,14 +200,26 @@ final class EddieEdge {
             place();
         }
 
-        /** Where Eddie is for the current progress: half behind the edge at 0, in his bay at 1. */
+        @Override
+        protected void onConfigurationChanged(Configuration config) {
+            super.onConfigurationChanged(config);
+            // turned or folded: back to the same side and height
+            post(() -> {
+                if (current == EddieEdge.this && !loose) dock(params.width);
+            });
+        }
+
+        /** Where Eddie is for the current progress: half behind the edge at 0, in his bay at 1, in the middle when loose. */
         void place() {
-            float inward = dp(4) + out * dp(38);
-            float centre = left ? inward : getWidth() - inward;
-            figure.setTranslationX(centre - dp(FIGURE) / 2f);
+            if (loose) {
+                figure.setTranslationX((getWidth() - dp(FIGURE)) / 2f);
+            } else {
+                float inward = dp(4) + out * dp(38);
+                figure.setTranslationX((left ? inward : getWidth() - inward) - dp(FIGURE) / 2f);
+            }
             figure.setTranslationY((getHeight() - dp(FIGURE)) / 2f);
             // peeking, he looks into the screen and leans a little
-            float peeking = Math.max(0, 1 - out);
+            float peeking = loose ? 0 : Math.max(0, 1 - out);
             figure.look((left ? 9 : -9) * peeking);
             figure.setRotation((left ? 14 : -14) * peeking);
             invalidate();
@@ -201,9 +227,17 @@ final class EddieEdge {
 
         @Override
         protected void onDraw(Canvas canvas) {
+            if (bare) return;
+            fill.setColor(Ui.CARD);
+            fill.setShadowLayer(dp(6), 0, dp(2), 0x55000000);
+            float cy = getHeight() / 2f;
+            if (loose) {
+                canvas.drawCircle(getWidth() / 2f, cy, dp(32), fill);
+                return;
+            }
             if (out <= 0.02f) return;
             float depth = out * dp(82), half = (dp(40) + Math.min(out, 1) * dp(52)) / 2f, shoulder = Math.min(dp(20), depth / 2);
-            float cy = getHeight() / 2f, top = cy - half, bottom = cy + half;
+            float top = cy - half, bottom = cy + half;
             float corner = Math.max(0, Math.min(half, depth - shoulder));
             shape.reset();
             // u counts from the edge inwards, so that one path serves both sides
@@ -216,8 +250,6 @@ final class EddieEdge {
             line(shoulder, bottom);
             quad(0, bottom, 0, bottom + shoulder);
             shape.close();
-            fill.setColor(Ui.CARD);
-            fill.setShadowLayer(dp(6), 0, dp(2), 0x55000000);
             canvas.drawPath(shape, fill);
         }
 
@@ -244,86 +276,142 @@ final class EddieEdge {
 
     private void showHandle() {
         bay = new Bay();
-        params = params(dp(PEEK_W), dp(PEEK_H), WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH);
-        params.y = y;
+        params = new WindowManager.LayoutParams(dp(PEEK_W), dp(PEEK_H), type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT);
+        // positions are screen coordinates, bars and cutout included: the finger and the window agree
+        params.gravity = Gravity.TOP | Gravity.LEFT;
+        params.setFitInsetsTypes(0);
+        params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        params.x = left ? 0 : screen().width() - params.width;
+        params.y = centreY() - params.height / 2;
         bay.setOnTouchListener(this::touch);
         windows.addView(bay, params);
-        handle = bay;
-        // once, so people find the menu: it pops halfway out and says "Halt mich"
-        if (!EddiePrefs.flag(context, "edgeHint", false)) {
+        // once, so people find the menu: it pops halfway out
+        if (!EddiePrefs.flag(context, "edgeHint2", false)) {
             main.postDelayed(() -> {
-                if (current != this || menu.isOpen() || out > 0) return;
-                EddiePrefs.setFlag(context, "edgeHint", true);
+                if (current != this || menu.isOpen() || out > 0 || loose) return;
+                EddiePrefs.setFlag(context, "edgeHint2", true);
                 settle(1);
                 main.postDelayed(() -> {
                     if (current != this || menu.isOpen()) return;
-                    int[] at = centre();
-                    menu.peek(at[0], at[1], !left, actions());
+                    menu.peek(menuX(), centreY(), !left, actions());
                 }, 400);
             }, 900);
         }
     }
 
+    /** Put the window at its edge in the given width (small or large). */
+    private void dock(int width) {
+        boolean large = width >= dp(OUT_W);
+        params.width = dp(large ? OUT_W : PEEK_W);
+        params.height = dp(large ? OUT_H : PEEK_H);
+        params.x = left ? 0 : screen().width() - params.width;
+        params.y = centreY() - params.height / 2;
+        windows.updateViewLayout(bay, params);
+        bay.place();
+    }
+
+    private void grow(boolean large) {
+        if (!loose && params.width != dp(large ? OUT_W : PEEK_W)) dock(dp(large ? OUT_W : PEEK_W));
+    }
+
+    private void track(float x, float y) {
+        float now = SystemClock.uptimeMillis();
+        trail.addLast(new float[]{now, x, y});
+        while (trail.size() > 2 && now - trail.peekFirst()[0] > 110) trail.removeFirst();
+        lastX = x;
+        lastY = y;
+    }
+
     private boolean touch(View view, MotionEvent e) {
+        float x = e.getRawX(), y = e.getRawY();
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_OUTSIDE:
-                if (!menu.isOpen()) settle(0);
+                if (!menu.isOpen() && !loose) settle(0);
                 return false;
             case MotionEvent.ACTION_DOWN:
-                downX = e.getRawX();
-                downY = e.getRawY();
-                downOut = out;
-                downAt = y;
-                gesture = TAP;
+                if (motion != null) motion.cancel();
                 main.removeCallbacks(retract);
-                main.postDelayed(hold, ViewConfiguration.getLongPressTimeout());
+                downX = x;
+                downY = y;
+                downOut = out;
+                trail.clear();
+                track(x, y);
                 figure.animate().scaleX(1.1f).scaleY(1.1f).setDuration(140).start();
-                return true;
-            case MotionEvent.ACTION_MOVE: {
-                if (gesture == HOLD) {
-                    menu.hover(e.getRawX(), e.getRawY());
+                if (loose) { // caught in the air
+                    gesture = CARRY;
                     return true;
                 }
-                float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
-                float inward = left ? dx : -dx;
-                if (gesture == TAP && Math.hypot(dx, dy) > ViewConfiguration.get(context).getScaledTouchSlop()) {
+                gesture = TAP;
+                main.postDelayed(hold, ViewConfiguration.getLongPressTimeout());
+                return true;
+            case MotionEvent.ACTION_MOVE: {
+                track(x, y);
+                float dx = x - downX, dy = y - downY, inward = left ? dx : -dx;
+                if (gesture == HELD) {
+                    // far beyond the actions he comes loose again; otherwise the finger picks one
+                    if (Math.hypot(x - menuX(), y - centreY()) > dp(205)) {
+                        menu.close(false);
+                        carry(x, y);
+                    } else {
+                        menu.hover(x, y);
+                    }
+                    return true;
+                }
+                if (gesture == TAP) {
+                    if (Math.hypot(dx, dy) <= ViewConfiguration.get(context).getScaledTouchSlop()) return true;
                     main.removeCallbacks(hold);
-                    gesture = Math.abs(dx) > Math.abs(dy) ? PULL : MOVE;
+                    if (Math.abs(dx) > Math.abs(dy) && (inward > 0 || downOut > 0.5f)) {
+                        gesture = PULL;
+                        stillX = x;
+                        stillY = y;
+                        main.postDelayed(still, 260);
+                    } else {
+                        carry(x, y);
+                    }
                 }
                 if (gesture == PULL) {
+                    if (inward > dp(130) || Math.abs(dy) > dp(56)) {
+                        carry(x, y);
+                        return true;
+                    }
                     grow(true);
                     out = Math.max(0, Math.min(1.12f, downOut + inward / dp(64)));
                     bay.place();
-                } else if (gesture == MOVE) {
-                    int width = windows.getMaximumWindowMetrics().getBounds().width();
-                    boolean toLeft = e.getRawX() < width / 2f;
-                    y = Math.round(downAt + dy);
-                    params.y = y;
-                    if (toLeft != left) {
-                        left = toLeft;
-                        params.gravity = gravity();
-                        bay.place();
+                    if (Math.hypot(x - stillX, y - stillY) > ViewConfiguration.get(context).getScaledTouchSlop()) {
+                        stillX = x;
+                        stillY = y;
+                        main.removeCallbacks(still);
+                        main.postDelayed(still, 260);
                     }
-                    windows.updateViewLayout(bay, params);
+                } else if (gesture == CARRY) {
+                    follow(x, y);
                 }
                 return true;
             }
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL: {
                 main.removeCallbacks(hold);
+                main.removeCallbacks(still);
                 figure.animate().scaleX(1f).scaleY(1f).setDuration(140).start();
                 boolean up = e.getActionMasked() == MotionEvent.ACTION_UP;
-                if (gesture == HOLD) {
+                if (gesture == HELD) {
                     if (up) menu.release();
+                } else if (gesture == CARRY) {
+                    fling();
                 } else if (gesture == PULL) {
                     settle(out > (downOut > 0.5f ? 0.65f : 0.35f) ? 1 : 0);
-                } else if (gesture == MOVE) {
-                    EddiePrefs.sp(context).edit().putInt("edgeY", y).putBoolean("edgeLeft", left).apply();
-                    settle(out);
                 } else if (up) {
-                    // a tap: peeking he comes out, out he shows what he can do
-                    if (downOut < 0.5f) settle(1);
-                    else openMenu();
+                    // a tap: out he opens the chat, peeking he comes out with his actions
+                    if (downOut > 0.5f) {
+                        chat();
+                        settle(0);
+                    } else {
+                        settle(1);
+                        openMenu();
+                    }
                 }
                 return true;
             }
@@ -332,36 +420,101 @@ final class EddieEdge {
         }
     }
 
+    /** Pulled out and held still: the actions open under the finger. */
+    private void onStill() {
+        if (gesture != PULL || out < 0.6f) return;
+        gesture = HELD;
+        figure.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        settle(1);
+        openMenu();
+        menu.hover(lastX, lastY);
+    }
+
+    private void onHold() {
+        if (gesture != TAP) return;
+        gesture = HELD;
+        figure.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        if (out < 1) settle(1);
+        openMenu();
+    }
+
+    /** Off the edge and into the hand. */
+    private void carry(float x, float y) {
+        main.removeCallbacks(hold);
+        main.removeCallbacks(still);
+        main.removeCallbacks(retract);
+        if (motion != null) motion.cancel();
+        gesture = CARRY;
+        loose = true;
+        out = 0;
+        params.width = params.height = dp(LOOSE);
+        figure.mood(EddieFigure.HAPPY);
+        figure.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        follow(x, y);
+    }
+
+    private void follow(float x, float y) {
+        params.x = Math.round(x - params.width / 2f);
+        params.y = Math.round(y - params.height / 2f);
+        windows.updateViewLayout(bay, params);
+        bay.place();
+    }
+
+    /** Let go in the air: to the edge he was thrown at, or the nearer one. */
+    private void fling() {
+        float vx = 0, vy = 0;
+        float[] first = trail.peekFirst(), last = trail.peekLast();
+        if (first != null && last != null && last[0] > first[0] && SystemClock.uptimeMillis() - last[0] < 120) {
+            vx = (last[1] - first[1]) / (last[0] - first[0]) * 1000;
+            vy = (last[2] - first[2]) / (last[0] - first[0]) * 1000;
+        }
+        Rect s = screen();
+        final int size = params.width;
+        final boolean toLeft = Math.abs(vx) > dp(450) ? vx < 0 : params.x + size / 2f < s.width() / 2f;
+        final float toY = Math.max(dp(90), Math.min(s.height() - dp(90), params.y + size / 2f + vy * 0.12f));
+        final float fromX = params.x, fromY = params.y;
+        final float tx = toLeft ? -dp(8) : s.width() - size + dp(8), ty = toY - size / 2f;
+        double distance = Math.hypot(tx - fromX, ty - fromY), speed = Math.hypot(vx, vy);
+        motion = ValueAnimator.ofFloat(0f, 1f);
+        motion.setDuration((long) Math.max(180, Math.min(420, distance / Math.max(speed, dp(1400)) * 1000 + 140)));
+        motion.setInterpolator(new OvershootInterpolator(1.1f));
+        motion.addUpdateListener(a -> {
+            if (current != this || !loose) return;
+            float p = (float) a.getAnimatedValue();
+            params.x = Math.round(fromX + (tx - fromX) * p);
+            params.y = Math.round(fromY + (ty - fromY) * p);
+            windows.updateViewLayout(bay, params);
+            if (a.getAnimatedFraction() >= 1f) land(toLeft, toY / s.height());
+        });
+        motion.start();
+    }
+
+    private void land(boolean toLeft, float share) {
+        loose = false;
+        left = toLeft;
+        at = share;
+        EddiePrefs.sp(context).edit().putFloat("edgeAt", at).putBoolean("edgeLeft", left).apply();
+        figure.mood(EddieFigure.IDLE);
+        out = 0;
+        dock(dp(PEEK_W));
+    }
+
     /** He slips back, unless his menu is open. */
     private void retract() {
         if (!menu.isOpen()) settle(0);
     }
 
-    private void onHold() {
-        if (gesture != TAP) return;
-        gesture = HOLD;
-        figure.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        if (out < 1) {
-            // the menu opens around where he is going to be
-            settle(1);
-        }
-        openMenu();
-    }
-
-    /** Eddie's centre on the screen once he is out. */
-    private int[] centre() {
-        int[] at = new int[2];
-        bay.getLocationOnScreen(at);
-        int x = left ? at[0] + dp(42) : at[0] + bay.getWidth() - dp(42);
-        return new int[]{x, at[1] + bay.getHeight() / 2};
+    /** Eddie's centre once he is out, across the screen. */
+    private int menuX() {
+        return left ? dp(42) : screen().width() - dp(42);
     }
 
     private List<EddieRadialMenu.Action> actions() {
         List<EddieRadialMenu.Action> list = new ArrayList<>();
         list.add(new EddieRadialMenu.Action(R.drawable.ms_mic, "Sprechen", 0xFFF23FB6, this::talk));
-        list.add(new EddieRadialMenu.Action(R.drawable.ms_forum, "Chat", 0xFF2E90FF, () -> start(new Intent(context, EddieChatActivity.class))));
+        list.add(new EddieRadialMenu.Action(R.drawable.ms_forum, "Chat", 0xFF2E90FF, this::chat));
+        list.add(new EddieRadialMenu.Action(R.drawable.ms_photo_camera, "Ausschnitt", 0xFF86E01E, this::look));
         list.add(new EddieRadialMenu.Action(R.drawable.ms_smartphone, "Lokal Claude", 0xFFFF8A14, () -> start(new Intent(context, MainActivity.class))));
-        list.add(new EddieRadialMenu.Action(R.drawable.ms_photo_camera, "Schau hier", 0xFF86E01E, this::look));
         list.add(new EddieRadialMenu.Action(R.drawable.ms_close, "Schließen", 0xFFA3A3AD, () -> {
             dismissed = true;
             remove();
@@ -371,37 +524,30 @@ final class EddieEdge {
 
     private void openMenu() {
         grow(true);
-        // the window has to be laid out at its large size before its place is known
-        main.postDelayed(() -> {
+        bare = true;
+        figure.setAlpha(0f);
+        bay.invalidate();
+        menu.open(menuX(), centreY(), !left, actions(), this::chat, () -> {
+            bare = false;
             if (current != this) return;
-            int[] at = centre();
-            figure.mood(EddieFigure.HAPPY);
-            menu.open(at[0], at[1], !left, actions(), () -> {
-                figure.mood(EddieFigure.IDLE);
-                settle(0);
-            });
-        }, 64);
-    }
-
-    private void grow(boolean large) {
-        int w = dp(large ? OUT_W : PEEK_W), h = dp(large ? OUT_H : PEEK_H);
-        if (params.width == w) return;
-        params.width = w;
-        params.height = h;
-        windows.updateViewLayout(bay, params);
+            figure.setAlpha(1f);
+            bay.invalidate();
+            settle(0);
+        });
     }
 
     /** Spring to peeking (0) or out (1). */
     private void settle(float to) {
         main.removeCallbacks(retract);
-        if (spring != null) spring.cancel();
+        if (motion != null) motion.cancel();
+        if (loose) return;
         if (to > 0) grow(true);
         float from = out;
-        spring = ValueAnimator.ofFloat(0f, 1f);
-        spring.setDuration(to > from ? 340 : 220);
-        spring.setInterpolator(to > from ? new OvershootInterpolator(1.4f) : new DecelerateInterpolator(1.6f));
-        spring.addUpdateListener(a -> {
-            if (current != this) return;
+        motion = ValueAnimator.ofFloat(0f, 1f);
+        motion.setDuration(to > from ? 340 : 220);
+        motion.setInterpolator(to > from ? new OvershootInterpolator(1.4f) : new DecelerateInterpolator(1.6f));
+        motion.addUpdateListener(a -> {
+            if (current != this || loose) return;
             out = Math.max(0, from + (to - from) * (float) a.getAnimatedValue());
             bay.place();
             if (a.getAnimatedFraction() >= 1f) {
@@ -409,7 +555,7 @@ final class EddieEdge {
                 else main.postDelayed(retract, 6000);
             }
         });
-        spring.start();
+        motion.start();
     }
 
     private void start(Intent intent) {
@@ -421,29 +567,31 @@ final class EddieEdge {
         }
     }
 
+    private void chat() {
+        start(new Intent(context, EddieChatActivity.class));
+    }
+
     private void talk() {
         start(new Intent(context, EddieChatActivity.class).putExtra(EddieChatActivity.EXTRA_TALK, true));
     }
 
-    /** "Schau hier": a picture of what's on the screen goes into the chat, to be asked about. */
+    /** "Ausschnitt": a picture of what's on the screen, to mark a part of and ask about. */
     private void look() {
         if (!EddiePhone.available()) {
             Toast.makeText(context, "Dafür braucht Eddie die Bedienungshilfe", Toast.LENGTH_LONG).show();
             start(new Intent(context, EddiePairActivity.class));
             return;
         }
-        if (handle != null) handle.setVisibility(View.INVISIBLE);
+        if (bay != null) bay.setVisibility(View.INVISIBLE);
         main.postDelayed(() -> new Thread(() -> {
             try {
-                String image = EddiePhone.screenshot().getString("image");
-                main.post(() -> start(new Intent(context, EddieChatActivity.class)
-                        .putExtra(EddieChatActivity.EXTRA_IMAGE, image).putExtra(EddieChatActivity.EXTRA_VIA, "screen")));
+                EddieCropActivity.open(context, EddiePhone.grab(), "screen", null);
             } catch (Exception e) {
                 main.post(() -> Toast.makeText(context, e.getMessage(), Toast.LENGTH_LONG).show());
             }
             main.post(() -> {
-                if (handle != null) handle.setVisibility(View.VISIBLE);
+                if (bay != null) bay.setVisibility(View.VISIBLE);
             });
-        }, "eddie-look").start(), 250);
+        }, "eddie-look").start(), 320);
     }
 }

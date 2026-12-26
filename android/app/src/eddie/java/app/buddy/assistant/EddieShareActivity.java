@@ -6,12 +6,9 @@ import android.graphics.Bitmap;
 import android.graphics.ImageDecoder;
 import android.net.Uri;
 import android.os.Bundle;
-import android.util.Base64;
 import android.widget.Toast;
 
-import java.io.ByteArrayOutputStream;
-
-/** "An Eddie senden" in other apps' share sheets: text and pictures go into the chat, to be sent from there. */
+/** "An Eddie senden" in other apps' share sheets: text goes into the chat, pictures to the crop screen first. */
 public final class EddieShareActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
@@ -25,40 +22,47 @@ public final class EddieShareActivity extends Activity {
             finish();
             return;
         }
-        String shared = text;
+        String shared = text != null && text.length() > 20_000 ? text.substring(0, 20_000) : text;
+        if (stream == null) {
+            toChat(shared);
+            finish();
+            return;
+        }
         new Thread(() -> {
-            String image = null;
             try {
-                if (stream != null) image = encode(stream);
+                Bitmap picture = read(stream);
+                runOnUiThread(() -> {
+                    try {
+                        EddieCropActivity.open(this, picture, "share", shared);
+                    } catch (Exception e) {
+                        Toast.makeText(this, "Das Bild lässt sich nicht öffnen", Toast.LENGTH_LONG).show();
+                    }
+                    finish();
+                });
             } catch (Exception e) {
-                runOnUiThread(() -> Toast.makeText(this, "Das Bild lässt sich nicht lesen", Toast.LENGTH_LONG).show());
+                runOnUiThread(() -> {
+                    Toast.makeText(this, "Das Bild lässt sich nicht lesen", Toast.LENGTH_LONG).show();
+                    if (shared != null) toChat(shared);
+                    finish();
+                });
             }
-            String got = image;
-            runOnUiThread(() -> {
-                if (got != null || shared != null) {
-                    Intent chat = new Intent(this, EddieChatActivity.class)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                            .putExtra(EddieChatActivity.EXTRA_VIA, "share");
-                    if (shared != null) chat.putExtra(EddieChatActivity.EXTRA_TEXT, shared.length() > 20_000 ? shared.substring(0, 20_000) : shared);
-                    if (got != null) chat.putExtra(EddieChatActivity.EXTRA_IMAGE, got);
-                    startActivity(chat);
-                }
-                finish();
-            });
         }, "eddie-share").start();
     }
 
-    private String encode(Uri uri) throws Exception {
+    private void toChat(String text) {
+        startActivity(new Intent(this, EddieChatActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(EddieChatActivity.EXTRA_VIA, "share").putExtra(EddieChatActivity.EXTRA_TEXT, text));
+    }
+
+    private Bitmap read(Uri uri) throws Exception {
         // only what another app hands over by content URI; a file path could point into this app's own data
         if (!"content".equals(uri.getScheme())) throw new SecurityException("Nur geteilte Inhalte");
-        Bitmap bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(), uri), (decoder, info, source) -> {
+        return ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(), uri), (decoder, info, source) -> {
             int width = info.getSize().getWidth(), height = info.getSize().getHeight();
-            float scale = Math.min(1f, 1280f / Math.max(width, height));
+            float scale = Math.min(1f, 2400f / Math.max(width, height));
             decoder.setTargetSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
             decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
         });
-        ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
-        bitmap.compress(Bitmap.CompressFormat.JPEG, 75, jpeg);
-        return Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP);
     }
 }

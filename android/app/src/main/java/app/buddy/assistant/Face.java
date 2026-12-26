@@ -144,11 +144,11 @@ final class Face {
         return picture(c) != null ? picture : buddy;
     }
 
-    /** Shows Buddy's face in an avatar or tile: the picked picture, else the drawing {@code res}. */
+    /** Shows Buddy's face in an avatar or tile: the picked picture, else Eddie as he looks now. */
     static void set(ImageView v, int res) {
         Bitmap b = picture(v.getContext());
         if (b != null) v.setImageBitmap(b);
-        else v.setImageResource(res);
+        else v.setImageDrawable(EddieFigure.face(v.getContext(), res));
     }
 
     /**

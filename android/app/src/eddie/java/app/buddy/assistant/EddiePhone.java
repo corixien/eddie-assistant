@@ -121,6 +121,17 @@ final class EddiePhone {
     }
 
     static JSONObject screenshot() throws Exception {
+        Bitmap full = grab();
+        int height = Math.round(full.getHeight() * (WIDTH / (float) full.getWidth()));
+        Bitmap small = Bitmap.createScaledBitmap(full, WIDTH, height, true);
+        ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
+        small.compress(Bitmap.CompressFormat.JPEG, 70, jpeg);
+        return new JSONObject().put("image", Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP))
+                .put("mimeType", "image/jpeg").put("text", "Bildschirm " + WIDTH + "×" + height);
+    }
+
+    /** The screen as it is, in full resolution (through the accessibility service). */
+    static Bitmap grab() throws Exception {
         CompletableFuture<Bitmap> shot = new CompletableFuture<>();
         service().takeScreenshot(Display.DEFAULT_DISPLAY, Runnable::run, new AccessibilityService.TakeScreenshotCallback() {
             @Override
@@ -138,12 +149,7 @@ final class EddiePhone {
         });
         Bitmap full = shot.get(10, TimeUnit.SECONDS);
         if (full == null) throw new IllegalStateException("Kein Bildschirmfoto möglich");
-        int height = Math.round(full.getHeight() * (WIDTH / (float) full.getWidth()));
-        Bitmap small = Bitmap.createScaledBitmap(full, WIDTH, height, true);
-        ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
-        small.compress(Bitmap.CompressFormat.JPEG, 70, jpeg);
-        return new JSONObject().put("image", Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP))
-                .put("mimeType", "image/jpeg").put("text", "Bildschirm " + WIDTH + "×" + height);
+        return full;
     }
 
     private static String read(Context c) {

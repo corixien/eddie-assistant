@@ -132,6 +132,43 @@ final class EddieFigure extends View {
         canvas.restore();
     }
 
+    /**
+     * Eddie's current look as a still picture, for places that take no view: the task switcher, notifications,
+     * Buddy's bubble. eyes: a kind other than the chosen one (null: the chosen); shift: where they look.
+     */
+    static Bitmap picture(Context c, int px, String eyes, float shiftX, float shiftY, boolean asleep) {
+        Bitmap bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        canvas.scale(px / 100f, px / 100f);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        int color = EddiePrefs.avatarColor(c);
+        if (asleep) color = Theme.blend(color, 0xFF6B6B75, 0.4f);
+        paint.setShader(new RadialGradient(32, 26, 78,
+                new int[]{Theme.blend(0xFFFFFFFF, color, 0.45f), color, Theme.darken(color, 0.8f)},
+                new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+        canvas.drawPath(path(EddieShapes.SHAPE_PATHS[index(EddieShapes.SHAPE_IDS, EddiePrefs.avatarShape(c))]), paint);
+        paint.setShader(null);
+        canvas.translate(shiftX, shiftY);
+        for (String[] one : EddieShapes.EYE_PARTS[index(EddieShapes.EYE_IDS, eyes == null ? EddiePrefs.avatarEyes(c) : eyes)]) {
+            canvas.save();
+            canvas.scale(1, asleep ? 0.14f : 1, Float.parseFloat(one[0]), Float.parseFloat(one[1]));
+            for (int i = 2; i < one.length; i++) {
+                paint.setColor(one[i].charAt(0) == 'i' ? INK : 0xFFFFFFFF);
+                canvas.drawPath(path(one[i].substring(1)), paint);
+            }
+            canvas.restore();
+        }
+        return bitmap;
+    }
+
+    /** Buddy's drawn face in Eddie's look: thinking, paused and the rest as Buddy's drawings have them. */
+    static android.graphics.drawable.Drawable face(Context c, int res) {
+        boolean thinking = res == R.drawable.bubble_face_thinking, paused = res == R.drawable.bubble_face_paused;
+        String eyes = res == R.drawable.bubble_face_brace ? "bogen" : res == R.drawable.bubble_face_fired ? "gross" : null;
+        return new android.graphics.drawable.BitmapDrawable(c.getResources(),
+                picture(c, 256, eyes, thinking ? 5 : 0, thinking ? -4 : 0, paused));
+    }
+
     /** The chosen shape for notifications: one colour, the eyes punched out. */
     static Icon smallIcon(Context c) {
         int px = Ui.dp(c, 24);

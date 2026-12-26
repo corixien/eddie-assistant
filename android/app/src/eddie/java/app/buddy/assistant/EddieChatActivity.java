@@ -8,6 +8,12 @@ import android.text.InputType;
 import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowInsets;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
@@ -25,9 +31,36 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
-/** The chat with Eddie on the server: the app's first screen. "Lokal Claude" opens the agent on this phone. */
-public final class EddieChatActivity extends Activity implements EddieLink.Listener {
+/**
+ * The app's screen: the chat with Eddie on the server, and under it a bar to everything else (today, brain, remote
+ * control and more), which are the PC app's views in a page. "Lokal Claude" opens the agent on this phone.
+ */
+public final class EddieChatActivity extends Activity implements EddieLink.Listener, EddieWeb.Host {
     static final String EXTRA_TALK = "talk", EXTRA_TEXT = "text", EXTRA_IMAGE = "image", EXTRA_VIA = "via";
+    private static final int PICK = 7;
+
+    /** A cropped picture from EddieCropActivity, waiting for this screen. Set only from inside the app. */
+    private static String handImage, handText, handVia;
+    private static boolean handSend;
+
+    static void handOver(String image, String text, String via, boolean send) {
+        handImage = image;
+        handText = text;
+        handVia = via;
+        handSend = send;
+    }
+
+    private void takeHanded() {
+        if (handImage == null) return;
+        select(CHAT);
+        attach(handImage);
+        if (handText != null && !handText.isEmpty()) input.setText(handText);
+        via = handVia == null ? "screen" : handVia;
+        boolean now = handSend;
+        handImage = handText = handVia = null;
+        handSend = false;
+        if (now) send();
+    }
 
     private EddieFigure figure;
     private TextView status, streamingView, activityView;
@@ -44,6 +77,19 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
     /** The server and pairing the shown messages came from: after pairing anew their ids start over. */
     private String loadedFrom = "";
 
+    private static final String CHAT = "chat";
+    private static final String[][] TABS = {{CHAT, "Chat"}, {"today", "Heute"}, {"brain", "Gehirn"}, {"remote", "Remote"}, {"more", "Mehr"}};
+    private static final int[] TAB_ICONS = {R.drawable.ms_forum, R.drawable.ms_schedule, R.drawable.ms_memory, R.drawable.ms_devices, R.drawable.ic_eddie_grid};
+    private final ImageView[] tabIcons = new ImageView[TABS.length];
+    private final TextView[] tabLabels = new TextView[TABS.length];
+    private FrameLayout pages;
+    private LinearLayout chatPage, bar;
+    private View barLine;
+    private EddieWeb web;
+    private String tab = CHAT;
+    private boolean resumed;
+    private OnBackInvokedCallback back;
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -55,7 +101,7 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
     }
 
     private void build() {
-        LinearLayout root = EddieViews.screen(this);
+        LinearLayout root = Ui.column(this);
 
         LinearLayout head = Ui.row(this);
         head.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8));
@@ -73,9 +119,6 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
         local.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
         local.setOnClickListener(v -> startActivity(new Intent(this, MainActivity.class)));
         head.addView(local);
-        ImageButton all = Ui.iconButton(this, R.drawable.ic_eddie_grid, "Alles: Gehirn, Browser, Quellen, Bildschirm und mehr");
-        all.setOnClickListener(v -> startActivity(new Intent(this, EddieWebActivity.class)));
-        head.addView(all);
         ImageButton setup = Ui.iconButton(this, R.drawable.ms_tune, "Einstellungen");
         setup.setOnClickListener(v -> startActivity(new Intent(this, EddiePairActivity.class)));
         head.addView(setup);
@@ -113,6 +156,10 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
         input.setOnFocusChangeListener((v, focused) -> composer.setBackground(Ui.outlined(this, Ui.CARD, 26,
                 focused ? Theme.withAlpha(Ui.ACCENT, 0xA6) : Ui.OUTLINE, 1)));
         composer.addView(input, Ui.weight1());
+        ImageButton picture = Ui.iconButton(this, R.drawable.ms_image, "Bild anhängen");
+        picture.setOnClickListener(v -> startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
+                .addCategory(Intent.CATEGORY_OPENABLE), PICK));
+        composer.addView(picture);
         mic = Ui.iconButton(this, R.drawable.ms_mic, "Diktieren");
         mic.setOnClickListener(v -> voice.start(input.getText().toString()));
         composer.addView(mic);
@@ -142,17 +189,158 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
             }
         });
         root.addView(voice.bar(), EddieViews.margins(this, Ui.full(), 10, 6, 10, 10));
-        setContentView(root);
+        chatPage = root;
+
+        LinearLayout screen = Ui.column(this);
+        screen.setBackgroundColor(Ui.BG);
+        pages = new FrameLayout(this);
+        pages.addView(chatPage, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        screen.addView(pages, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        barLine = new View(this);
+        barLine.setBackgroundColor(Ui.OUTLINE);
+        screen.addView(barLine, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1));
+        bar = tabBar();
+        screen.addView(bar, Ui.full());
+        // clear of the system bars and the keyboard; with the keyboard up the bar makes room
+        screen.setOnApplyWindowInsetsListener((v, insets) -> {
+            android.graphics.Insets edges = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
+            v.setPadding(edges.left, edges.top, edges.right, edges.bottom);
+            int shown = insets.isVisible(WindowInsets.Type.ime()) ? View.GONE : View.VISIBLE;
+            bar.setVisibility(shown);
+            barLine.setVisibility(shown);
+            return insets;
+        });
+        setContentView(screen);
+        paintTabs(tab);
+    }
+
+    private LinearLayout tabBar() {
+        LinearLayout row = Ui.row(this);
+        row.setPadding(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 4));
+        for (int i = 0; i < TABS.length; i++) {
+            String id = TABS[i][0];
+            LinearLayout item = Ui.column(this);
+            item.setGravity(Gravity.CENTER_HORIZONTAL);
+            item.setContentDescription(TABS[i][1]);
+            item.setOnClickListener(v -> select(id));
+            tabIcons[i] = new ImageView(this);
+            tabIcons[i].setImageResource(TAB_ICONS[i]);
+            tabIcons[i].setScaleType(ImageView.ScaleType.CENTER);
+            item.addView(tabIcons[i], new LinearLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 30)));
+            tabLabels[i] = Ui.text(this, TABS[i][1], 11, Ui.MUTED);
+            tabLabels[i].setGravity(Gravity.CENTER_HORIZONTAL);
+            item.addView(tabLabels[i], Ui.wrap());
+            row.addView(item, Ui.weight1());
+        }
+        return row;
+    }
+
+    /** Everything that is not one of the bar's own views belongs to "Mehr". */
+    private void paintTabs(String view) {
+        int chosen = TABS.length - 1;
+        for (int i = 0; i < TABS.length; i++) if (TABS[i][0].equals(view)) chosen = i;
+        for (int i = 0; i < TABS.length; i++) {
+            boolean on = i == chosen;
+            tabIcons[i].setBackground(on ? Ui.rounded(this, Theme.withAlpha(Ui.ACCENT, 0x33), 15) : null);
+            tabIcons[i].setImageTintList(android.content.res.ColorStateList.valueOf(on ? Ui.ACCENT_TEXT : Ui.MUTED));
+            tabLabels[i].setTextColor(on ? Ui.TEXT : Ui.MUTED);
+        }
+    }
+
+    private void select(String next) {
+        if (!next.equals(CHAT) && !EddiePrefs.paired(this)) {
+            startActivity(new Intent(this, EddiePairActivity.class));
+            return;
+        }
+        tab = next;
+        if (!next.equals(CHAT)) {
+            InputMethodManager keyboard = getSystemService(InputMethodManager.class);
+            keyboard.hideSoftInputFromWindow(pages.getWindowToken(), 0);
+            if (web == null) {
+                web = new EddieWeb(this, this, next);
+                pages.addView(web.view(), new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            } else {
+                web.show(next);
+            }
+        }
+        chatPage.setVisibility(next.equals(CHAT) ? View.VISIBLE : View.GONE);
+        if (web != null) web.view().setVisibility(next.equals(CHAT) ? View.GONE : View.VISIBLE);
+        EddieService.chatVisible = resumed && next.equals(CHAT);
+        paintTabs(next);
+        catchBack(!next.equals(CHAT));
+    }
+
+    @Override
+    public void viewShown(String view) {
+        if (!tab.equals(CHAT)) {
+            tab = view;
+            paintTabs(view);
+        }
+    }
+
+    @Override
+    public void openChat() {
+        select(CHAT);
+    }
+
+    /** Back: from a page under "Mehr" to "Mehr", from any other view to the chat. */
+    private void goBack() {
+        String shown = web == null ? CHAT : web.shown();
+        if (shown.equals("browser") || shown.equals("sources") || shown.equals("settings") || shown.equals("logs")) select("more");
+        else select(CHAT);
+    }
+
+    private void catchBack(boolean on) {
+        if (android.os.Build.VERSION.SDK_INT < 33 || on == (back != null)) return;
+        if (on) {
+            back = this::goBack;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back);
+        } else {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(back);
+            back = null;
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (tab.equals(CHAT)) super.onBackPressed();
+        else goBack();
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        select(CHAT);
         take(intent);
     }
 
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK || result != RESULT_OK || data == null || data.getData() == null) return;
+        android.net.Uri uri = data.getData();
+        String text = input.getText().toString();
+        new Thread(() -> {
+            try {
+                android.graphics.Bitmap bitmap = android.graphics.ImageDecoder.decodeBitmap(
+                        android.graphics.ImageDecoder.createSource(getContentResolver(), uri), (decoder, info, source) -> {
+                            int width = info.getSize().getWidth(), height = info.getSize().getHeight();
+                            float scale = Math.min(1f, 2400f / Math.max(width, height));
+                            decoder.setTargetSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
+                            decoder.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
+                        });
+                EddieCropActivity.open(this, bitmap, "share", text);
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(this, "Das Bild lässt sich nicht lesen", Toast.LENGTH_LONG).show());
+            }
+        }, "eddie-pick").start();
+    }
+
     private void take(Intent intent) {
+        // something to say, show or hear belongs in the chat
+        if (intent.hasExtra(EXTRA_TEXT) || intent.hasExtra(EXTRA_IMAGE) || intent.hasExtra(EXTRA_TALK)) select(CHAT);
         String text = intent.getStringExtra(EXTRA_TEXT);
         if (text != null) input.setText(text);
         String next = intent.getStringExtra(EXTRA_IMAGE);
@@ -190,7 +378,11 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
     @Override
     protected void onResume() {
         super.onResume();
-        EddieService.chatVisible = true;
+        resumed = true;
+        takeHanded();
+        // the task switcher shows him as he looks now, too
+        setTaskDescription(new android.app.ActivityManager.TaskDescription("Eddie", EddieFigure.picture(this, 192, null, 0, 0, false)));
+        EddieService.chatVisible = tab.equals(CHAT);
         EddieService.start(this);
         if (EddieEdge.dismissed) {
             EddieEdge.dismissed = false;
@@ -202,6 +394,7 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
 
     @Override
     protected void onPause() {
+        resumed = false;
         EddieService.chatVisible = false;
         super.onPause();
     }
@@ -210,6 +403,7 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
     protected void onDestroy() {
         EddieLink.get().unlisten(this);
         voice.release();
+        if (web != null) web.destroy();
         super.onDestroy();
     }
 

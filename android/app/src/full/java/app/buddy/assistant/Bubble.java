@@ -4294,7 +4294,7 @@ final class Bubble extends Cards implements ChatHub.Listener {
     private void showFace(int res) {
         faceRes = res;
         android.graphics.drawable.Drawable own = Face.bubble(svc);
-        if (own == null) face.setImageResource(res);
+        if (own == null) face.setImageDrawable(EddieFigure.face(svc, res));
         else if (face.getDrawable() != own) {
             face.setImageDrawable(own);
             // an animated picture (issue #68) plays as it comes on: once, or for good (Settings)

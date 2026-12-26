@@ -4,7 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
-import android.os.Bundle;
+import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -12,7 +12,6 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.LinearLayout;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -24,24 +23,32 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Everything the PC app can do, on the phone: its views, built into the app, in a WebView. The page only ever loads
- * from the app's own files; what it asks for goes over the app's connection to the server.
+ * Everything the PC app can do, on the phone: its views, built into the app, in a WebView that lives inside the app's
+ * own screen, under its bar. The page only ever loads from the app's own files; what it asks for goes over the app's
+ * connection to the server.
  */
-public class EddieWebActivity extends Activity implements EddieLink.Listener {
+final class EddieWeb implements EddieLink.Listener {
+    /** What the screen around the page does for it. */
+    interface Host {
+        /** The page shows this view now (today, brain, remote, more, …). */
+        void viewShown(String view);
+
+        void openChat();
+    }
+
     private static final String HOST = "eddie.invalid";
     private final Map<String, JSONObject> approvals = new LinkedHashMap<>();
     private WebView web;
 
-    @Override
-    protected void onCreate(Bundle saved) {
-        super.onCreate(saved);
-        Theme.apply(this);
-        if (!EddiePrefs.paired(this)) {
-            startActivity(new Intent(this, EddiePairActivity.class));
-            finish();
-            return;
-        }
-        web = new WebView(this);
+    private final Activity activity;
+    private final Host host;
+    private String view;
+
+    EddieWeb(Activity activity, Host host, String start) {
+        this.activity = activity;
+        this.host = host;
+        view = start;
+        web = new WebView(activity);
         web.setBackgroundColor(Ui.BG);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -49,7 +56,7 @@ public class EddieWebActivity extends Activity implements EddieLink.Listener {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         web.addJavascriptInterface(new Bridge(), "EddieNative");
-        web.setWebChromeClient(new WebChromeClient()); // for confirm()
+        web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -63,21 +70,29 @@ public class EddieWebActivity extends Activity implements EddieLink.Listener {
                 return true;
             }
         });
-        LinearLayout root = EddieViews.screen(this);
-        root.addView(web, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
-        setContentView(root);
-        web.loadUrl("https://" + HOST + "/index.html");
+        web.loadUrl("https://" + HOST + "/index.html?start=" + start);
         EddieLink.get().listen(this);
-        EddieService.start(this);
         loadApprovals();
     }
 
-    @Override
-    protected void onDestroy() {
+    View view() {
+        return web;
+    }
+
+    String shown() {
+        return view;
+    }
+
+    /** Switch the page to another of its views. */
+    void show(String next) {
+        view = next;
+        emit("navigate", next);
+    }
+
+    void destroy() {
         EddieLink.get().unlisten(this);
         if (web != null) web.destroy();
         web = null;
-        super.onDestroy();
     }
 
     /** The app's own files; anything else the page might ask the network for gets nothing. */
@@ -86,7 +101,7 @@ public class EddieWebActivity extends Activity implements EddieLink.Listener {
         if (HOST.equals(uri.getHost()) && name != null && name.matches("[a-z]+\\.(html|js|css)")) {
             String type = name.endsWith(".html") ? "text/html" : name.endsWith(".css") ? "text/css" : "text/javascript";
             try {
-                return new WebResourceResponse(type, "utf-8", getAssets().open("eddie-web/" + name));
+                return new WebResourceResponse(type, "utf-8", activity.getAssets().open("eddie-web/" + name));
             } catch (IOException ignored) { // answered below
             }
         }
@@ -96,7 +111,7 @@ public class EddieWebActivity extends Activity implements EddieLink.Listener {
     private void open(String url) {
         if (!url.startsWith("https://") && !url.startsWith("http://")) return;
         try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
         } catch (RuntimeException ignored) { // no browser
         }
     }
@@ -124,13 +139,13 @@ public class EddieWebActivity extends Activity implements EddieLink.Listener {
         String connection = link == EddieLink.ONLINE ? "online" : link == EddieLink.REJECTED ? "rejected"
                 : link == EddieLink.CONNECTING ? "connecting" : "offline";
         try {
-            if (avatar == null) avatar = new JSONObject().put("shape", EddiePrefs.avatarShape(this))
-                    .put("color", String.format("#%06x", 0xFFFFFF & EddiePrefs.avatarColor(this)))
-                    .put("eyes", EddiePrefs.avatarEyes(this));
-            return new JSONObject().put("mode", "remote").put("platform", "phone").put("url", EddiePrefs.url(this))
+            if (avatar == null) avatar = new JSONObject().put("shape", EddiePrefs.avatarShape(activity))
+                    .put("color", String.format("#%06x", 0xFFFFFF & EddiePrefs.avatarColor(activity)))
+                    .put("eyes", EddiePrefs.avatarEyes(activity));
+            return new JSONObject().put("mode", "remote").put("platform", "phone").put("url", EddiePrefs.url(activity))
                     .put("connection", connection).put("deviceName", Build.MODEL).put("avatar", avatar)
                     .put("hosting", new JSONObject().put("running", false).put("error", JSONObject.NULL))
-                    .put("pinned", false).put("autostart", false).put("allowControl", false).put("backupCopy", false)
+                    .put("pinned", false).put("autostart", false).put("allowControl", false).put("allowRemote", false).put("backupCopy", false)
                     .put("lastBackup", 0).put("localModel", "").put("dockVisible", false).put("lan", false).put("version", "");
         } catch (JSONException e) {
             throw new IllegalStateException(e);
@@ -194,8 +209,18 @@ public class EddieWebActivity extends Activity implements EddieLink.Listener {
             case "openExternal":
                 open(params == null ? "" : params.optString("url"));
                 break;
+            case "native.setup":
+                activity.startActivity(new Intent(activity, EddiePairActivity.class));
+                break;
+            case "native.local":
+                activity.startActivity(new Intent(activity, MainActivity.class));
+                break;
+            case "native.view":
+                view = params == null ? view : params.optString("view", view);
+                host.viewShown(view);
+                break;
             case "native.chat":
-                startActivity(new Intent(this, EddieChatActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));
+                host.openChat();
                 break;
             default:
                 reply(id, false, "Das geht nur am PC.");
@@ -208,7 +233,7 @@ public class EddieWebActivity extends Activity implements EddieLink.Listener {
     private final class Bridge {
         @JavascriptInterface
         public void send(int id, String kind, String method, String json) {
-            runOnUiThread(() -> {
+            activity.runOnUiThread(() -> {
                 JSONObject params = null;
                 try {
                     if (!"null".equals(json)) params = new JSONObject(json);

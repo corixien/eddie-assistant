@@ -196,7 +196,9 @@ final class EddieLink {
                 settle(id, null, "Keine Verbindung zum Server");
             }
         });
-        main.postDelayed(() -> settle(id, null, "Der Server antwortet nicht"), 60_000);
+        // Verbindungen prüfen, Skills und Plugins laden dauern länger
+        boolean slow = method.startsWith("mcp.") || method.startsWith("skills.") || method.startsWith("plugins.") || method.equals("ext.catalog");
+        main.postDelayed(() -> settle(id, null, "Der Server antwortet nicht"), slow ? 300_000 : 60_000);
     }
 
     private void settle(int id, Object result, String error) {

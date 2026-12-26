@@ -189,7 +189,7 @@ public final class EddieService extends Service implements EddieLink.Listener {
                 .setSmallIcon(EddieFigure.smallIcon(this)).setContentTitle(title).setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
-                .setContentIntent(open(this, EddieChatActivity.class, 3)).setAutoCancel(true).build());
+                .setLargeIcon(EddieFigure.picture(this, 128, null, 0, 0, false)).setContentIntent(open(this, EddieChatActivity.class, 3)).setAutoCancel(true).build());
     }
 
     private void sendPhoneState() {
@@ -238,6 +238,10 @@ public final class EddieService extends Service implements EddieLink.Listener {
         switch (name) {
             case "avatar":
                 EddiePrefs.saveAvatar(this, d);
+                // the launcher icon follows, unless one of the app's screens is up: then when it closes
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                    if (!EddieEdge.screenShown()) EddieLauncher.apply(this);
+                });
                 m.notify(ID_STATUS, status());
                 break;
             case "call.ring":

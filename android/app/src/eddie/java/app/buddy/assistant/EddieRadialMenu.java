@@ -27,7 +27,7 @@ import java.util.List;
 /**
  * Buddy's hold menu in Eddie's style (after Buddy's RadialMenu, Apache 2.0): the actions fan out around Eddie in an
  * arc towards the middle of the screen, joined to him by glowing lines, with a pulse ring. Slide onto one and let go,
- * or let go and tap.
+ * or let go and tap; a tap on Eddie in the middle opens the chat.
  */
 final class EddieRadialMenu {
     static final class Action {
@@ -69,11 +69,14 @@ final class EddieRadialMenu {
     }
 
     /** Open around a screen point (Eddie's centre); onRight: he sits on the right edge. */
-    void open(int cx, int cy, boolean onRight, List<Action> list, Runnable closed) {
+    void open(int cx, int cy, boolean onRight, List<Action> list, Runnable centre, Runnable closed) {
         close(false);
         actions = list;
         onClosed = closed;
         size = dp(344); // the lowest action's label must stay inside the window
+        // near the top or the bottom the whole fan moves in, so that no action is off the screen
+        int height = wm.getMaximumWindowMetrics().getBounds().height();
+        cy = Math.max(dp(176), Math.min(height - dp(176), cy));
         originX = cx - size / 2;
         originY = cy - size / 2;
         win = new FrameLayout(c);
@@ -108,6 +111,15 @@ final class EddieRadialMenu {
                     .setStartDelay(25L * i).setDuration(320).setInterpolator(new OvershootInterpolator(1.6f))
                     .setUpdateListener(an -> glow.invalidate()).start();
         }
+        EddieFigure middle = new EddieFigure(c);
+        middle.mood(EddieFigure.HAPPY);
+        middle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        middle.setContentDescription("Chat öffnen");
+        middle.setOnClickListener(v -> {
+            close(true);
+            if (centre != null) centre.run();
+        });
+        win.addView(middle, new FrameLayout.LayoutParams(dp(60), dp(60), Gravity.CENTER));
         win.setOnTouchListener((v, e) -> { // a tap outside the actions closes it
             if (e.getActionMasked() == MotionEvent.ACTION_OUTSIDE || e.getActionMasked() == MotionEvent.ACTION_DOWN) close(true);
             return false;
@@ -119,6 +131,8 @@ final class EddieRadialMenu {
         p.gravity = Gravity.TOP | Gravity.LEFT;
         p.x = originX;
         p.y = originY;
+        p.setFitInsetsTypes(0); // screen coordinates, like the handle
+        p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         try {
             wm.addView(win, p);
         } catch (RuntimeException e) { // the overlay permission or the service went away meanwhile
@@ -160,7 +174,7 @@ final class EddieRadialMenu {
     /** A hint, not a menu: the actions pop halfway out with "Halt mich" and slide back. Can't be touched. */
     void peek(int cx, int cy, boolean onRight, List<Action> list) {
         if (win != null) return;
-        open(cx, cy, onRight, list, null);
+        open(cx, cy, onRight, list, null, null);
         if (win == null) return;
         final FrameLayout w = win;
         WindowManager.LayoutParams p = (WindowManager.LayoutParams) w.getLayoutParams();
@@ -180,7 +194,7 @@ final class EddieRadialMenu {
                     .setStartDelay(40L * i).setDuration(360).setInterpolator(new OvershootInterpolator(2f))
                     .setUpdateListener(an -> glow.invalidate()).start();
         }
-        TextView hint = Ui.text(c, "Halt mich", 13, Ui.ON_ACCENT);
+        TextView hint = Ui.text(c, "Tipp mich", 13, Ui.ON_ACCENT);
         hint.setPadding(dp(10), dp(4), dp(10), dp(4));
         hint.setBackground(Ui.rounded(c, EddiePrefs.avatarColor(c), 12));
         hint.measure(0, 0);
