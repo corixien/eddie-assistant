@@ -234,7 +234,7 @@ export class Api {
               return { name: stored.name, path: stored.path, kind: stored.kind, transcript: typeof f.transcript === 'string' ? f.transcript.slice(0, 30_000) : undefined };
             })
           : undefined;
-        return chat.send({ text: String(p.text ?? ''), via, images, files });
+        return chat.send({ text: String(p.text ?? ''), via, images, files, from: connection.kind });
       },
       'upload.start': (p) => app.uploads.start(p ?? {}),
       'upload.chunk': (p) => app.uploads.chunk(p.id, p.data),
@@ -250,7 +250,7 @@ export class Api {
         if (!text) throw new Error('Leere Antwort');
         const call = calls.reply(Number(p.id), text);
         chat.post(call.text, 'call');
-        return chat.send({ text: `Antwort auf deinen Anruf „${call.text}“: ${text}`, via: p.via === 'voice' ? 'voice' : 'text' });
+        return chat.send({ text: `Antwort auf deinen Anruf „${call.text}“: ${text}`, via: p.via === 'voice' ? 'voice' : 'text', from: connection.kind });
       },
       'items.done': (p) => {
         const ok = db.finishItem(Number(p.id));

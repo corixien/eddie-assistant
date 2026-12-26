@@ -1,4 +1,5 @@
 import type { Settings } from '../config.ts';
+import type { PhoneState } from '../quiet.ts';
 
 export interface PromptParts {
   settings: Settings;
@@ -9,9 +10,24 @@ export interface PromptParts {
 }
 
 /** Die Uhrzeit steht in der Nachricht, nicht im Systemprompt: so bleibt dessen Zwischenspeicher gültig und spart Limit. */
-export function nowLine(language: 'de' | 'en', now = new Date()): string {
+export function nowLine(language: 'de' | 'en', now = new Date(), context: string[] = []): string {
   const text = now.toLocaleString(language === 'de' ? 'de-DE' : 'en-GB', { weekday: 'long', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-  return `[${language === 'de' ? 'Jetzt' : 'Now'}: ${text}, ISO ${iso(now)}]`;
+  return `[${language === 'de' ? 'Jetzt' : 'Now'}: ${text}, ISO ${iso(now)}${context.map((c) => `; ${c}`).join('')}]`;
+}
+
+const MODES = { school: 'Schule', night: 'Nacht', home: 'Zuhause' } as const;
+
+/** Was Eddie über den Augenblick wissen soll: von wo geschrieben wird und was das Handy gerade meldet. */
+export function situation(from: 'pc' | 'phone' | 'cli' | undefined, phone: PhoneState | null, now = Date.now()): string[] {
+  const out: string[] = [];
+  if (from === 'phone') out.push('geschrieben am Handy');
+  if (from === 'pc') out.push('geschrieben am PC');
+  // eine alte Meldung sagt nichts mehr
+  if (phone && now - phone.updated < 12 * 3600_000) {
+    if (phone.mode && phone.mode !== 'normal') out.push(`Handy-Modus ${MODES[phone.mode]}`);
+    else if (phone.dnd) out.push('Handy auf „Nicht stören“');
+  }
+  return out;
 }
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

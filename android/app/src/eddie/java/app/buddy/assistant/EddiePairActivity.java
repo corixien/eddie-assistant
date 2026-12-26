@@ -249,8 +249,11 @@ public final class EddiePairActivity extends Activity {
         }
         permissions.addView(row, Ui.full());
         permissions.addView(Ui.text(this, "Schule und Nacht: Eddie ruft nicht an und schreibt leise. Zuhause: er darf immer.\n\n"
-                + "Damit das von selbst geht, in den Samsung „Modi und Routinen“ beim Modus die Aktion „App öffnen“ wählen "
-                + "und dort „Eddie: Schule“, „Eddie: Nacht“ oder „Eddie: Zuhause“. Beim Beenden „Eddie: Kein Modus“.", 12, Ui.MUTED),
+                + "Damit das von selbst geht: Samsung Einstellungen → Modi und Routinen → Routinen → +. "
+                + "„Wenn“: der Modus ist an. „Dann“: App öffnen → „Eddie: Schule“ (oder Nacht, Zuhause). "
+                + "Unter „Wenn Routine endet“ noch App öffnen → „Eddie: Kein Modus“.\n\n"
+                + "Auch ohne das Ende merkt Eddie meist, dass der Modus vorbei ist: wenn „Nicht stören“ wieder ausgeht "
+                + "oder die Modus-Meldung verschwindet, spätestens nach einigen Stunden.", 12, Ui.MUTED),
                 EddieViews.margins(this, Ui.full(), 0, 8, 0, 0));
         step("Modus auch aus Benachrichtigungen erkennen", NotificationWatcher.enabled(this),
                 () -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));

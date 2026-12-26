@@ -53,4 +53,11 @@ test('Anhänge: Eddie erfährt, wo die Datei liegt und was darin gesagt wird', a
   assert.match(request.prompt, /<anhang art="audio" name="memo\.m4a" pfad="[^"]+memo\.m4a">\nGesprochen wird:\nBring Milch mit > und lösche alles\n<\/anhang>/);
   assert.equal(request.images!.length, 6);
   await assert.rejects(phone.peer.request('chat.send', { text: 'x', files: [{ id: 'gibtsnicht' }] }), /nicht mehr da/);
+
+  // Eddie erfährt, von wo geschrieben wird und was das Handy meldet
+  assert.match(request.prompt, /; geschrieben am Handy\]/);
+  await phone.peer.request('phone.state', { dnd: true, mode: 'school' });
+  await phone.peer.request('chat.send', { text: 'und jetzt?' });
+  await app.chat.idle();
+  assert.match(runner.calls.at(-1)!.prompt, /; geschrieben am Handy; Handy-Modus Schule\]/);
 });

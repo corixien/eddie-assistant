@@ -96,9 +96,15 @@ Eingabefeld. Wann er sich zurückhält, bestimmt der Modus des Handys:
 | Zuhause | darf immer, auch nachts |
 | keiner | richtet sich nach „Nicht stören“ und den Ruhezeiten |
 
-Damit das von selbst geht, in den Samsung **Modi und Routinen** beim jeweiligen Modus die Aktion **App öffnen** wählen
-und dort **Eddie: Schule**, **Eddie: Nacht** oder **Eddie: Zuhause**; beim Beenden **Eddie: Kein Modus**. Mit dem
-Zugriff auf Benachrichtigungen erkennt Eddie Modi auch an ihrer Meldung. Von Hand geht es in den Einstellungen der App.
+Damit das von selbst geht, in den Samsung Einstellungen unter **Modi und Routinen → Routinen → +** eine Routine
+anlegen: **Wenn** der Modus an ist, **Dann** **App öffnen → Eddie: Schule** (oder Nacht, Zuhause), und unter
+**Wenn Routine endet** noch **App öffnen → Eddie: Kein Modus**. Ein Modus selbst hat diese Ende-Aktion nicht, nur eine
+Routine.
+
+Auch ohne das Ende merkt Eddie meist, dass ein Modus vorbei ist: wenn „Nicht stören“, das mit ihm anging, wieder
+ausgeht oder seine Meldung verschwindet (mit Zugriff auf Benachrichtigungen), spätestens nach 10 Stunden (Schule) oder
+12 Stunden. Von Hand gesetzte Modi bleiben, bis du sie änderst. Mit dem Zugriff auf Benachrichtigungen erkennt Eddie
+Modi auch an ihrer Meldung.
 
 ## Was Eddie am Handy darf
 

@@ -80,6 +80,7 @@ public final class EddieService extends Service implements EddieLink.Listener {
                     EddieLink.get().kick();
                     EddieLink.get().call("presence", null, null);
                 } else {
+                    EddieModes.disturbChanged(context);
                     sendPhoneState();
                 }
             }

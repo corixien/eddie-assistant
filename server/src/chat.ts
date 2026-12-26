@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import type { ChatMessage } from '../../shared/protocol.ts';
 import { decide, forbiddenPaths, type PolicyContext } from './agent/policy.ts';
-import { chatPrompt, nowLine } from './agent/prompt.ts';
+import { chatPrompt, nowLine, situation } from './agent/prompt.ts';
 import type { RunRequest, Runner, RunResult } from './agent/runner.ts';
 import { eddieTools, toolLabel, type ToolContext } from './agent/tools.ts';
 import type { Config, McpServerSetting } from './config.ts';
@@ -14,6 +14,8 @@ const SESSION_MAX_AGE = 20 * 3_600_000;
 export interface Incoming {
   text: string;
   via?: 'text' | 'voice' | 'call' | 'share' | 'screen';
+  /** von welchem Gerät */
+  from?: 'pc' | 'phone' | 'cli';
   images?: { data: string; mediaType: string }[];
   files?: IncomingFile[];
 }
@@ -174,7 +176,7 @@ export class Chat extends EventEmitter {
 
     const said = `${prefix}${incoming.text}${attachmentBlock(incoming.files)}`;
     const request = (resumeId: string | null): RunRequest => ({
-      prompt: `${nowLine(config.value.language)}\n${resumeId ? said : this.#withHistory(said)}`,
+      prompt: `${nowLine(config.value.language, new Date(), situation(incoming.from, this.#deps.hub.phoneState))}\n${resumeId ? said : this.#withHistory(said)}`,
       images: incoming.images,
       system: chatPrompt({ settings: config.value, sticky: brain.sticky(), index: brain.index(), skills: this.#deps.extensions.skills.list() }),
       model: config.value.model.chat,
