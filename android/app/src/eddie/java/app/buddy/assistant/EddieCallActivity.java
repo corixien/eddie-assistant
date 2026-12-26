@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
@@ -121,29 +122,29 @@ public final class EddieCallActivity extends Activity {
         writing.addView(reply);
         body.addView(writing, EddieViews.margins(this, Ui.full(), 0, 16, 0, 0));
 
+        Button speak = Ui.button(this, "Per Sprache antworten", true);
         voice = new EddieVoice(this, new EddieVoice.Result() {
             @Override
-            public void text(String t, boolean done) {
-                if (t != null && !t.isEmpty()) {
-                    answer.setText(t);
-                    answer.setSelection(answer.length());
-                    byVoice = true;
-                }
-                if (done) figure.mood(EddieFigure.IDLE);
+            public void text(String t) {
+                answer.setText(t);
+                answer.setSelection(answer.length());
+                byVoice = true;
+            }
+
+            @Override
+            public void active(boolean on) {
+                writing.setVisibility(on ? View.GONE : View.VISIBLE);
+                speak.setVisibility(on ? View.GONE : View.VISIBLE);
+                figure.mood(on ? EddieFigure.LISTENING : EddieFigure.IDLE);
             }
 
             @Override
             public void error(String m) {
-                figure.mood(EddieFigure.IDLE);
                 Toast.makeText(EddieCallActivity.this, m, Toast.LENGTH_LONG).show();
             }
         });
-
-        Button speak = Ui.button(this, "Per Sprache antworten", true);
-        speak.setOnClickListener(v -> {
-            figure.mood(EddieFigure.LISTENING);
-            voice.start(answer.getText().toString());
-        });
+        body.addView(voice.bar(), EddieViews.margins(this, Ui.full(), 0, 16, 0, 0));
+        speak.setOnClickListener(v -> voice.start(answer.getText().toString()));
         body.addView(speak, EddieViews.margins(this, Ui.full(), 0, 12, 0, 0));
 
         reply.setOnClickListener(v -> {
@@ -154,15 +155,9 @@ public final class EddieCallActivity extends Activity {
             finish();
         });
 
-        LinearLayout more = Ui.row(this);
-        Button read = Ui.button(this, "Vorlesen", false), close = Ui.button(this, "Fertig", false);
-        read.setOnClickListener(v -> EddieVoice.speak(this, message));
+        Button close = Ui.button(this, "Fertig", false);
         close.setOnClickListener(v -> finish());
-        more.addView(read, Ui.weight1());
-        LinearLayout.LayoutParams cp = Ui.weight1();
-        cp.setMarginStart(Ui.dp(this, 8));
-        more.addView(close, cp);
-        body.addView(more, EddieViews.margins(this, Ui.full(), 0, 8, 0, 0));
+        body.addView(close, EddieViews.margins(this, Ui.full(), 0, 8, 0, 0));
     }
 
     private void send(String method, String text) {
@@ -184,16 +179,9 @@ public final class EddieCallActivity extends Activity {
     }
 
     @Override
-    protected void onActivityResult(int request, int code, Intent data) {
-        if (voice != null && voice.onResult(request, code, data)) return;
-        super.onActivityResult(request, code, data);
-    }
-
-    @Override
     protected void onDestroy() {
         if (shown == this) shown = null;
         if (voice != null) voice.release();
-        EddieVoice.stopSpeaking();
         super.onDestroy();
     }
 }

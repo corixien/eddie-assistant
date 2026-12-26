@@ -20,3 +20,4 @@ Thumbs.db
 # wird beim Bauen aus Quellen erzeugt
 android/app/src/main/jniLibs/
 android/native/build/
+android/app/src/eddie/assets/eddie-web/

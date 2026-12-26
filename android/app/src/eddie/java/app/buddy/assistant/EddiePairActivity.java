@@ -196,17 +196,15 @@ public final class EddiePairActivity extends Activity {
                 () -> requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,
                         android.Manifest.permission.ACCESS_COARSE_LOCATION}, 3));
 
+        modes();
+
         section("Verhalten", 20);
         LinearLayout group = Ui.group(this);
-        Ui.addToGroup(this, group, Ui.switchRow(this, "Kante am Displayrand", "Herausziehen für Sprechen, Chat und mehr",
+        Ui.addToGroup(this, group, Ui.switchRow(this, "Eddie am Displayrand", "Er schaut hervor: herausziehen oder gedrückt halten",
                 EddiePrefs.flag(this, "edge", true), on -> {
                     EddiePrefs.setFlag(this, "edge", on);
                     EddieEdge.refresh(this);
                 }));
-        Ui.addToGroup(this, group, Ui.switchRow(this, "Schulmodus", "Eddie ruft nicht an, er schreibt nur",
-                EddiePrefs.flag(this, "school", false), on -> EddiePrefs.setFlag(this, "school", on)));
-        Ui.addToGroup(this, group, Ui.switchRow(this, "Antworten vorlesen", "Nur wenn du gesprochen hast",
-                EddiePrefs.flag(this, "speak", true), on -> EddiePrefs.setFlag(this, "speak", on)));
         Ui.addToGroup(this, group, Ui.switchRow(this, "Diktat mit Voiceo", "Wenn die App installiert ist",
                 EddiePrefs.flag(this, "voiceo", true), on -> EddiePrefs.setFlag(this, "voiceo", on)));
         permissions.addView(group, Ui.full());
@@ -229,6 +227,33 @@ public final class EddiePairActivity extends Activity {
             });
             permissions.addView(forget, EddieViews.margins(this, Ui.full(), 0, 8, 0, 0));
         }
+    }
+
+    /** Which mode the phone is in, and how Eddie learns about it. */
+    private void modes() {
+        section("Modus", 20);
+        LinearLayout row = Ui.row(this);
+        String current = EddieModes.get(this);
+        String[][] choices = {{EddieModes.NONE, "Keiner"}, {EddieModes.SCHOOL, "Schule"}, {EddieModes.NIGHT, "Nacht"}, {EddieModes.HOME, "Zuhause"}};
+        for (String[] choice : choices) {
+            Button b = Ui.button(this, choice[1], choice[0].equals(current));
+            b.setTextSize(13);
+            b.setPadding(0, 0, 0, 0);
+            b.setOnClickListener(v -> {
+                EddieModes.set(this, choice[0], "manual");
+                permissions();
+            });
+            LinearLayout.LayoutParams lp = Ui.weight1();
+            lp.setMarginEnd(Ui.dp(this, 4));
+            row.addView(b, lp);
+        }
+        permissions.addView(row, Ui.full());
+        permissions.addView(Ui.text(this, "Schule und Nacht: Eddie ruft nicht an und schreibt leise. Zuhause: er darf immer.\n\n"
+                + "Damit das von selbst geht, in den Samsung „Modi und Routinen“ beim Modus die Aktion „App öffnen“ wählen "
+                + "und dort „Eddie: Schule“, „Eddie: Nacht“ oder „Eddie: Zuhause“. Beim Beenden „Eddie: Kein Modus“.", 12, Ui.MUTED),
+                EddieViews.margins(this, Ui.full(), 0, 8, 0, 0));
+        step("Modus auch aus Benachrichtigungen erkennen", NotificationWatcher.enabled(this),
+                () -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
     }
 
     private void section(String name, int top) {

@@ -1,0 +1,230 @@
+package app.buddy.assistant;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.LinearLayout;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * Everything the PC app can do, on the phone: its views, built into the app, in a WebView. The page only ever loads
+ * from the app's own files; what it asks for goes over the app's connection to the server.
+ */
+public class EddieWebActivity extends Activity implements EddieLink.Listener {
+    private static final String HOST = "eddie.invalid";
+    private final Map<String, JSONObject> approvals = new LinkedHashMap<>();
+    private WebView web;
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        Theme.apply(this);
+        if (!EddiePrefs.paired(this)) {
+            startActivity(new Intent(this, EddiePairActivity.class));
+            finish();
+            return;
+        }
+        web = new WebView(this);
+        web.setBackgroundColor(Ui.BG);
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true); // the vault's pinned key
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        web.addJavascriptInterface(new Bridge(), "EddieNative");
+        web.setWebChromeClient(new WebChromeClient()); // for confirm()
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return asset(request.getUrl());
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (HOST.equals(request.getUrl().getHost())) return false;
+                open(request.getUrl().toString());
+                return true;
+            }
+        });
+        LinearLayout root = EddieViews.screen(this);
+        root.addView(web, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        setContentView(root);
+        web.loadUrl("https://" + HOST + "/index.html");
+        EddieLink.get().listen(this);
+        EddieService.start(this);
+        loadApprovals();
+    }
+
+    @Override
+    protected void onDestroy() {
+        EddieLink.get().unlisten(this);
+        if (web != null) web.destroy();
+        web = null;
+        super.onDestroy();
+    }
+
+    /** The app's own files; anything else the page might ask the network for gets nothing. */
+    private WebResourceResponse asset(Uri uri) {
+        String name = uri.getLastPathSegment();
+        if (HOST.equals(uri.getHost()) && name != null && name.matches("[a-z]+\\.(html|js|css)")) {
+            String type = name.endsWith(".html") ? "text/html" : name.endsWith(".css") ? "text/css" : "text/javascript";
+            try {
+                return new WebResourceResponse(type, "utf-8", getAssets().open("eddie-web/" + name));
+            } catch (IOException ignored) { // answered below
+            }
+        }
+        return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", null, new ByteArrayInputStream(new byte[0]));
+    }
+
+    private void open(String url) {
+        if (!url.startsWith("https://") && !url.startsWith("http://")) return;
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (RuntimeException ignored) { // no browser
+        }
+    }
+
+    private static String json(Object value) {
+        if (value == null || value == JSONObject.NULL) return "null";
+        return value instanceof String ? JSONObject.quote((String) value) : value.toString();
+    }
+
+    private void run(String script) {
+        if (web != null) web.evaluateJavascript(script, null);
+    }
+
+    private void reply(int id, boolean ok, Object value) {
+        run("window.__eddie.done(" + id + "," + ok + "," + json(value) + ")");
+    }
+
+    private void emit(String name, Object data) {
+        run("window.__eddie&&window.__eddie.event(" + JSONObject.quote(name) + "," + json(data) + ")");
+    }
+
+    /** What the PC app's main process calls its state. */
+    private JSONObject state(Object avatar) {
+        int link = EddieLink.get().state();
+        String connection = link == EddieLink.ONLINE ? "online" : link == EddieLink.REJECTED ? "rejected"
+                : link == EddieLink.CONNECTING ? "connecting" : "offline";
+        try {
+            if (avatar == null) avatar = new JSONObject().put("shape", EddiePrefs.avatarShape(this))
+                    .put("color", String.format("#%06x", 0xFFFFFF & EddiePrefs.avatarColor(this)))
+                    .put("eyes", EddiePrefs.avatarEyes(this));
+            return new JSONObject().put("mode", "remote").put("platform", "phone").put("url", EddiePrefs.url(this))
+                    .put("connection", connection).put("deviceName", Build.MODEL).put("avatar", avatar)
+                    .put("hosting", new JSONObject().put("running", false).put("error", JSONObject.NULL))
+                    .put("pinned", false).put("autostart", false).put("allowControl", false).put("backupCopy", false)
+                    .put("lastBackup", 0).put("localModel", "").put("dockVisible", false).put("lan", false).put("version", "");
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private JSONArray approvalList() {
+        return new JSONArray(approvals.values());
+    }
+
+    private void loadApprovals() {
+        EddieLink.get().call("today.get", null, (result, error) -> {
+            if (error != null || !(result instanceof JSONObject)) return;
+            approvals.clear();
+            JSONArray list = ((JSONObject) result).optJSONArray("approvals");
+            for (int i = 0; list != null && i < list.length(); i++) add(list.optJSONObject(i));
+            emit("approvals", approvalList());
+        });
+    }
+
+    private void add(JSONObject approval) {
+        if (approval == null) return;
+        try {
+            approvals.put(approval.optString("id"), approval.put("local", false));
+        } catch (JSONException ignored) {
+        }
+    }
+
+    @Override
+    public void onState(int state) {
+        emit("state", state(null));
+        if (state == EddieLink.ONLINE) loadApprovals();
+    }
+
+    @Override
+    public void onEvent(String name, Object data) {
+        if (name.equals("approval.new") && data instanceof JSONObject) {
+            add((JSONObject) data);
+            emit("approvals", approvalList());
+        } else if (name.equals("approval.resolved") && data instanceof JSONObject) {
+            approvals.remove(((JSONObject) data).optString("id"));
+            emit("approvals", approvalList());
+        } else if (name.equals("avatar")) {
+            emit("state", state(data));
+            return;
+        }
+        emit(name, data);
+    }
+
+    private void app(int id, String action, JSONObject params) {
+        switch (action) {
+            case "state":
+                reply(id, true, state(null));
+                return;
+            case "approvals":
+                reply(id, true, approvalList());
+                return;
+            case "approval.answer":
+                EddieLink.get().call("approvals.answer", params, (result, error) -> reply(id, error == null, error == null ? result : error));
+                return;
+            case "openExternal":
+                open(params == null ? "" : params.optString("url"));
+                break;
+            case "native.chat":
+                startActivity(new Intent(this, EddieChatActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));
+                break;
+            default:
+                reply(id, false, "Das geht nur am PC.");
+                return;
+        }
+        reply(id, true, null);
+    }
+
+    /** Called by the page, off the main thread. */
+    private final class Bridge {
+        @JavascriptInterface
+        public void send(int id, String kind, String method, String json) {
+            runOnUiThread(() -> {
+                JSONObject params = null;
+                try {
+                    if (!"null".equals(json)) params = new JSONObject(json);
+                } catch (JSONException e) {
+                    reply(id, false, "Ungültige Anfrage");
+                    return;
+                }
+                if (kind.equals("app")) app(id, method, params);
+                else EddieLink.get().call(method, params, (result, error) -> reply(id, error == null, error == null ? result : error));
+            });
+        }
+
+        @JavascriptInterface
+        public String theme() {
+            int bg = Ui.BG;
+            return ((bg >> 16 & 0xFF) + (bg >> 8 & 0xFF) + (bg & 0xFF)) / 3 > 128 ? "light" : "dark";
+        }
+    }
+}

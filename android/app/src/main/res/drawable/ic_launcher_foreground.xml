@@ -1,17 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Erzeugt von scripts/gen-figure.mjs aus shared/avatar.ts, nicht von Hand ändern. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M54,26C69.96,26 81.16,36.92 82,52.88C83.12,69.96 71.08,82 54,82C36.92,82 26,71.08 26,55.12C26,38.04 38.04,26 54,26z">
-        <aapt:attr name="android:fillColor">
-            <gradient android:type="radial" android:centerX="44.2" android:centerY="40" android:gradientRadius="53.199999999999996">
-                <item android:offset="0" android:color="#FFC0AEFF" />
-                <item android:offset="0.55" android:color="#FF8B6CFF" />
-                <item android:offset="1" android:color="#FF6B4FDB" />
-            </gradient>
-        </aapt:attr>
-    </path>
-    <path android:fillColor="#FF101014" android:pathData="M41.82,51.48a3.78,3.78 0,1 1,7.56 0a3.78,3.78 0,1 1,-7.56 0z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M45.71,50.16a1.21,1.21 0,1 1,2.42 0a1.21,1.21 0,1 1,-2.42 0z" />
-    <path android:fillColor="#FF101014" android:pathData="M58.62,51.48a3.78,3.78 0,1 1,7.56 0a3.78,3.78 0,1 1,-7.56 0z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M62.51,50.16a1.21,1.21 0,1 1,2.42 0a1.21,1.21 0,1 1,-2.42 0z" />
+    <group android:scaleX="0.62" android:scaleY="0.62" android:translateX="23" android:translateY="23">
+        <path android:pathData="M97.22 50C97.46 52.72 97.42 55.57 97.03 58.29C96.63 61.01 95.88 63.78 94.84 66.32C93.8 68.86 92.38 71.34 90.78 73.54C89.18 75.75 87.24 77.78 85.23 79.56C83.22 81.34 80.96 82.87 78.7 84.21C76.45 85.54 74.06 86.62 71.69 87.57C69.33 88.52 66.92 89.25 64.52 89.9C62.12 90.54 59.73 91.04 57.31 91.44C54.89 91.84 52.46 92.15 50 92.31C47.54 92.48 45.04 92.57 42.52 92.44C40 92.31 37.41 92.07 34.88 91.55C32.34 91.03 29.74 90.33 27.29 89.33C24.84 88.33 22.38 87.08 20.17 85.56C17.95 84.04 15.82 82.22 13.99 80.21C12.17 78.21 10.54 75.92 9.22 73.54C7.91 71.17 6.87 68.56 6.12 65.97C5.37 63.38 4.93 60.65 4.71 57.99C4.49 55.32 4.57 52.62 4.82 50C5.06 47.38 5.55 44.79 6.17 42.27C6.79 39.76 7.6 37.3 8.54 34.91C9.47 32.52 10.56 30.19 11.8 27.94C13.03 25.7 14.41 23.5 15.96 21.44C17.52 19.38 19.23 17.38 21.12 15.58C23.01 13.79 25.08 12.09 27.29 10.67C29.5 9.25 31.91 7.99 34.37 7.05C36.83 6.11 39.46 5.42 42.07 5.03C44.68 4.64 47.39 4.55 50 4.71C52.61 4.88 55.25 5.36 57.75 6.03C60.26 6.69 62.71 7.64 65.03 8.71C67.35 9.77 69.57 11.06 71.69 12.43C73.81 13.8 75.82 15.32 77.75 16.93C79.68 18.54 81.51 20.26 83.26 22.09C85 23.93 86.68 25.87 88.2 27.94C89.73 30.02 91.19 32.22 92.42 34.56C93.64 36.9 94.76 39.39 95.56 41.97C96.36 44.54 96.97 47.28 97.22 50Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="32" android:centerY="26" android:gradientRadius="78">
+                    <item android:offset="0" android:color="#FFBFAEFF" />
+                    <item android:offset="0.55" android:color="#FF8B6CFF" />
+                    <item android:offset="1" android:color="#FF6F56CC" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#FF101014" android:pathData="M43.7 47C43.7 50.98 40.48 54.2 36.5 54.2C32.52 54.2 29.3 50.98 29.3 47C29.3 43.02 32.52 39.8 36.5 39.8C40.48 39.8 43.7 43.02 43.7 47Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M41.5 44.6C41.5 46.04 40.34 47.2 38.9 47.2C37.46 47.2 36.3 46.04 36.3 44.6C36.3 43.16 37.46 42 38.9 42C40.34 42 41.5 43.16 41.5 44.6Z" />
+        <path android:fillColor="#FF101014" android:pathData="M70.7 47C70.7 50.98 67.48 54.2 63.5 54.2C59.52 54.2 56.3 50.98 56.3 47C56.3 43.02 59.52 39.8 63.5 39.8C67.48 39.8 70.7 43.02 70.7 47Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M68.5 44.6C68.5 46.04 67.34 47.2 65.9 47.2C64.46 47.2 63.3 46.04 63.3 44.6C63.3 43.16 64.46 42 65.9 42C67.34 42 68.5 43.16 68.5 44.6Z" />
+    </group>
 </vector>

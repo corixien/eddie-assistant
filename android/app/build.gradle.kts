@@ -45,6 +45,8 @@ android {
             java.directories.addAll(listOf("src/screen/java", "src/full/java", "src/github/java", "src/eddie/java", "../third_party/jlatexmath/java"))
             res.directories.addAll(listOf("src/screen/res", "src/full/res", "src/eddie/res"))
             assets.directories.add("src/full/assets")
+            // the PC app's views, built by desktop/build-phone.mjs
+            assets.directories.add("src/eddie/assets")
         }
         // the debug and release manifests add what the phone-controlling parts need (see manifest merging)
         getByName("debug") {

@@ -39,7 +39,7 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
     private final Set<Integer> shownIds = new HashSet<>();
     private final Map<String, View> questions = new LinkedHashMap<>();
     private StringBuilder streaming = new StringBuilder();
-    private boolean busy, byVoice, speakNext;
+    private boolean busy, byVoice;
     private String image, via = "text";
     /** The server and pairing the shown messages came from: after pairing anew their ids start over. */
     private String loadedFrom = "";
@@ -49,23 +49,6 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
         super.onCreate(state);
         Theme.apply(this);
         build();
-        voice = new EddieVoice(this, new EddieVoice.Result() {
-            @Override
-            public void text(String text, boolean done) {
-                if (text != null && !text.isEmpty()) {
-                    input.setText(text);
-                    input.setSelection(input.length());
-                    byVoice = true;
-                }
-                if (done) listeningChanged();
-            }
-
-            @Override
-            public void error(String message) {
-                listeningChanged();
-                Toast.makeText(EddieChatActivity.this, message, Toast.LENGTH_LONG).show();
-            }
-        });
         EddieLink.get().listen(this);
         EddieService.start(this);
         take(getIntent());
@@ -90,6 +73,9 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
         local.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
         local.setOnClickListener(v -> startActivity(new Intent(this, MainActivity.class)));
         head.addView(local);
+        ImageButton all = Ui.iconButton(this, R.drawable.ic_eddie_grid, "Alles: Gehirn, Browser, Quellen, Bildschirm und mehr");
+        all.setOnClickListener(v -> startActivity(new Intent(this, EddieWebActivity.class)));
+        head.addView(all);
         ImageButton setup = Ui.iconButton(this, R.drawable.ms_tune, "Einstellungen");
         setup.setOnClickListener(v -> startActivity(new Intent(this, EddiePairActivity.class)));
         head.addView(setup);
@@ -112,9 +98,10 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
         attachment.setVisibility(View.GONE);
         root.addView(attachment, Ui.full());
 
+        // one surface for everything, like the PC: only its border answers to focus
         LinearLayout composer = Ui.row(this);
-        composer.setBackground(Ui.outlined(this, Ui.CARD, 22, Ui.OUTLINE, 1));
-        composer.setPadding(Ui.dp(this, 6), Ui.dp(this, 2), Ui.dp(this, 4), Ui.dp(this, 2));
+        composer.setBackground(Ui.outlined(this, Ui.CARD, 26, Ui.OUTLINE, 1));
+        composer.setPadding(Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 5), Ui.dp(this, 4));
         input = new EditText(this);
         input.setHint("Nachricht an Eddie");
         input.setBackground(null);
@@ -123,17 +110,38 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
         input.setTextSize(16);
         input.setMaxLines(6);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        input.setOnFocusChangeListener((v, focused) -> composer.setBackground(Ui.outlined(this, Ui.CARD, 26,
+                focused ? Theme.withAlpha(Ui.ACCENT, 0xA6) : Ui.OUTLINE, 1)));
         composer.addView(input, Ui.weight1());
         mic = Ui.iconButton(this, R.drawable.ms_mic, "Diktieren");
-        mic.setOnClickListener(v -> {
-            voice.start(input.getText().toString());
-            listeningChanged();
-        });
+        mic.setOnClickListener(v -> voice.start(input.getText().toString()));
         composer.addView(mic);
-        ImageButton send = Ui.iconButton(this, R.drawable.ms_arrow_upward, "Senden", Ui.ACCENT_TEXT);
+        ImageButton send = Ui.iconButton(this, R.drawable.ms_arrow_upward, "Senden", Ui.ON_ACCENT);
+        send.setBackground(Ui.rounded(this, Ui.ACCENT, 22));
         send.setOnClickListener(v -> send());
-        composer.addView(send);
+        composer.addView(send, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
         root.addView(composer, EddieViews.margins(this, Ui.full(), 10, 6, 10, 10));
+        // dictating happens in the app: while it runs, its bar takes the field's place
+        voice = new EddieVoice(this, new EddieVoice.Result() {
+            @Override
+            public void text(String text) {
+                input.setText(text);
+                input.setSelection(input.length());
+                byVoice = true;
+            }
+
+            @Override
+            public void active(boolean on) {
+                composer.setVisibility(on ? View.GONE : View.VISIBLE);
+                figure.mood(on ? EddieFigure.LISTENING : busy ? EddieFigure.THINKING : mood());
+            }
+
+            @Override
+            public void error(String message) {
+                Toast.makeText(EddieChatActivity.this, message, Toast.LENGTH_LONG).show();
+            }
+        });
+        root.addView(voice.bar(), EddieViews.margins(this, Ui.full(), 10, 6, 10, 10));
         setContentView(root);
     }
 
@@ -151,11 +159,7 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
         if (next != null) attach(next);
         if (intent.getStringExtra(EXTRA_VIA) != null) via = intent.getStringExtra(EXTRA_VIA);
         if (intent.getBooleanExtra(EXTRA_TALK, false)) {
-            speakNext = true;
-            input.post(() -> {
-                voice.start(input.getText().toString());
-                listeningChanged();
-            });
+            input.post(() -> voice.start(input.getText().toString()));
         }
         intent.removeExtra(EXTRA_TALK);
         intent.removeExtra(EXTRA_IMAGE);
@@ -177,12 +181,6 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
         });
         attachment.addView(remove, EddieViews.margins(this, Ui.wrap(), 10, 0, 0, 0));
         attachment.setVisibility(View.VISIBLE);
-    }
-
-    private void listeningChanged() {
-        figure.mood(voice.listening() ? EddieFigure.LISTENING : busy ? EddieFigure.THINKING : mood());
-        input.setHint(voice.listening() ? "Sprich jetzt …" : "Nachricht an Eddie");
-        mic.setImageResource(voice.listening() ? R.drawable.ic_stop : R.drawable.ms_mic);
     }
 
     private int mood() {
@@ -212,14 +210,7 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
     protected void onDestroy() {
         EddieLink.get().unlisten(this);
         voice.release();
-        EddieVoice.stopSpeaking();
         super.onDestroy();
-    }
-
-    @Override
-    protected void onActivityResult(int request, int code, Intent data) {
-        if (voice.onResult(request, code, data)) return;
-        super.onActivityResult(request, code, data);
     }
 
     @Override
@@ -268,10 +259,6 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
         String role = m.optString("role"), text = m.optString("text");
         removeTail();
         messages.addView(bubble(role, text), bubbleParams(role));
-        if (fresh && speakNext && "eddie".equals(role)) {
-            speakNext = false;
-            if (EddiePrefs.flag(this, "speak", true)) EddieVoice.speak(this, text);
-        }
         addTail();
     }
 
@@ -333,7 +320,7 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
         String state = call.optString("state"), key = "call:" + call.optInt("id");
         if (questions.containsKey(key) || !("ringing".equals(state) || "waiting".equals(state) || "missed".equals(state))) return;
         LinearLayout card = Ui.row(this);
-        card.setBackground(Ui.outlined(this, Ui.CARD, 16, 0x668B6CFF, 1));
+        card.setBackground(Ui.outlined(this, Ui.CARD, 16, Theme.withAlpha(EddiePrefs.avatarColor(this), 0x66), 1));
         card.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10));
         card.addView(Ui.title(this, "Eddie hat angerufen", 15), Ui.weight1());
         Button take = Ui.button(this, "Annehmen", true);

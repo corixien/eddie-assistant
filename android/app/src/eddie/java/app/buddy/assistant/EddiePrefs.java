@@ -79,6 +79,32 @@ final class EddiePrefs {
         return (SecretKey) store.getKey(KEY, null);
     }
 
+    /** Eddie's look as the server has it; the app's accent colour follows the figure. */
+    static void saveAvatar(Context c, org.json.JSONObject avatar) {
+        SharedPreferences.Editor edit = sp(c).edit()
+                .putString("avatar_shape", avatar.optString("shape", EddieShapes.DEFAULT_SHAPE))
+                .putString("avatar_eyes", avatar.optString("eyes", EddieShapes.DEFAULT_EYES));
+        String color = avatar.optString("color");
+        if (color.matches("#[0-9a-fA-F]{6}")) {
+            int value = android.graphics.Color.parseColor(color);
+            edit.putInt("avatar_color", value);
+            Prefs.setAccent(c, value);
+        }
+        edit.apply();
+    }
+
+    static String avatarShape(Context c) {
+        return sp(c).getString("avatar_shape", EddieShapes.DEFAULT_SHAPE);
+    }
+
+    static String avatarEyes(Context c) {
+        return sp(c).getString("avatar_eyes", EddieShapes.DEFAULT_EYES);
+    }
+
+    static int avatarColor(Context c) {
+        return sp(c).getInt("avatar_color", EddieShapes.DEFAULT_COLOR);
+    }
+
     static boolean flag(Context c, String name, boolean fallback) {
         return sp(c).getBoolean(name, fallback);
     }

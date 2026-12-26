@@ -18,6 +18,11 @@ public class NotificationWatcher extends NotificationListenerService {
     @Override
     public void onListenerConnected() {
         instance = this;
+        // a mode that was already running when the listener connected
+        try {
+            for (StatusBarNotification sbn : getActiveNotifications()) EddieModes.notice(this, sbn, true);
+        } catch (Exception ignored) { // not ready yet
+        }
         ScreenLayer screen = BuddyCore.get().screen(); // (one that connects later is told then: see BuddyCore.connected)
         if (screen == null) return;
         try {
@@ -30,6 +35,7 @@ public class NotificationWatcher extends NotificationListenerService {
     public void onNotificationRemoved(StatusBarNotification sbn) {
         ScreenLayer screen = BuddyCore.get().screen();
         if (screen != null) screen.onCallNotification(sbn, false);
+        EddieModes.notice(this, sbn, false);
     }
 
     @Override
@@ -57,6 +63,7 @@ public class NotificationWatcher extends NotificationListenerService {
     public void onNotificationPosted(StatusBarNotification sbn) {
         ScreenLayer screen = BuddyCore.get().screen();
         if (screen != null) screen.onCallNotification(sbn, true);
+        EddieModes.notice(this, sbn, true);
         try {
             String pkg = sbn.getPackageName();
             if (pkg == null || Ids.ours(pkg) || !Prefs.rulesOn(this) || !Rules.watches(this, pkg)) return;

@@ -137,8 +137,13 @@ final class EddieLink {
                 socket = s;
                 JSONObject hello = new JSONObject().put("token", token).put("capabilities", new JSONArray(capabilities));
                 int id = register((result, error) -> {
-                    if (error == null) set(ONLINE);
-                    else if (error.contains("nicht gekoppelt")) set(REJECTED);
+                    if (error == null) {
+                        set(ONLINE);
+                        Object avatar = result instanceof JSONObject ? ((JSONObject) result).opt("avatar") : null;
+                        if (avatar != null) main.post(() -> {
+                            for (Listener l : listeners) l.onEvent("avatar", avatar);
+                        });
+                    } else if (error.contains("nicht gekoppelt")) set(REJECTED);
                 });
                 s.send(frame(id, "hello", hello));
                 for (String text = s.read(); text != null; text = s.read()) receive(s, text);

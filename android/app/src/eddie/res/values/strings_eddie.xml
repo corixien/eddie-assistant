@@ -2,4 +2,8 @@
 <resources>
     <string name="eddie_local" translatable="false">Lokal Claude</string>
     <string name="eddie_share" translatable="false">An Eddie senden</string>
+    <string name="mode_school" translatable="false">Eddie: Schule</string>
+    <string name="mode_night" translatable="false">Eddie: Nacht</string>
+    <string name="mode_home" translatable="false">Eddie: Zuhause</string>
+    <string name="mode_none" translatable="false">Eddie: Kein Modus</string>
 </resources>

@@ -37,6 +37,10 @@ command -v cygpath >/dev/null && EDDIE_KEYSTORE="$(cygpath -m "$EDDIE_KEYSTORE")
 EDDIE_KEYSTORE_PASSWORD="$(cat "$signing/password")"
 export EDDIE_KEYSTORE_PASSWORD
 
+echo "== Oberfläche für das Handy bauen"
+[ -d "$root/node_modules/esbuild" ] || (cd "$root" && npm ci --no-audit --no-fund)
+node "$root/desktop/build-phone.mjs"
+
 echo "== APK bauen"
 (cd "$root/android" && ./gradlew assembleRelease --no-daemon -q)
 apk="$root/android/app/build/outputs/apk/release/app-release.apk"

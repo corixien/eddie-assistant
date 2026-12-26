@@ -121,6 +121,20 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+        <!-- The PC app's views on the phone -->
+        <activity
+            android:name=".EddieWebActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <!-- "Eddie: Schule / Nacht / Zuhause / Kein Modus": shortcuts that Samsung's Modes and Routines can open -->
+        <activity
+            android:name=".EddieModeActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
         <!-- Holds the connection to the Eddie server, so he can reach the phone without Google's push service -->
         <service
             android:name=".EddieService"

@@ -31,7 +31,8 @@ public final class EddieService extends Service implements EddieLink.Listener {
     static final String ACTION_APPROVE = "app.eddie.APPROVE", ACTION_DECLINE = "app.eddie.DECLINE_CALL",
             ACTION_TICK = "app.eddie.TICK";
     private static final String STATUS = "eddie-status", MESSAGES = "eddie-messages", CALLS = "eddie-calls",
-            QUESTIONS = "eddie-questions";
+            QUESTIONS = "eddie-questions", SILENT = "eddie-silent";
+    private static volatile EddieService running;
     private static final int ID_STATUS = 7100, ID_CALL = 7101;
 
     /** A chat screen is in front: no notification for what it already shows. */
@@ -58,6 +59,7 @@ public final class EddieService extends Service implements EddieLink.Listener {
     @Override
     public void onCreate() {
         super.onCreate();
+        running = this;
         channels(this);
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(ID_STATUS, status(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
@@ -140,6 +142,7 @@ public final class EddieService extends Service implements EddieLink.Listener {
 
     @Override
     public void onDestroy() {
+        running = null;
         EddieLink.get().unlisten(this);
         EddieLink.get().stop();
         EddieEdge.remove();
@@ -152,7 +155,7 @@ public final class EddieService extends Service implements EddieLink.Listener {
         int state = EddieLink.get().state();
         String text = state == EddieLink.ONLINE ? "Verbunden"
                 : state == EddieLink.REJECTED ? "Der Server kennt dieses Handy nicht mehr" : "Verbinde …";
-        return new Notification.Builder(this, STATUS).setSmallIcon(R.drawable.ic_eddie)
+        return new Notification.Builder(this, STATUS).setSmallIcon(EddieFigure.smallIcon(this))
                 .setContentTitle("Eddie").setContentText(text).setOngoing(true)
                 .setContentIntent(open(this, EddieChatActivity.class, 2))
                 .build();
@@ -168,6 +171,7 @@ public final class EddieService extends Service implements EddieLink.Listener {
                 new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build());
         calls.enableVibration(true);
         calls.setVibrationPattern(new long[]{0, 800, 600, 800, 600});
+        m.createNotificationChannel(new NotificationChannel(SILENT, "Nachrichten in Schule und Nacht", NotificationManager.IMPORTANCE_LOW));
         m.createNotificationChannel(status);
         m.createNotificationChannel(messages);
         m.createNotificationChannel(questions);
@@ -180,8 +184,9 @@ public final class EddieService extends Service implements EddieLink.Listener {
     }
 
     private void message(int id, String title, String text) {
-        getSystemService(NotificationManager.class).notify(id, new Notification.Builder(this, MESSAGES)
-                .setSmallIcon(R.drawable.ic_eddie).setContentTitle(title).setContentText(text)
+        // in school and at night a message waits quietly in the shade
+        getSystemService(NotificationManager.class).notify(id, new Notification.Builder(this, EddieModes.quiet(this) ? SILENT : MESSAGES)
+                .setSmallIcon(EddieFigure.smallIcon(this)).setContentTitle(title).setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setContentIntent(open(this, EddieChatActivity.class, 3)).setAutoCancel(true).build());
@@ -193,11 +198,18 @@ public final class EddieService extends Service implements EddieLink.Listener {
         boolean dnd = filter == NotificationManager.INTERRUPTION_FILTER_NONE
                 || filter == NotificationManager.INTERRUPTION_FILTER_PRIORITY
                 || filter == NotificationManager.INTERRUPTION_FILTER_ALARMS;
+        String mode = EddieModes.get(this);
         try {
             EddieLink.get().call("phone.state", new JSONObject().put("dnd", dnd)
-                    .put("mode", EddiePrefs.flag(this, "school", false) ? "school" : JSONObject.NULL), null);
+                    .put("mode", mode.isEmpty() ? JSONObject.NULL : mode), null);
         } catch (JSONException ignored) {
         }
+    }
+
+    /** A mode started or ended: tell the server right away. */
+    static void modeChanged() {
+        EddieService service = running;
+        if (service != null) new android.os.Handler(android.os.Looper.getMainLooper()).post(service::sendPhoneState);
     }
 
     @Override
@@ -224,6 +236,10 @@ public final class EddieService extends Service implements EddieLink.Listener {
         JSONObject d = data instanceof JSONObject ? (JSONObject) data : new JSONObject();
         NotificationManager m = getSystemService(NotificationManager.class);
         switch (name) {
+            case "avatar":
+                EddiePrefs.saveAvatar(this, d);
+                m.notify(ID_STATUS, status());
+                break;
             case "call.ring":
                 ring(d);
                 break;
@@ -253,7 +269,7 @@ public final class EddieService extends Service implements EddieLink.Listener {
         if (a == null) return;
         String id = a.optString("id");
         String detail = a.optString("detail");
-        Notification.Builder b = new Notification.Builder(this, QUESTIONS).setSmallIcon(R.drawable.ic_eddie)
+        Notification.Builder b = new Notification.Builder(this, QUESTIONS).setSmallIcon(EddieFigure.smallIcon(this))
                 .setContentTitle(a.optString("title", "Eddie fragt")).setContentText(detail)
                 .setStyle(new Notification.BigTextStyle().bigText(detail))
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
@@ -281,7 +297,7 @@ public final class EddieService extends Service implements EddieLink.Listener {
         PendingIntent accept = PendingIntent.getActivity(this, call.optInt("id") + 100_000, screen.cloneFilter()
                         .putExtras(screen).setAction("accept").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification.Builder b = new Notification.Builder(this, CALLS).setSmallIcon(R.drawable.ic_eddie)
+        Notification.Builder b = new Notification.Builder(this, CALLS).setSmallIcon(EddieFigure.smallIcon(this))
                 .setCategory(Notification.CATEGORY_CALL).setOngoing(true)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentIntent(full).setFullScreenIntent(full, true);
@@ -303,7 +319,7 @@ public final class EddieService extends Service implements EddieLink.Listener {
             m.notify(ID_CALL, n);
         } catch (RuntimeException e) { // CallStyle without the full-screen permission
             if (!callStyle) throw e;
-            n = new Notification.Builder(this, CALLS).setSmallIcon(R.drawable.ic_eddie).setContentTitle("Eddie ruft an")
+            n = new Notification.Builder(this, CALLS).setSmallIcon(EddieFigure.smallIcon(this)).setContentTitle("Eddie ruft an")
                     .setCategory(Notification.CATEGORY_CALL).setContentIntent(full).setFullScreenIntent(full, true).build();
             n.flags |= Notification.FLAG_INSISTENT;
             m.notify(ID_CALL, n);

@@ -23,4 +23,52 @@
             android:targetPackage="app.eddie.assistant"
             android:targetClass="app.buddy.assistant.MainActivity" />
     </shortcut>
+    <shortcut
+        android:shortcutId="mode_school"
+        android:icon="@drawable/sc_mode_school"
+        android:shortcutShortLabel="@string/mode_school"
+        android:shortcutLongLabel="@string/mode_school">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.eddie.assistant"
+            android:targetClass="app.buddy.assistant.EddieModeActivity">
+            <extra android:name="mode" android:value="school" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="mode_night"
+        android:icon="@drawable/sc_mode_night"
+        android:shortcutShortLabel="@string/mode_night"
+        android:shortcutLongLabel="@string/mode_night">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.eddie.assistant"
+            android:targetClass="app.buddy.assistant.EddieModeActivity">
+            <extra android:name="mode" android:value="night" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="mode_home"
+        android:icon="@drawable/sc_mode_home"
+        android:shortcutShortLabel="@string/mode_home"
+        android:shortcutLongLabel="@string/mode_home">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.eddie.assistant"
+            android:targetClass="app.buddy.assistant.EddieModeActivity">
+            <extra android:name="mode" android:value="home" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="mode_none"
+        android:icon="@drawable/sc_mode_none"
+        android:shortcutShortLabel="@string/mode_none"
+        android:shortcutLongLabel="@string/mode_none">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.eddie.assistant"
+            android:targetClass="app.buddy.assistant.EddieModeActivity">
+            <extra android:name="mode" android:value="none" />
+        </intent>
+    </shortcut>
 </shortcuts>
