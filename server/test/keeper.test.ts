@@ -177,8 +177,14 @@ test('Passwort speichern: nur für selbst Getipptes, Tabs bleiben, das Passwort 
   assert.deepEqual(seen.offer, { domain: 'localhost', username: 'mia', update: false });
   assert.ok(!JSON.stringify(seen).includes(SECRET));
   assert.ok(!seen.url.includes('Sehr+Geheim'), seen.url);
-  // unverändertes Bild wird nicht noch einmal geschickt
-  if (seen.hash) assert.equal((await call('browser.view', { known: seen.hash })).same, true);
+  // unverändertes Bild wird nicht noch einmal geschickt (die Zielseite kann kurz nach dem Absenden noch laden)
+  let { hash } = seen;
+  let same = !hash;
+  for (let i = 0; i < 20 && !same; i++) {
+    await new Promise((r) => setTimeout(r, 150));
+    ({ hash, same } = await call('browser.view', { known: hash }));
+  }
+  assert.ok(same, 'das Bild kommt nicht zur Ruhe');
 
   // der Tresor wird beim ersten Speichern angelegt
   await call('browser.offer', { choice: 'save', sealed: await box({ master: MASTER }) });
