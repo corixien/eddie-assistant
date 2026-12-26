@@ -22,7 +22,7 @@ import { maxWidth, screenInput } from '../../shared/screen.ts';
 const AUTH_TIMEOUT = 8000;
 const MAX_FRAME = 24 * 1024 * 1024;
 const SETTABLE = ['avatar', 'language', 'ownerName', 'model', 'quiet', 'briefing', 'nightRun', 'shell', 'watchers', 'mcpServers', 'allowRules', 'publicUrl', 'backup', 'claudePath', 'allowTerminal'];
-const KEEPER_METHODS = ['vault.status', 'vault.init', 'vault.unlock', 'vault.lock', 'vault.list', 'vault.save', 'vault.remove', 'browser.view', 'browser.size', 'browser.pointer', 'browser.userType', 'browser.userKey', 'browser.go', 'browser.nav', 'browser.newTab', 'browser.show', 'browser.dismiss', 'browser.offer'];
+const KEEPER_METHODS = ['vault.status', 'vault.init', 'vault.unlock', 'vault.lock', 'vault.list', 'vault.save', 'vault.remove', 'browser.view', 'browser.pointer', 'browser.userType', 'browser.userEdit', 'browser.site', 'browser.userKey', 'browser.go', 'browser.nav', 'browser.newTab', 'browser.show', 'browser.dismiss', 'browser.offer'];
 
 const hidden = '••••';
 

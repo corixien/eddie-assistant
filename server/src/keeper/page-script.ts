@@ -111,3 +111,35 @@ export const LOGIN_SCRIPT = `((binding) => {
   document.addEventListener('keydown', (e) => e.key === 'Enter' && report(e.target), true);
   addEventListener('pagehide', () => report(null));
 })`;
+
+/** Flächen der sichtbaren Eingabefelder, in Pixeln des Ausschnitts, den man sieht. */
+export const FIELDS_SCRIPT = `(() => {
+  const view = window.visualViewport || { scale: 1, offsetLeft: 0, offsetTop: 0 };
+  const out = [];
+  const fields = 'input:not([type=button]):not([type=submit]):not([type=reset]):not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=range]):not([type=color]):not([type=image]),textarea,[contenteditable=""],[contenteditable=true],[role=textbox],[role=searchbox]';
+  const walk = (root) => {
+    for (const el of root.querySelectorAll('*')) {
+      if (out.length >= 60) return;
+      if (el.shadowRoot) walk(el.shadowRoot);
+      if (!el.matches(fields) || el.disabled || el.readOnly) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4 || r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth) continue;
+      out.push([(r.left - view.offsetLeft) * view.scale, (r.top - view.offsetTop) * view.scale, r.width * view.scale, r.height * view.scale].map(Math.round));
+    }
+  };
+  walk(document);
+  return out;
+})()`;
+
+/** Steht der Cursor gerade in etwas, in das man tippen kann? */
+export const TYPING_SCRIPT = `(() => {
+  let el = document.activeElement;
+  while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+  if (!el) return false;
+  if (el.tagName === 'IFRAME') return true;
+  if (el.isContentEditable || el.tagName === 'TEXTAREA') return true;
+  return el.tagName === 'INPUT' && !['button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'range', 'color', 'image'].includes(el.type);
+})()`;
+
+/** Hat jemand etwas in ein Formular geschrieben, das beim Neuladen weg wäre? */
+export const DIRTY_SCRIPT = `(() => [...document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]), textarea')].some((e) => e.value !== e.defaultValue))()`;

@@ -48,10 +48,11 @@ export function keeperMethods(vault: Vault, browser: Browser): Record<string, (p
     'browser.fill': (p) => browser.fill(p.ref, p.entry, p.field),
     'browser.screenshot': () => browser.screenshot(),
     // ab hier die Bedienung durch den Menschen (nur die Apps, nie Claudes Werkzeug)
-    'browser.view': (p) => browser.view(p.known),
-    'browser.size': (p) => browser.size(p.width, p.height),
+    'browser.view': (p) => browser.view(p.known, p.wait, p.viewer),
     'browser.pointer': (p) => browser.pointer(p),
     'browser.userType': (p) => browser.userType(String(sealed<{ text: string }>(p).text ?? '')),
+    'browser.userEdit': (p) => browser.userEdit(sealed<{ remove?: number; text?: string; pasted?: boolean }>(p)),
+    'browser.site': (p) => browser.site(p.desktop === true),
     'browser.userKey': (p) => browser.userKey(String(p.key)),
     'browser.go': (p) => browser.go(p.url),
     'browser.nav': (p) => browser.nav(String(p.direction)),
@@ -68,8 +69,11 @@ export function keeperMethods(vault: Vault, browser: Browser): Record<string, (p
       return browser.answerOffer(String(p.choice));
     },
   };
-  // Aufrufe nacheinander: ein Browser, eine Hand. Fehlermeldungen ohne Geheimnisse.
-  let chain: Promise<unknown> = Promise.resolve();
+  // Je Hand eine Reihe: was Claude tut und was die Wächter ansehen, hält die Bedienung durch den Menschen nicht auf.
+  // Das Zuschauen wartet auf Änderungen und steht in keiner Reihe. Fehlermeldungen ohne Geheimnisse.
+  const agent = new Set(['open', 'snapshot', 'describe', 'click', 'type', 'press', 'select', 'scroll', 'back', 'tabs', 'tab', 'close_tab', 'fill', 'screenshot'].map((n) => `browser.${n}`));
+  const lanes: Record<string, Promise<unknown>> = {};
+  const lane = (name: string) => (name === 'browser.view' ? null : name === 'browser.peek' ? 'watch' : agent.has(name) ? 'agent' : 'human');
   return Object.fromEntries(
     Object.entries(methods).map(([name, fn]) => [
       name,
@@ -81,8 +85,10 @@ export function keeperMethods(vault: Vault, browser: Browser): Record<string, (p
             throw new Error(browser.redact((error as Error).message));
           }
         };
-        const result = chain.then(run);
-        chain = result.catch(() => {});
+        const own = lane(name);
+        if (!own) return run();
+        const result = (lanes[own] ?? Promise.resolve()).then(run);
+        lanes[own] = result.catch(() => {});
         return result;
       },
     ]),

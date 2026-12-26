@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.view.View;
+import android.view.inputmethod.InputMethodManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -34,6 +35,9 @@ final class EddieWeb implements EddieLink.Listener {
         void viewShown(String view);
 
         void openChat();
+
+        /** The page fills the whole screen, without the app's bar and the system's bars. */
+        void fullscreen(boolean on, boolean landscape);
     }
 
     private static final String HOST = "eddie.invalid";
@@ -81,6 +85,22 @@ final class EddieWeb implements EddieLink.Listener {
 
     String shown() {
         return view;
+    }
+
+    void exitFullscreen() {
+        emit("exit-fullscreen", null);
+    }
+
+    /** The page's own focus() doesn't raise the keyboard on Android; this does. */
+    private void keyboard(boolean show) {
+        if (web == null) return;
+        InputMethodManager keyboard = activity.getSystemService(InputMethodManager.class);
+        if (show) {
+            web.requestFocus();
+            web.post(() -> keyboard.showSoftInput(web, InputMethodManager.SHOW_IMPLICIT));
+        } else {
+            keyboard.hideSoftInputFromWindow(web.getWindowToken(), 0);
+        }
     }
 
     /** Switch the page to another of its views. */
@@ -221,6 +241,12 @@ final class EddieWeb implements EddieLink.Listener {
                 break;
             case "native.chat":
                 host.openChat();
+                break;
+            case "native.keyboard":
+                keyboard(params != null && params.optBoolean("show"));
+                break;
+            case "native.fullscreen":
+                host.fullscreen(params != null && params.optBoolean("on"), params != null && params.optBoolean("landscape"));
                 break;
             default:
                 reply(id, false, "Das geht nur am PC.");

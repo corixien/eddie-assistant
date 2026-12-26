@@ -87,7 +87,7 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
     private View barLine;
     private EddieWeb web;
     private String tab = CHAT;
-    private boolean resumed;
+    private boolean resumed, full;
     private OnBackInvokedCallback back;
 
     @Override
@@ -205,7 +205,7 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
         screen.setOnApplyWindowInsetsListener((v, insets) -> {
             android.graphics.Insets edges = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
             v.setPadding(edges.left, edges.top, edges.right, edges.bottom);
-            int shown = insets.isVisible(WindowInsets.Type.ime()) ? View.GONE : View.VISIBLE;
+            int shown = full || insets.isVisible(WindowInsets.Type.ime()) ? View.GONE : View.VISIBLE;
             bar.setVisibility(shown);
             barLine.setVisibility(shown);
             return insets;
@@ -247,7 +247,26 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
         }
     }
 
+    /** Browser and remote control can take the whole screen: no bar, no system bars, turned sideways if wanted. */
+    @Override
+    public void fullscreen(boolean on, boolean landscape) {
+        full = on;
+        bar.setVisibility(on ? View.GONE : View.VISIBLE);
+        barLine.setVisibility(on ? View.GONE : View.VISIBLE);
+        android.view.WindowInsetsController system = getWindow().getInsetsController();
+        if (system != null) {
+            system.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            if (on) system.hide(WindowInsets.Type.systemBars());
+            else system.show(WindowInsets.Type.systemBars());
+        }
+        setRequestedOrientation(on && landscape ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
     private void select(String next) {
+        if (full && !next.equals(tab)) fullscreen(false, false);
         if (!next.equals(CHAT) && !EddiePrefs.paired(this)) {
             startActivity(new Intent(this, EddiePairActivity.class));
             return;
@@ -285,6 +304,11 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
 
     /** Back: from a page under "Mehr" to "Mehr", from any other view to the chat. */
     private void goBack() {
+        if (full && web != null) {
+            web.exitFullscreen();
+            fullscreen(false, false);
+            return;
+        }
         String shown = web == null ? CHAT : web.shown();
         if (shown.equals("browser") || shown.equals("sources") || shown.equals("settings") || shown.equals("logs")) select("more");
         else select(CHAT);

@@ -229,3 +229,77 @@ test('Passwort speichern: nur für selbst Getipptes, Tabs bleiben, das Passwort 
   assert.equal(seen.tabs.filter((t: any) => !t.mine).length, 1);
   assert.equal(new URL(seen.url).pathname, new URL(url.replace(/•/g, 'x')).pathname);
 });
+
+test('Live-Ansicht: Passwortfelder werden nie gemalt, Größe und Kennung folgen dem benutzten Gerät', { skip: !chromium && 'kein Chromium', timeout: 120_000 }, async () => {
+  const form = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Anmelden</title>
+<body style="margin:0;height:3000px"><input name="user" style="position:absolute;left:20px;top:20px;width:200px;height:30px">
+<input id="p" type="password" style="position:absolute;left:20px;top:70px;width:200px;height:30px">
+<button type="button" style="position:absolute;left:20px;top:120px;width:120px;height:30px" onclick="p.type='text'">Anzeigen</button>`;
+  const device = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><script>document.title = navigator.userAgent</script>';
+  const web = createServer((req, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(req.url === '/geraet' ? device : form));
+  await new Promise<void>((done) => web.listen(0, 'localhost', done));
+  const base = `http://localhost:${(web.address() as { port: number }).port}/`;
+  const dir = tempDir('eddie-view-', false);
+  const socket = process.platform === 'win32' ? `\\\\.\\pipe\\eddie-test-${randomUUID()}` : join(dir, 's.sock');
+  const keeper = await startKeeper({ socket, data: join(dir, 'data'), browser: chromium! });
+  const client = new KeeperClient(socket);
+  after(async () => {
+    client.close();
+    await keeper.close();
+    web.closeAllConnections();
+    web.close();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 });
+  });
+  const call = <T = any>(method: string, params?: unknown) => client.call<T>(method, params, 60_000);
+  const status = await call('vault.status');
+  const box = (payload: Record<string, unknown>) => seal(status.publicKey, payload);
+  const phone = { id: 'handy', width: 400, height: 700, scale: 2, mobile: true, claim: true };
+  const pc = { id: 'pc', width: 1100, height: 650, scale: 1, mobile: false, claim: true };
+  const until = async (viewer: object, ready: (v: any) => boolean) => {
+    for (let i = 0; i < 60; i++) {
+      const v = await call('browser.view', { viewer });
+      if (ready(v)) return v;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    assert.fail('die Ansicht wurde nie fertig');
+  };
+  const settled = async () => {
+    await new Promise((r) => setTimeout(r, 900)); // danach wird in voller Güte aufgenommen
+    return until(phone, (v) => !!v.data);
+  };
+
+  await call('browser.go', { url: base });
+  const first = await until(phone, (v) => v.url === base && !!v.data && v.fields.length === 2 && !v.loading);
+  assert.deepEqual([first.width, first.height], [400, 700]);
+
+  assert.equal((await call('browser.pointer', { x: 100, y: 85 })).typing, true);
+  await call('browser.userEdit', { sealed: await box({ text: 'abc' }) });
+  const short = await settled();
+  await call('browser.userEdit', { sealed: await box({ text: 'defghij' }) });
+  const long = await settled();
+  assert.equal(long.data, short.data, 'die Punkte im Passwortfeld dürfen nicht im Bild sein');
+  assert.ok(long.masked.length === 1);
+  await call('browser.pointer', { x: 60, y: 135 }); // „Anzeigen“
+  const shown = await settled();
+  assert.equal(shown.masked.length, 1);
+  await call('browser.userEdit', { sealed: await box({ remove: 3 }) });
+  assert.ok(!JSON.stringify(await settled()).includes('abcdefg'));
+
+  // ohne Änderung wartet der Aufruf, eine Eingabe weckt ihn sofort
+  const calm = await until(phone, (v) => !!v.data);
+  const started = Date.now();
+  const waiting = call('browser.view', { viewer: phone, known: calm.hash, wait: 10_000 });
+  setTimeout(() => void call('browser.pointer', { type: 'scroll', x: 200, y: 400, dy: 300 }), 800);
+  const changed = await waiting;
+  assert.ok(Date.now() - started >= 700 && Date.now() - started < 6000);
+  assert.notEqual(changed.hash, calm.hash);
+
+  // erst Handy, dann PC: die Seite bekommt jedes Mal die passende Kennung
+  await call('browser.go', { url: `${base}geraet` });
+  const onPhone = await until(phone, (v) => /Mobile/.test(v.tabs.find((t: any) => t.shown).title));
+  assert.equal(onPhone.width, 400);
+  const onPc = await until(pc, (v) => /Windows|X11|Macintosh/.test(v.tabs.find((t: any) => t.shown).title) && !/Mobile|Headless/.test(v.tabs.find((t: any) => t.shown).title));
+  assert.deepEqual([onPc.width, onPc.height], [1100, 650]);
+  // wer nur zuschaut, ändert die Größe nicht
+  assert.equal((await call('browser.view', { viewer: { ...phone, claim: false } })).width, 1100);
+});

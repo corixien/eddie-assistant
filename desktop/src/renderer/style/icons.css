@@ -213,3 +213,36 @@
 @keyframes i-back { 45% { transform: translateX(-2.4px); } }
 @keyframes i-pin { 30% { transform: translateY(-2px) rotate(14deg); } 65% { transform: translateY(1px); } }
 @keyframes i-guard { 40% { transform: scale(1.1); } }
+
+/* Zusätze für Fernsteuerung und Anhänge */
+:is(button, a, summary, [role="button"], [role="tab"], [role="menuitem"], .ob-ico-host):is(:hover, :focus-visible, .is-playing) {
+  [data-icon="shrink"] .ne { animation: i-in-ne 500ms cubic-bezier(.34,1.56,.64,1); }
+  [data-icon="shrink"] .sw { animation: i-in-sw 500ms cubic-bezier(.34,1.56,.64,1); }
+  [data-icon="keyboard"] .key { animation: i-key 420ms ease-out; }
+  [data-icon="keyboard"] .key.b { animation-delay: 70ms; }
+  [data-icon="keyboard"] .key.c { animation-delay: 140ms; }
+  [data-icon="keyboard"] .key.e { animation-delay: 210ms; }
+  [data-icon="keyboard"] .space { animation: i-draw 420ms cubic-bezier(.22,1,.36,1) 200ms backwards; }
+  [data-icon="trackpad"] .finger { animation: i-swirl 650ms cubic-bezier(.22,1,.36,1); }
+  [data-icon="tap"] .hand { animation: i-press 520ms cubic-bezier(.34,1.56,.64,1); }
+  [data-icon="tap"] .ripple { transform-origin: 11.3px 5.8px; animation: i-ripple 600ms ease-out 120ms; }
+  [data-icon="video"] .lens { animation: i-nudge 520ms cubic-bezier(.34,1.56,.64,1); }
+  [data-icon="wave"] .bar { transform-origin: 12px 12px; animation: i-level 560ms ease-in-out; }
+  [data-icon="wave"] .bar.b { animation-delay: 60ms; }
+  [data-icon="wave"] .bar.c { animation-delay: 120ms; }
+  [data-icon="wave"] .bar.e { animation-delay: 180ms; }
+  [data-icon="wave"] .bar.f { animation-delay: 240ms; }
+  [data-icon="crop"] .top { animation: i-in-ne 500ms cubic-bezier(.34,1.56,.64,1); }
+  [data-icon="crop"] .bottom { animation: i-in-sw 500ms cubic-bezier(.34,1.56,.64,1); }
+  [data-icon="camera"] .lens { transform-origin: 12px 13.2px; animation: i-shutter 480ms ease-in-out; }
+  [data-icon="camera"] .flash { animation: i-key 420ms ease-out 200ms; }
+}
+@keyframes i-in-ne { 45% { translate: -1.5px 1.5px; } }
+@keyframes i-in-sw { 45% { translate: 1.5px -1.5px; } }
+@keyframes i-key { 40% { translate: 0 1.3px; opacity: .45; } }
+@keyframes i-swirl { 30% { translate: 3px -1px; } 65% { translate: -2px 2px; } }
+@keyframes i-press { 40% { translate: 0 2px; scale: .96; } }
+@keyframes i-ripple { from { scale: .4; opacity: .9; } to { scale: 1.3; opacity: 0; } }
+@keyframes i-nudge { 40% { translate: 1.8px 0; } }
+@keyframes i-level { 35% { scale: 1 .45; } 70% { scale: 1 1.15; } }
+@keyframes i-shutter { 45% { scale: .55; } }
