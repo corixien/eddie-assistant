@@ -6,8 +6,9 @@ auf arm64-Geräten und hat zwei Seiten:
 - **Eddie** (der erste Bildschirm): der Chat mit deinem Server, seine Anrufe und Rückfragen.
 - **Lokal Claude**: der Agent direkt auf dem Handy, mit allem, was Buddy kann. Er weiß nichts von Eddies Gedächtnis.
 
-Alles, was die PC-App kann (Heute, Gehirn, Browser, Quellen, Protokoll, Bildschirm, Server, Einstellungen), öffnet der
-Knopf mit den vier Kästchen oben im Chat.
+Alles, was die PC-App kann, steht in der Leiste unten: **Chat, Heute, Gehirn, Remote** (Remote Control: Bildschirm und
+Befehlszeile) und **Mehr** (Browser, Quellen, Einstellungen mit Geräten und Erweiterungen, Protokoll, Dieses Handy,
+Lokal Claude).
 
 ## Bauen und installieren
 
@@ -23,7 +24,7 @@ die installierte App nur noch löschen und neu installieren, nicht mehr aktualis
 
 ## Koppeln
 
-1. Am PC in Eddie **Server → Gerät koppeln** öffnen (oder auf dem Server `eddie pair`).
+1. Am PC in Eddie **Einstellungen → Geräte → Gerät koppeln** öffnen (oder auf dem Server `eddie pair`).
 2. Den QR-Code mit der Kamera scannen und **Eddie** wählen, oder Adresse und Code in der App eintippen.
 3. **Verbinden** antippen.
 
@@ -43,18 +44,29 @@ Die App fragt nichts von selbst. Unter den Einstellungen (Regler oben rechts) st
 | Mikrofon | Diktieren |
 | Über anderen Apps anzeigen | Eddie am Displayrand |
 | Zugriff auf Benachrichtigungen | Modi erkennen (freiwillig) |
-| Bedienungshilfe | „Schau hier“ und dass Eddie das Handy bedient |
+| Bedienungshilfe | „Ausschnitt“ und dass Eddie das Handy bedient |
 | Standort | nur wenn Eddie danach fragt |
 
 ## Eddie am Displayrand
 
 Eddie schaut halb aus dem Rand hervor.
 
-- **Herausziehen** (oder antippen): Er kommt ganz heraus. Noch einmal antippen, und seine Aktionen verteilen sich rund
-  um ihn: **Sprechen, Chat, Lokal Claude, Schau hier, Schließen**.
-- **Gedrückt halten:** Dieselben Aktionen erscheinen sofort. Den Finger auf eine ziehen und loslassen.
-- Nach oben oder unten ziehen verschiebt ihn, quer über den Bildschirm wechselt er die Seite.
+- **Antippen:** Er kommt heraus und seine Aktionen verteilen sich rund um ihn: **Sprechen, Chat, Ausschnitt, Lokal
+  Claude, Schließen**. Noch einmal auf Eddie tippen öffnet den Chat.
+- **Herausziehen und kurz still halten:** Die Aktionen erscheinen; den Finger auf eine ziehen und loslassen.
+- **Weiter ziehen:** Er hängt unter dem Finger und lässt sich an jeden Rand werfen oder höher und tiefer absetzen.
+- Fängt eine andere App Wischgesten am Rand ab (zum Beispiel Samsungs „One Hand Operation+“), erst einen Moment auf
+  Eddie halten und dann ziehen.
 - Solange Eddie selbst offen ist, bleibt der Rand frei.
+
+Form, Farbe und Augen (Einstellungen → Aussehen) gelten auch für die Figur am Rand, die Benachrichtigungen und das
+App-Symbol. Das Symbol wechselt, sobald Eddie nicht mehr im Vordergrund ist.
+
+## Ausschnitt an den Chat
+
+**Ausschnitt** im Rand-Menü macht ein Bildschirmfoto. Den Rahmen an den Ecken ziehen, etwas dazu schreiben und
+**Senden**, oder mit **An den Chat** nur anhängen. Genauso geht es mit Bildern, die du an Eddie teilst oder im Chat
+über das Bild-Symbol anhängst. Am PC: Bild-Symbol im Chat, das Menü im Infobereich oder **Alt+Umschalt+E**.
 
 ## Diktieren
 

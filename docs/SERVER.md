@@ -81,7 +81,8 @@ legst du fest, wenn der Browser zum ersten Mal fragt, ob er ein Passwort speiche
 
 ## Bildschirm fernsteuern
 
-Hat der Rechner eine Oberfläche, kannst du ihn aus der App unter **Bildschirm** ansehen und bedienen, auch vom Handy.
+Hat der Rechner eine Oberfläche, kannst du ihn aus der App unter **Remote Control → Bildschirm** ansehen und bedienen,
+auch vom Handy.
 Das geht mit **X11** (zum Beispiel XFCE oder „GNOME on Xorg“), nicht mit Wayland. Eddie braucht dafür die Erlaubnis
 deiner Sitzung. Trage diesen Befehl in den Autostart deines Desktop-Benutzers ein:
 
@@ -97,7 +98,14 @@ Und ergänze in `/home/eddie/.eddie/settings.json`:
 
 Danach `sudo systemctl restart eddie`. Die Erlaubnis gibt dem Benutzer `eddie` vollen Zugriff auf diese Sitzung, also
 auch Claude, das unter ihm läuft. Richte sie nur auf einem Rechner ein, an dem du selbst nicht arbeitest. Abschalten
-lässt sich die Fernsteuerung mit `"allowTerminal": false`.
+lässt sich die Fernsteuerung unter Einstellungen → Geräte oder mit `"allowTerminal": false`.
+
+## Erweiterungen
+
+Unter **Einstellungen → Erweiterungen** kommen Verbindungen (MCP-Server), Skills und Plugins dazu. Verlangt eine
+Verbindung eine Anmeldung, öffnet sich die Seite in Eddies Browser auf dem Server; die Rückkehr geht an
+`http://localhost:<port>/oauth/callback`, also ohne öffentliche Adresse. Verbindungen, die ein Programm starten,
+brauchen `npx` bzw. `uvx` auf dem Server.
 
 ## Messenger verbinden
 
@@ -107,7 +115,8 @@ würdest:
 1. In der App **Browser** öffnen und `web.whatsapp.com` (oder `web.telegram.org`, `discord.com/login`) als Adresse
    eingeben. Der Tab bleibt offen.
 2. Den QR-Code mit der jeweiligen App am Handy scannen.
-3. Unter **Quellen** auf die Karte WhatsApp (Telegram, Discord) tippen und hinzufügen.
+3. Unter **Quellen** auf die Karte WhatsApp (Telegram, Discord) tippen und hinzufügen. Oder Eddie im Chat bitten; er
+   richtet die Quelle ein und du bestätigst sie.
 
 Der Wächter sieht sich die Seite dann in einem eigenen Tab an und meldet sich nur, wenn der Titel Ungelesenes anzeigt.
 Er öffnet keine Chats. Senden tut Eddie nur nach deinem Ja.

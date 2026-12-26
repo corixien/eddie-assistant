@@ -40,12 +40,27 @@ Der Abnahmetest dazu ist `server/test/keeper.test.ts`.
 - Koppeln geht nur mit einem Einmal-Code (10 Minuten). Der Server speichert von jedem Gerät nur die Prüfsumme des Tokens.
 - Entfernst du ein Gerät, ist seine Verbindung sofort weg.
 - Von außen erreichst du den Server über Tailscale (HTTPS). Ohne eine eingetragene öffentliche Adresse hört er nur auf dem Rechner selbst.
-- Terminal, Claude-Code-Sitzungen und Bildschirm-Fernsteuerung lassen sich mit `allowTerminal: false` abschalten.
+- Befehlszeile und Bildschirm-Fernsteuerung des Servers lassen sich in den Einstellungen oder mit `allowTerminal: false`
+  abschalten.
 - Den Bildschirm fernsteuern können nur gekoppelte Geräte, Claude selbst hat dafür kein Werkzeug. Ein PC macht nur mit,
-  wenn er „Eddie darf diesen PC bedienen“ erlaubt, und meldet sich, sobald jemand zuschaut.
+  wenn „Fernsteuerung dieses PCs“ eingeschaltet ist, und meldet sich, sobald jemand zuschaut. Aus der Ferne einschalten
+  lässt sich das nur bei dem PC, auf dem der Server selbst läuft.
 - App-Passwörter der Quellen (E-Mail) liegen als Dateien im Ordner `secrets`, den Claude nicht lesen darf. Anders als
   beim Tresor schützt davor nur diese Regel, nicht ein eigener Benutzer: Nimm dafür ein App-Passwort, nie dein echtes.
 - Maus und Tastatur auf PC und Handy: jede verändernde Aktion wird vorher bestätigt. Auf dem PC kannst du die Bedienung in den Einstellungen ganz abschalten.
+
+## Erweiterungen und Quellen
+
+- Verbindungen, Skills und Plugins fügst nur du hinzu; Claude hat dafür kein Werkzeug und darf weder die Einstellungen
+  noch den Skill-Ordner beschreiben.
+- Werkzeuge fremder Verbindungen laufen durch dieselbe Prüfung. Klingt der Name nach Lesen (`get`, `list`, `search` …),
+  läuft es ohne Frage, sonst fragt Eddie. Füge nur Verbindungen hinzu, denen du traust.
+- Eine Verbindung mit „Programm“ startet fremden Code auf dem Server mit deinen Rechten. Eddies Claude-Zugang und
+  Variablen, die nach Schlüsseln aussehen, werden ihm nicht mitgegeben.
+- Ein Skill ist eine Anleitung, der Claude folgt. Hooks und Unteragenten aus Plugins übernimmt Eddie nicht.
+- Anmelde-Schlüssel der Verbindungen liegen im Ordner `secrets`, den Claude nicht lesen darf. Sie gehen an das
+  Claude-Programm, das die Verbindung aufbaut.
+- Quellen, die Eddie selbst einrichtet, bestätigst du vorher. Passwörter gehen dabei nie durch Claude.
 
 ## Daten
 

@@ -7,6 +7,9 @@ Persönlicher Assistent: Server (`server/`), PC-App (`desktop/`), Handy-App (`an
 - `npm run typecheck`, `npm test` (Server-Tests brauchen weder Netz noch Claude: `FakeRunner`)
 - Server: `npm run eddie -- start|pair|doctor`; Datenordner über `EDDIE_HOME`
 - PC-App: `npm run desktop`, Installer: `npm run dist`
+- Durchklick-Tests in `desktop/`: `node build.mjs && node test/e2e.mjs <ordner>` (mit `--exe` auch gegen den Bau) und
+  `node build-phone.mjs && node test/phone-web.mjs <ordner>`. Testläufe setzen `EDDIE_DESKTOP_DATA`; die App legt dann
+  keine Verknüpfungen, Meldungen oder Autostart-Einträge in Windows an.
 
 ## Regeln
 
