@@ -59,7 +59,7 @@ public final class EddieLocalActivity extends Screen implements ChatHub.Listener
     /** The first step of each run of steps the user unfolded. */
     private final Set<Sessions.Msg> unfolded = Collections.newSetFromMap(new IdentityHashMap<>());
     private int limit = PAGE;
-    private boolean following = true, resumed, listening, drawing;
+    private boolean following = true, resumed, listening, drawing, replacing;
     private String asked, setupShown;
     private Cards.Card askedCard;
 
@@ -93,11 +93,12 @@ public final class EddieLocalActivity extends Screen implements ChatHub.Listener
     }
 
     private void open(Sessions.Session next) {
-        if (ses != null && resumed) watch(false);
-        ses = next;
+        Sessions.Session before = ses;
+        ses = next; // first: what the hub tells below must already find the new one
+        if (before != null && resumed) watch(before, false);
         hub.select(next);
         EddiePrefs.sp(this).edit().putString(CHAT, next.id).apply();
-        if (resumed) watch(true);
+        if (resumed) watch(next, true);
         shown.clear();
         unfolded.clear();
         messages.removeAllViews();
@@ -109,9 +110,20 @@ public final class EddieLocalActivity extends Screen implements ChatHub.Listener
         render();
     }
 
-    private void watch(boolean on) {
-        hub.setViewing(ses, on);
-        hub.setOnScreen(ses, on);
+    private void watch(Sessions.Session s, boolean on) {
+        hub.setViewing(s, on);
+        hub.setOnScreen(s, on);
+    }
+
+    /** The shown chat was deleted: on to another one. Making that one tells the listeners again, hence the guard. */
+    private void replaceGone() {
+        if (replacing || hub.sessions.find(ses.id) != null) return;
+        replacing = true;
+        try {
+            open(pick(null));
+        } finally {
+            replacing = false;
+        }
     }
 
     private void take(Intent intent) {
@@ -191,8 +203,8 @@ public final class EddieLocalActivity extends Screen implements ChatHub.Listener
         resumed = true;
         hub.addListener(this);
         Account.addListener(this);
-        watch(true);
-        if (hub.sessions.find(ses.id) == null) open(pick(null));
+        replaceGone();
+        watch(ses, true);
         Account.of(ses.backend).refreshIfStale(this);
         if (EddieComposer.handed(this)) composer.takeHanded();
         setupShown = null;
@@ -204,7 +216,7 @@ public final class EddieLocalActivity extends Screen implements ChatHub.Listener
         resumed = false;
         hub.removeListener(this);
         Account.removeListener(this);
-        watch(false);
+        watch(ses, false);
         super.onPause();
     }
 
@@ -222,8 +234,8 @@ public final class EddieLocalActivity extends Screen implements ChatHub.Listener
 
     @Override
     public void onChatsChanged() {
-        if (hub.sessions.find(ses.id) == null) open(pick(null));
-        else redraw();
+        replaceGone();
+        redraw();
     }
 
     @Override
@@ -656,7 +668,7 @@ public final class EddieLocalActivity extends Screen implements ChatHub.Listener
                 sheet.dismiss();
                 Ui.confirmSheet(this, "Chat löschen?", s.title.isEmpty() ? "Dieser Chat" : s.title, "Löschen", true, () -> {
                     hub.delete(s);
-                    if (hub.sessions.find(ses.id) == null) open(pick(null));
+                    replaceGone();
                 });
                 return true;
             });
