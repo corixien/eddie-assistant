@@ -1,7 +1,6 @@
 /**
  * Diktat in der App: Aufnahme, Pegel und Beenden gehören Eddie; Modell, Nachbearbeitung und
- * Wörterbuch kommen von Voiceo. Kann die installierte Voiceo-Version das noch nicht, nimmt sie
- * selbst auf, und Eddie zeigt trotzdem seine eigene Anzeige.
+ * Wörterbuch kommen von Voiceo. Voiceos eigenes Fenster geht dabei nie auf.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { app, errorText } from './api.ts';
@@ -14,7 +13,7 @@ const LIMIT = 180;
 export function useDictation(onText: (text: string) => void) {
   const [phase, setPhase] = useState<Phase>('off');
   const [error, setError] = useState<string | null>(null);
-  const run = useRef<{ recording: Recording; legacy: Promise<{ text: string; typed: boolean }> | null; over: boolean } | null>(null);
+  const run = useRef<{ recording: Recording; over: boolean } | null>(null);
   const starting = useRef(false);
   const deliver = useRef(onText);
   deliver.current = onText;
@@ -32,16 +31,11 @@ export function useDictation(onText: (text: string) => void) {
     now.over = true;
     setPhase('writing');
     try {
-      if (now.legacy) {
-        now.recording.cancel();
-        await app('dictate.stop');
-        const { text, typed } = await now.legacy;
-        if (text && !typed) deliver.current(text);
-      } else {
-        const text = await app<string>('transcribe', { wav: await now.recording.stop() });
-        if (text) deliver.current(text);
-      }
-      if (run.current === now) end();
+      const text = await app<string>('transcribe', { wav: await now.recording.stop() });
+      // inzwischen verworfen: der Text kommt nicht mehr ins Feld
+      if (run.current !== now) return;
+      if (text) deliver.current(text);
+      end();
     } catch (failure) {
       if (run.current === now) end(failure);
     }
@@ -52,7 +46,6 @@ export function useDictation(onText: (text: string) => void) {
     if (!now) return;
     now.over = true;
     now.recording.cancel();
-    if (now.legacy) void app('dictate.cancel').catch(() => {});
     end();
   }, [end]);
 
@@ -62,28 +55,9 @@ export function useDictation(onText: (text: string) => void) {
     setError(null);
     try {
       void app('dictating', { on: true });
-      const engine = await app<'transcribe' | 'voiceo'>('dictate.engine');
-      const recording = await record();
-      const now = { recording, legacy: null as Promise<{ text: string; typed: boolean }> | null, over: false };
-      run.current = now;
+      await app('dictate.check');
+      run.current = { recording: await record(), over: false };
       setPhase('recording');
-      if (engine === 'voiceo') {
-        now.legacy = app<{ text: string; typed: boolean }>('dictate');
-        // Voiceo kann von selbst aufhören (Stille, Fehler)
-        now.legacy.then(
-          (result) => {
-            if (run.current !== now || now.over) return;
-            recording.cancel();
-            if (result.text && !result.typed) deliver.current(result.text);
-            end();
-          },
-          (failure) => {
-            if (run.current !== now || now.over) return;
-            recording.cancel();
-            end(failure);
-          },
-        );
-      }
     } catch (failure) {
       end(failure);
     } finally {

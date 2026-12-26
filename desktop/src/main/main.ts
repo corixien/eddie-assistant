@@ -414,24 +414,17 @@ const actions: Record<string, Action> = {
     store.save({ dock: { ...store.value.dock, edge: cursor.x < area.x + area.width / 2 ? 'left' : 'right', y: cursor.y } });
     placeDock();
   },
-  // während des Diktats bleibt der kleine Chat offen, auch kurz danach (Voiceo kann den Fokus nehmen)
+  // während des Diktats bleibt der kleine Chat offen, auch kurz danach
   dictating: (p) => {
     clearTimeout(dictationOver);
     if (p.on) dictating = true;
     else dictationOver = setTimeout(() => (dictating = false), 1500);
   },
-  'dictate.engine': () => voiceo.engine(),
+  'dictate.check': () => voiceo.check(),
   transcribe: (p) => {
     if (!(p.wav instanceof Uint8Array) || p.wav.length > 10 * 1024 * 1024) throw new Error('Die Aufnahme ist zu lang.');
     return voiceo.transcribe(p.wav);
   },
-  // nur für ältere Voiceo-Versionen: sie nehmen selbst auf; kommt erst zurück, wenn das Diktat endet
-  dictate: (_p, event) => {
-    BrowserWindow.fromWebContents(event.sender)?.focus();
-    return voiceo.dictate();
-  },
-  'dictate.stop': () => voiceo.stop(),
-  'dictate.cancel': () => voiceo.cancel(),
   'local.send': async (p) => {
     const { LocalClaude } = await import('./local-claude.ts');
     local ??= new LocalClaude();
