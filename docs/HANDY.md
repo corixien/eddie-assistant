@@ -6,6 +6,9 @@ auf arm64-Geräten und hat zwei Seiten:
 - **Eddie** (der erste Bildschirm): der Chat mit deinem Server, seine Anrufe und Rückfragen.
 - **Lokal Claude**: der Agent direkt auf dem Handy, mit allem, was Buddy kann. Er weiß nichts von Eddies Gedächtnis.
 
+Alles, was die PC-App kann (Heute, Gehirn, Browser, Quellen, Protokoll, Bildschirm, Server, Einstellungen), öffnet der
+Knopf mit den vier Kästchen oben im Chat.
+
 ## Bauen und installieren
 
 Du brauchst JDK 17 oder neuer, das Android SDK mit NDK und ein Handy mit USB-Debugging.
@@ -37,21 +40,41 @@ Die App fragt nichts von selbst. Unter den Einstellungen (Regler oben rechts) st
 | Benachrichtigungen | Nachrichten, Rückfragen und Anrufe |
 | Anrufe auf dem Sperrbildschirm | der Anruf füllt den Bildschirm |
 | Im Hintergrund verbunden bleiben | Android trennt die Verbindung sonst nach einer Weile |
-| Mikrofon | Diktieren ohne Voiceo |
-| Über anderen Apps anzeigen | die Kante zum Herausziehen |
+| Mikrofon | Diktieren |
+| Über anderen Apps anzeigen | Eddie am Displayrand |
+| Zugriff auf Benachrichtigungen | Modi erkennen (freiwillig) |
 | Bedienungshilfe | „Schau hier“ und dass Eddie das Handy bedient |
 | Standort | nur wenn Eddie danach fragt |
 
-## Kante am Displayrand
+## Eddie am Displayrand
 
-Ein schmaler Streifen am Rand. Nach innen ziehen oder antippen: **Sprechen, Chat, Lokal Claude, Schau hier,
-Schließen**. Nach oben oder unten ziehen verschiebt ihn, quer über den Bildschirm wechselt er die Seite.
+Eddie schaut halb aus dem Rand hervor.
 
-## Anrufe
+- **Herausziehen** (oder antippen): Er kommt ganz heraus. Noch einmal antippen, und seine Aktionen verteilen sich rund
+  um ihn: **Sprechen, Chat, Lokal Claude, Schau hier, Schließen**.
+- **Gedrückt halten:** Dieselben Aktionen erscheinen sofort. Den Finger auf eine ziehen und loslassen.
+- Nach oben oder unten ziehen verschiebt ihn, quer über den Bildschirm wechselt er die Seite.
 
-Eddie ruft an, wenn etwas dringend ist, nie nachts, in der Schule (Schalter „Schulmodus“) oder bei „Nicht stören“.
-Nach dem Annehmen steht seine Nachricht da. Antworten geht per Sprache (mit Voiceo, wenn installiert) oder Tastatur;
-das Diktat wird erst gezeigt und von dir gesendet. Verpasste Anrufe stehen über dem Eingabefeld.
+## Diktieren
+
+Die Aufnahme läuft in der Eddie-App: Balken, Zeit, **✓** zum Beenden, **✕** zum Verwerfen. Ist Voiceo installiert und
+kann Aufnahmen abschreiben, kommt der Text von dort (Modell, Nachbearbeitung, Wörterbuch); sonst hört die
+Spracherkennung des Handys zu. Der Text steht erst im Feld und wird von dir gesendet.
+
+## Anrufe und Modi
+
+Eddie ruft an, wenn etwas dringend ist. Nach dem Annehmen steht seine Nachricht da; verpasste Anrufe stehen über dem
+Eingabefeld. Wann er sich zurückhält, bestimmt der Modus des Handys:
+
+| Modus | Eddie |
+| --- | --- |
+| Schule, Nacht | ruft nicht an, Nachrichten kommen lautlos |
+| Zuhause | darf immer, auch nachts |
+| keiner | richtet sich nach „Nicht stören“ und den Ruhezeiten |
+
+Damit das von selbst geht, in den Samsung **Modi und Routinen** beim jeweiligen Modus die Aktion **App öffnen** wählen
+und dort **Eddie: Schule**, **Eddie: Nacht** oder **Eddie: Zuhause**; beim Beenden **Eddie: Kein Modus**. Mit dem
+Zugriff auf Benachrichtigungen erkennt Eddie Modi auch an ihrer Meldung. Von Hand geht es in den Einstellungen der App.
 
 ## Was Eddie am Handy darf
 

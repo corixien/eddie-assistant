@@ -41,6 +41,8 @@ say "Pakete"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq ca-certificates curl git xz-utils sudo procps >/dev/null
+# Fernsteuerung des Bildschirms (wirkt nur, wenn der Rechner eine X11-Oberfläche hat)
+apt-get install -y -qq --no-install-recommends imagemagick xdotool >/dev/null
 . /etc/os-release
 CHROMIUM=""
 if [[ ${ID:-} == debian ]]; then
@@ -205,6 +207,8 @@ ExecStart=$NODE $DIR/server/src/main.ts start
 Restart=always
 RestartSec=5
 PrivateTmp=true
+# der X-Bildschirm für die Fernsteuerung, falls es einen gibt
+BindReadOnlyPaths=-/tmp/.X11-unix
 
 [Install]
 WantedBy=multi-user.target

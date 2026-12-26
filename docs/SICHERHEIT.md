@@ -21,6 +21,7 @@ Claude soll Zugänge benutzen können, ohne die Passwörter je zu sehen.
 - Sie liegen im **Keeper**, einem eigenen Prozess. Auf dem Server läuft er als eigener Benutzer `eddie-keeper`, dessen Dateien `eddie` (und damit Claude) nicht lesen kann.
 - Die Datei ist mit deinem Tresor-Passwort verschlüsselt (scrypt, AES-256-GCM). Nach einem Neustart ist der Tresor gesperrt.
 - Die App verschlüsselt Tresor-Passwort und neue Zugänge direkt für den Keeper. Der Server reicht sie nur durch. Jede Sendung gilt nur einmal und fünf Minuten lang.
+- „Passwort speichern?“ fragt nur nach Passwörtern, die du selbst im Browser getippt hast.
 - Der Keeper gibt nie ein Passwort heraus. Er setzt es selbst ein, und zwar nur auf der Domain des Eintrags, über https und in ein Passwortfeld.
 - Aus Seitentext, Titeln, Adressen und Fehlermeldungen werden bekannte Passwörter geschwärzt. Bildschirmfotos übermalen die Felder; steht ein Passwort als Text auf der Seite, gibt es kein Foto.
 - Bank-, Bezahl- und Handelskonten nimmt der Tresor nicht an.
@@ -30,7 +31,7 @@ Der Abnahmetest dazu ist `server/test/keeper.test.ts`.
 ### Wo das aufhört
 
 - **Die Webseite selbst** bekommt dein Passwort, wie beim Anmelden von Hand. Trage nur Seiten ein, denen du traust.
-- **Die App merkt sich den Schlüssel des Keepers beim ersten Mal.** Wäre der Server schon davor übernommen, könnte er einen falschen Schlüssel zeigen. Die Prüfsumme steht unten in der Ansicht „Browser & Tresor“.
+- **Die App merkt sich den Schlüssel des Keepers beim ersten Mal.** Wäre der Server schon davor übernommen, könnte er einen falschen Schlüssel zeigen. Die Prüfsumme steht in der Ansicht „Browser“ hinter dem Schlüssel-Symbol.
 - **Ein Angreifer mit Root-Rechten** auf dem Server kann alles lesen, auch den Arbeitsspeicher des Keepers. Deshalb läuft Claude nie als Root.
 - **Wenn dieser PC der Server ist** (Windows), läuft der Keeper unter deinem eigenen Benutzer. Die Trennung besteht dann nur aus den Regeln oben, nicht aus dem Betriebssystem. Für echte Zugänge ist der Linux-Server der richtige Ort.
 
@@ -39,7 +40,11 @@ Der Abnahmetest dazu ist `server/test/keeper.test.ts`.
 - Koppeln geht nur mit einem Einmal-Code (10 Minuten). Der Server speichert von jedem Gerät nur die Prüfsumme des Tokens.
 - Entfernst du ein Gerät, ist seine Verbindung sofort weg.
 - Von außen erreichst du den Server über Tailscale (HTTPS). Ohne eine eingetragene öffentliche Adresse hört er nur auf dem Rechner selbst.
-- Terminal und Claude-Code-Sitzungen aus der App lassen sich mit `allowTerminal: false` abschalten.
+- Terminal, Claude-Code-Sitzungen und Bildschirm-Fernsteuerung lassen sich mit `allowTerminal: false` abschalten.
+- Den Bildschirm fernsteuern können nur gekoppelte Geräte, Claude selbst hat dafür kein Werkzeug. Ein PC macht nur mit,
+  wenn er „Eddie darf diesen PC bedienen“ erlaubt, und meldet sich, sobald jemand zuschaut.
+- App-Passwörter der Quellen (E-Mail) liegen als Dateien im Ordner `secrets`, den Claude nicht lesen darf. Anders als
+  beim Tresor schützt davor nur diese Regel, nicht ein eigener Benutzer: Nimm dafür ein App-Passwort, nie dein echtes.
 - Maus und Tastatur auf PC und Handy: jede verändernde Aktion wird vorher bestätigt. Auf dem PC kannst du die Bedienung in den Einstellungen ganz abschalten.
 
 ## Daten

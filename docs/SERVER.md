@@ -76,18 +76,38 @@ eddie doctor --claude
 eddie pair
 ```
 
-Den QR-Code mit der Eddie-App am Handy scannen, oder Adresse und Code in der PC-App eingeben. Danach in der App unter
-**Browser & Tresor** das Tresor-Passwort festlegen.
+Den QR-Code mit der Eddie-App am Handy scannen, oder Adresse und Code in der PC-App eingeben. Das Tresor-Passwort
+legst du fest, wenn der Browser zum ersten Mal fragt, ob er ein Passwort speichern soll.
+
+## Bildschirm fernsteuern
+
+Hat der Rechner eine Oberfläche, kannst du ihn aus der App unter **Bildschirm** ansehen und bedienen, auch vom Handy.
+Das geht mit **X11** (zum Beispiel XFCE oder „GNOME on Xorg“), nicht mit Wayland. Eddie braucht dafür die Erlaubnis
+deiner Sitzung. Trage diesen Befehl in den Autostart deines Desktop-Benutzers ein:
+
+```bash
+xhost +SI:localuser:eddie
+```
+
+Und ergänze in `/home/eddie/.eddie/settings.json`:
+
+```json
+"screen": { "display": ":0" }
+```
+
+Danach `sudo systemctl restart eddie`. Die Erlaubnis gibt dem Benutzer `eddie` vollen Zugriff auf diese Sitzung, also
+auch Claude, das unter ihm läuft. Richte sie nur auf einem Rechner ein, an dem du selbst nicht arbeitest. Abschalten
+lässt sich die Fernsteuerung mit `"allowTerminal": false`.
 
 ## Messenger verbinden
 
 WhatsApp, Telegram und Discord laufen in Eddies Browser auf dem Server, so wie du sie auf einem zweiten Rechner öffnen
 würdest:
 
-1. In der PC-App **Browser & Tresor** öffnen und `web.whatsapp.com` (oder `web.telegram.org`, `discord.com/login`) als
-   Adresse eingeben.
+1. In der App **Browser** öffnen und `web.whatsapp.com` (oder `web.telegram.org`, `discord.com/login`) als Adresse
+   eingeben. Der Tab bleibt offen.
 2. Den QR-Code mit der jeweiligen App am Handy scannen.
-3. Unter **Einstellungen → Quellen** auf „+ WhatsApp“ (Telegram, Discord) tippen und speichern.
+3. Unter **Quellen** auf die Karte WhatsApp (Telegram, Discord) tippen und hinzufügen.
 
 Der Wächter sieht sich die Seite dann in einem eigenen Tab an und meldet sich nur, wenn der Titel Ungelesenes anzeigt.
 Er öffnet keine Chats. Senden tut Eddie nur nach deinem Ja.
@@ -103,7 +123,7 @@ sudo -u eddie -H signal-cli link -n Eddie
 ```
 
 Den angezeigten Link als QR-Code darstellen (`qrencode -t ansiutf8 'sgnl://…'`) und in Signal unter „Gekoppelte Geräte“
-scannen. Danach unter **Einstellungen → Quellen** „+ Signal“ hinzufügen.
+scannen. Danach unter **Quellen** die Karte Signal hinzufügen.
 
 ## Sicherung
 
