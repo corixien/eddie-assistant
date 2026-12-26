@@ -32,7 +32,7 @@ async function device(kind, capabilities) {
 
 const browser = await chromium.launch({ channel: 'msedge' });
 const phone = await device('phone', []);
-const pc = await device('pc', ['control']);
+const pc = await device('pc', ['remote']);
 const errors = [];
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
@@ -44,14 +44,18 @@ try {
     return route.fulfill({ contentType: `${type}; charset=utf-8`, body: readFileSync(join(assets, name)) });
   });
 
-  // die Brücke der App, wie in EddieWebActivity
-  const state = { mode: 'remote', platform: 'phone', url: '', connection: 'online', deviceName: 'Testhandy', avatar: { shape: 'klecks', color: '#8b6cff', eyes: 'punkte' }, hosting: { running: false, error: null } };
+  // die Brücke der App, wie in EddieWeb
+  const state = { mode: 'remote', platform: 'phone', url: '', connection: 'online', deviceName: 'Testhandy', avatar: { shape: 'klecks', color: '#8b6cff', eyes: 'punkte' }, hosting: { running: false, error: null }, allowRemote: false };
+  const native = [];
   await page.exposeFunction('nativeSend', async (id, kind, method, json) => {
     let ok = true;
     let value = null;
     try {
       const params = JSON.parse(json);
-      if (kind === 'app') value = method === 'state' ? state : method === 'approvals' ? [] : null;
+      if (kind === 'app') {
+        native.push([method, params]);
+        value = method === 'state' ? state : method === 'approvals' ? [] : null;
+      }
       else value = await phone.peer.request(method, params ?? {}, 30_000);
     } catch (e) {
       ok = false;
@@ -62,11 +66,21 @@ try {
   await page.addInitScript(() => (window.EddieNative = { send: (...args) => window.nativeSend(...args), theme: () => 'dark' }));
   phone.peer.on('*', (event) => void page.evaluate(([n, d]) => window.__eddie?.event(n, d), [event.name, event.data]).catch(() => {}));
 
-  await page.goto('https://eddie.invalid/index.html');
-  await page.locator('.nav').waitFor();
-  assert.equal(await page.locator('.nav-item', { hasText: 'Chat' }).count(), 0, 'der Chat ist die eigene Ansicht der App');
-  const nav = async (label, name) => {
-    await page.locator('.nav-item', { hasText: label }).tap();
+  const inputs = [];
+  const patches = [];
+  const pcSettings = { name: 'Testrechner', autostart: true, dockVisible: true, allowControl: false, allowRemote: true, hosting: false };
+  pc.peer.handle('pc.settings', ({ patch }) => {
+    if (patch) patches.push(patch);
+    return Object.assign(pcSettings, patch);
+  });
+
+  await page.goto('https://eddie.invalid/index.html?start=today');
+  await page.locator('.content').waitFor();
+  assert.equal(await page.locator('.nav').isVisible(), false, 'die Leiste unten zeichnet die App selbst');
+
+  // wie die App: über die Leiste unten zu einer Ansicht
+  const go = (view) => page.evaluate((v) => window.__eddie.event('navigate', v), view);
+  const shot = async (label, name) => {
     await page.waitForTimeout(700);
     await page.screenshot({ path: join(out, `${name}.png`) });
     const wide = await page.evaluate(() => {
@@ -76,28 +90,53 @@ try {
     assert.ok(wide <= 1, `${label}: seitlich ${wide}px zu breit`);
     console.log(`· ${label}`);
   };
-  await nav('Heute', '1-heute');
-  await nav('Gehirn', '2-gehirn');
-  await nav('Quellen', '3-quellen');
+  /** unter „Mehr“ auf die Kachel tippen */
+  const tile = async (label, name) => {
+    await go('more');
+    await page.locator('.tile', { hasText: label }).tap();
+    await shot(label, name);
+  };
+  await shot('Heute', '1-heute');
+  await go('brain');
+  await shot('Gehirn', '2-gehirn');
+  await go('more');
+  await shot('Mehr', '3-mehr');
+
+  await tile('Quellen', '4-quellen');
   await page.getByRole('button', { name: /Kalender/ }).tap();
   await page.getByLabel('iCal-Adresse').fill('http://localhost:1/kalender.ics');
-  await page.screenshot({ path: join(out, '3b-quelle.png') });
+  await page.screenshot({ path: join(out, '4b-quelle.png') });
   await page.getByRole('button', { name: 'Hinzufügen' }).tap();
   await page.locator('.source', { hasText: 'Kalender' }).waitFor();
 
-  const inputs = [];
   const picture = (await page.screenshot({ type: 'jpeg', quality: 50 })).toString('base64');
   pc.peer.handle('pc.screen', () => ({ data: picture, same: false, hash: 'bild', width: 1920, height: 1080, cursor: { fx: 0.5, fy: 0.5 } }));
   pc.peer.handle('pc.input', (input) => (inputs.push(input), true));
-  await nav('Bildschirm', '4-bildschirm');
+  await go('remote');
   await page.getByAltText('Ferner Bildschirm').tap({ position: { x: 40, y: 20 } });
   await page.waitForTimeout(600);
+  await shot('Remote Control', '5-bildschirm');
   assert.equal(inputs[0]?.a, 'click', JSON.stringify(inputs));
-  await nav('Protokoll', '5-protokoll');
-  await nav('Server', '6-server');
-  await nav('Einstellungen', '7-einstellungen');
-  assert.equal(await page.getByText('Dieser PC').count(), 0, 'keine PC-Schalter am Handy');
-  await nav('Browser', '8-browser');
+  await page.getByRole('tab', { name: 'Befehlszeile' }).tap();
+  await page.getByLabel('Befehl').fill('echo vom-handy');
+  await page.getByRole('button', { name: 'Ausführen' }).tap();
+  await page.locator('pre.terminal', { hasText: /\nvom-handy/ }).waitFor({ timeout: 30_000 });
+  await shot('Befehlszeile', '5b-befehlszeile');
+
+  await tile('Protokoll', '6-protokoll');
+  await tile('Einstellungen', '7-einstellungen');
+  await page.getByRole('tab', { name: 'Geräte' }).tap();
+  await page.getByRole('heading', { name: 'Testrechner' }).waitFor();
+  await shot('Geräte', '7b-geraete');
+  assert.equal(await page.getByText('Dieser PC', { exact: true }).count(), 0, 'keine eigenen PC-Schalter am Handy');
+  await page.getByText('Eddie darf diesen PC bedienen').tap();
+  await page.waitForTimeout(1500);
+  assert.deepEqual(patches, [{ allowControl: true }], 'der Schalter kommt beim PC an');
+  await page.getByRole('tab', { name: 'Erweiterungen' }).tap();
+  await page.getByText('Notion', { exact: true }).waitFor();
+  await shot('Erweiterungen', '7c-erweiterungen');
+  await tile('Browser', '8-browser');
+  assert.ok(native.some(([m, p]) => m === 'native.view' && p.view === 'browser'), 'die App erfährt die Ansicht');
 
   assert.deepEqual(errors, []);
   console.log('OK');

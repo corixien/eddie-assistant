@@ -32,6 +32,7 @@ export interface AppState {
   pinned: boolean;
   autostart: boolean;
   allowControl: boolean;
+  allowRemote: boolean;
   backupCopy: boolean;
   lastBackup: number;
   localModel: string;
@@ -89,7 +90,7 @@ export interface ChatState {
   activity: string | null;
   busy: boolean;
   error: string | null;
-  send(text: string, via?: 'text' | 'voice'): Promise<boolean>;
+  send(text: string, via?: 'text' | 'voice' | 'screen', images?: string[]): Promise<boolean>;
   stop(): void;
 }
 
@@ -125,9 +126,9 @@ export function useChat(): ChatState {
     activity,
     busy,
     error,
-    async send(text, via = 'text') {
+    async send(text, via = 'text', images) {
       try {
-        await call('chat.send', { text, via });
+        await call('chat.send', { text, via, images: images?.map((data) => ({ data, mediaType: 'image/jpeg' })) });
         setError(null);
         return true;
       } catch (failure) {

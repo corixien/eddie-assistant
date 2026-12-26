@@ -1,4 +1,5 @@
 /** Malt Eddies Figur ohne Fremdbibliothek in Bildpunkte (Infobereich, Fenster- und Programmsymbol). */
+import { crc32, deflateSync } from 'node:zlib';
 import { EYES, INK, normalizeAvatar, shades, SHAPES, type Avatar } from '../../../shared/avatar.ts';
 
 type Point = [number, number];
@@ -106,4 +107,44 @@ export function bitmapAvatar(avatar: Avatar, size: number): Buffer {
     out[i + 3] = rgba[i + 3]!;
   }
   return out;
+}
+
+const chunk = (type: string, data: Buffer) => {
+  const out = Buffer.alloc(12 + data.length);
+  out.writeUInt32BE(data.length, 0);
+  out.write(type, 4);
+  data.copy(out, 8);
+  out.writeUInt32BE(crc32(out.subarray(4, 8 + data.length)), 8 + data.length);
+  return out;
+};
+
+export function pngAvatar(avatar: Avatar, size: number): Buffer {
+  const pixels = paintAvatar(avatar, size);
+  const raw = Buffer.alloc(size * (size * 4 + 1));
+  for (let y = 0; y < size; y++) pixels.copy(raw, y * (size * 4 + 1) + 1, y * size * 4, (y + 1) * size * 4);
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(size, 0);
+  head.writeUInt32BE(size, 4);
+  head.set([8, 6, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+
+/** Ein Windows-Symbol in allen Größen (jede als PNG, seit Vista erlaubt). */
+export function icoAvatar(avatar: Avatar, sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256]): Buffer {
+  const images = sizes.map((size) => pngAvatar(avatar, size));
+  const head = Buffer.alloc(6 + 16 * sizes.length);
+  head.writeUInt16LE(1, 2);
+  head.writeUInt16LE(sizes.length, 4);
+  let offset = head.length;
+  sizes.forEach((size, i) => {
+    const at = 6 + 16 * i;
+    head[at] = size % 256; // 256 heißt 0
+    head[at + 1] = size % 256;
+    head.writeUInt16LE(1, at + 4);
+    head.writeUInt16LE(32, at + 6);
+    head.writeUInt32LE(images[i]!.length, at + 8);
+    head.writeUInt32LE(offset, at + 12);
+    offset += images[i]!.length;
+  });
+  return Buffer.concat([head, ...images]);
 }

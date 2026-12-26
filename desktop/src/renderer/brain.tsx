@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { call, errorText, useServer, when } from './api.ts';
 import type { BrainEntry } from '../../../shared/protocol.ts';
 import { Empty, Icon, IconButton } from './ui.tsx';
+import { ask } from './select.tsx';
 
 type Hit = { path: string; line: number; text: string };
 
@@ -19,7 +20,7 @@ export function Brain() {
   const dirty = text !== saved;
 
   const open = async (next: string) => {
-    if (dirty && !confirm('Ungespeicherte Änderungen verwerfen?')) return;
+    if (dirty && !(await ask('Ungespeicherte Änderungen verwerfen?', 'Verwerfen'))) return;
     try {
       const content = await call<string>('brain.read', { path: next });
       setPath(next);

@@ -1,11 +1,13 @@
 /**
- * Bildschirm: den Linux-Server oder einen verbundenen PC ansehen und bedienen, vom PC wie vom Handy.
+ * Remote Control: den Server oder einen verbundenen PC ansehen und bedienen, dazu die Befehlszeile des Servers.
  * Maus: klicken, rechtsklicken, ziehen, scrollen. Finger: tippen, lange tippen (Rechtsklick),
  * wischen (scrollen), mit zwei Fingern vergrößern.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { call, errorText, useServer } from './api.ts';
+import { app, call, errorText, onPhone, useAppState, useEvent, useServer } from './api.ts';
+import type { Status } from '../../../shared/protocol.ts';
 import type { Frame, ScreenInput } from '../../../shared/screen.ts';
+import { PcCard, ServerRemote, Toggle } from './devices.tsx';
 import { Empty, Icon, IconButton } from './ui.tsx';
 
 interface Target {
@@ -27,7 +29,125 @@ const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min)
 /** Ein unsichtbares Zeichen im Eingabefeld: verschwindet es, wurde am Handy gelöscht. */
 const SENTINEL = '\u200b';
 
-export function ScreenView() {
+export function RemoteView() {
+  const [tab, setTab] = useState<'screen' | 'terminal'>('screen');
+  return (
+    <div className="remote-view">
+      <header className="view-head">
+        <h1>Remote Control</h1>
+        <div className="seg" role="tablist" aria-label="Bereich">
+          <button role="tab" aria-selected={tab === 'screen'} onClick={() => setTab('screen')}>
+            Bildschirm
+          </button>
+          <button role="tab" aria-selected={tab === 'terminal'} onClick={() => setTab('terminal')}>
+            Befehlszeile
+          </button>
+        </div>
+      </header>
+      {tab === 'screen' ? <ScreenView /> : <Terminal />}
+    </div>
+  );
+}
+
+/** Warum gerade kein Bildschirm zu sehen ist, und die Schalter dazu. */
+function NoScreen() {
+  const state = useAppState();
+  const status = useServer<Status>('status.get', undefined, ['devices']);
+  if (!state) return null;
+  const here = !onPhone() && state.mode === 'local';
+  const others = status.data?.devices.filter((d) => d.kind === 'pc' && d.online && d.name !== state.deviceName) ?? [];
+  return (
+    <div className="column">
+      <Empty title={here ? 'Du sitzt am Server' : 'Gerade kein Bildschirm erreichbar'}>
+        {here
+          ? 'Vom Handy oder einem anderen PC aus siehst und bedienst du diesen PC hier. Dafür muss die Fernsteuerung eingeschaltet sein.'
+          : 'Der Rechner muss an sein, die Eddie-App darauf laufen und die Fernsteuerung eingeschaltet sein.'}
+      </Empty>
+      <section className="ob-card form">
+        <ServerRemote />
+        {here && <Toggle label="Fernsteuerung dieses PCs" checked={state.allowRemote} onChange={(v) => void app('set', { allowRemote: v })} />}
+      </section>
+      {others.map((d) => (
+        <PcCard key={d.id} id={d.id} name={d.name} />
+      ))}
+    </div>
+  );
+}
+
+function Terminal() {
+  const [command, setCommand] = useState('');
+  const [output, setOutput] = useState('');
+  const [cwd, setCwd] = useState('');
+  const [running, setRunning] = useState<number | null>(null);
+  const history = useRef<string[]>([]);
+  const position = useRef(0);
+  const box = useRef<HTMLPreElement>(null);
+  useEvent('terminal.data', (d) => {
+    setOutput((o) => (o + d.data).slice(-60_000));
+    if (d.exit !== undefined) {
+      setRunning(null);
+      setCwd(d.cwd);
+    }
+  });
+  useEffect(() => {
+    if (box.current) box.current.scrollTop = box.current.scrollHeight;
+  }, [output]);
+
+  return (
+    <div className="shell">
+      <pre className="terminal" ref={box}>
+        {output || 'Befehle laufen auf dem Server.'}
+      </pre>
+      <form
+        className="row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!command.trim() || running) return;
+          history.current.push(command);
+          position.current = history.current.length;
+          setOutput((o) => `${o}> ${command}\n`);
+          call<{ id: number }>('terminal.run', { command, cwd: cwd || undefined }).then(
+            (r) => setRunning(r.id),
+            (f) => setOutput((o) => `${o}${errorText(f)}\n`),
+          );
+          setCommand('');
+        }}
+      >
+        <span className="cwd ob-muted" title={cwd}>
+          {cwd ? cwd.split(/[\\/]/).pop() || cwd : '~'}
+        </span>
+        <input
+          className="ob-input grow mono"
+          value={command}
+          placeholder="Befehl"
+          aria-label="Befehl"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          onChange={(e) => setCommand(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+              e.preventDefault();
+              position.current = Math.max(0, Math.min(history.current.length, position.current + (e.key === 'ArrowUp' ? -1 : 1)));
+              setCommand(history.current[position.current] ?? '');
+            }
+          }}
+        />
+        {running ? (
+          <button type="button" className="ob-btn" data-variant="danger" onClick={() => void call('terminal.kill', { id: running })}>
+            Abbrechen
+          </button>
+        ) : (
+          <button className="ob-btn" disabled={!command.trim()}>
+            Ausführen
+          </button>
+        )}
+      </form>
+    </div>
+  );
+}
+
+function ScreenView() {
   const targets = useServer<Target[]>('screen.targets');
   const [chosen, setChosen] = useState<string | null>(null);
   const target = targets.data?.find((t) => t.id === chosen)?.id ?? targets.data?.[0]?.id ?? null;
@@ -193,13 +313,7 @@ export function ScreenView() {
   };
 
   if (targets.error) return <Empty title="Nicht erreichbar">{targets.error}</Empty>;
-  if (targets.data && !target) {
-    return (
-      <Empty title="Kein Bildschirm zum Steuern">
-        Hier erscheinen der Linux-Server und jeder andere PC, auf dem die Eddie-App läuft und „PC bedienen“ eingeschaltet ist.
-      </Empty>
-    );
-  }
+  if (targets.data && !target) return <NoScreen />;
 
   return (
     <div className="remote">

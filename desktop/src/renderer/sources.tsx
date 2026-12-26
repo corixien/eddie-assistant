@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { call, errorText, useServer, when } from './api.ts';
 import type { Status } from '../../../shared/protocol.ts';
 import { Icon, IconButton } from './ui.tsx';
+import { ask, Select } from './select.tsx';
 
 export interface Source {
   id: string;
@@ -129,6 +130,8 @@ export function Sources() {
     try {
       if (secret) next = { ...next, passwordFile: await call<string>('sources.secret', { id, password: secret }) };
       if (next.type === 'imap' && !next.passwordFile) throw new Error('Trag das App-Passwort ein.');
+      // das eingetragene Passwort schaltet ein von Eddie angelegtes Postfach ein
+      if (secret && next.type === 'imap' && !source.passwordFile) next = { ...next, enabled: true };
     } catch (failure) {
       return setError(errorText(failure));
     }
@@ -144,6 +147,7 @@ export function Sources() {
         <h1>Quellen</h1>
       </header>
       <p className="ob-muted">Was Eddie für dich im Blick behält. Geprüft wird ohne Claude; nur Neues wird günstig eingeordnet.</p>
+      <p className="ob-muted">Du musst hier nichts selbst eintragen: Sag Eddie im Chat, was er im Auge behalten soll, z. B. „Behalte meinen Vertretungsplan und WhatsApp im Blick“. Er richtet es ein und du bestätigst.</p>
       {(error || settings.error) && <p className="note danger">{error ?? settings.error}</p>}
 
       {!!list.length && (
@@ -159,7 +163,7 @@ export function Sources() {
                   <div className="grow">
                     <strong className="clip block">{s.name}</strong>
                     <span className={`small block ${state?.error ? 'danger-text' : 'ob-muted'}`}>
-                      {state?.error ?? (!s.enabled ? 'aus' : running === s.id ? 'prüft gerade …' : state?.lastRun ? `geprüft ${when(state.lastRun)} · ${every(s.everyMinutes)}` : every(s.everyMinutes))}
+                      {state?.error ?? (s.type === 'imap' && !s.passwordFile ? 'App-Passwort fehlt: auf den Stift tippen' : !s.enabled ? 'aus' : running === s.id ? 'prüft gerade …' : state?.lastRun ? `geprüft ${when(state.lastRun)} · ${every(s.everyMinutes)}` : every(s.everyMinutes))}
                     </span>
                   </div>
                   <IconButton icon="refresh" label="Jetzt prüfen" disabled={running === s.id} onClick={() => void run(s.id)} />
@@ -180,7 +184,7 @@ export function Sources() {
           onSubmit={(e) => void submit(e)}
           onCancel={() => setForm(null)}
           onRemove={async () => {
-            if (confirm(`„${form.source.name}“ entfernen? Bereits Gefundenes bleibt im Archiv.`) && (await save(list.filter((s) => s.id !== form.source.id)))) setForm(null);
+            if ((await ask(`„${form.source.name}“ entfernen? Bereits Gefundenes bleibt im Archiv.`, 'Entfernen')) && (await save(list.filter((s) => s.id !== form.source.id)))) setForm(null);
           }}
         />
       ) : (
@@ -255,13 +259,8 @@ function SourceForm({ form, servers, onChange, onSubmit, onCancel, onRemove }: {
       {s.type === 'mcp' && (
         <>
           <label className="field">
-            <span>MCP-Server (unter Einstellungen eintragen)</span>
-            <select className="ob-input" required value={s.server ?? ''} onChange={(e) => onChange({ server: e.target.value })}>
-              <option value="">Wählen …</option>
-              {servers.map((name) => (
-                <option key={name}>{name}</option>
-              ))}
-            </select>
+            <span>MCP-Server (Einstellungen → Erweiterungen)</span>
+            <Select label="MCP-Server" value={s.server ?? ''} onChange={(server) => onChange({ server })} choices={servers.map((name) => ({ value: name, label: name }))} />
           </label>
           {field('Werkzeug', s.tool ?? '', (tool) => onChange({ tool }), { required: true })}
         </>

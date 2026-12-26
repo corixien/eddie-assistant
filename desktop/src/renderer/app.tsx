@@ -5,9 +5,10 @@ import type { Status, Today } from '../../../shared/protocol.ts';
 import { Approvals, Composer, Eddie, Empty, Icon, IconButton, Messages } from './ui.tsx';
 import { Brain } from './brain.tsx';
 import { BrowserView } from './browser.tsx';
-import { Logs, Server, Settings } from './admin.tsx';
+import { Logs, Settings } from './admin.tsx';
 import { Sources } from './sources.tsx';
-import { ScreenView } from './screen.tsx';
+import { RemoteView } from './screen.tsx';
+import { nextHour, WhenPicker } from './select.tsx';
 
 const VIEWS = [
   ['today', 'today', 'Heute'],
@@ -16,22 +17,33 @@ const VIEWS = [
   ['browser', 'globe', 'Browser'],
   ['sources', 'bell', 'Quellen'],
   ['logs', 'clock', 'Protokoll'],
-  ['screen', 'monitor', 'Bildschirm'],
-  ['server', 'terminal', 'Server'],
+  ['remote', 'monitor', 'Remote Control'],
   ['settings', 'gear', 'Einstellungen'],
 ] as const;
-type View = (typeof VIEWS)[number][0];
+/** „Mehr“ ist am Handy die Übersicht über alles, was keinen eigenen Knopf in der Leiste hat. */
+type View = (typeof VIEWS)[number][0] | 'more';
+
+const MORE = [
+  ['browser', 'globe', 'Browser', 'Eddies Tabs und gespeicherte Konten'],
+  ['sources', 'bell', 'Quellen', 'Was Eddie regelmäßig prüft'],
+  ['settings', 'gear', 'Einstellungen', 'Eddie, Geräte, Erweiterungen'],
+  ['logs', 'clock', 'Protokoll', 'Was Eddie getan hat, Archiv'],
+] as const;
+
+const startView = (): View => (new URLSearchParams(location.search).get('start') as View) || 'today';
 
 const CONNECTION = { online: 'Verbunden', connecting: 'Verbinde …', offline: 'Nicht erreichbar', rejected: 'Nicht mehr gekoppelt' };
 
 export function App() {
   const state = useAppState();
-  const [view, setView] = useState<View>('today');
+  const [view, setView] = useState<View>(startView);
   const approvals = useApprovals();
   useEvent('navigate', setView);
+  // am Handy gehört die Leiste unten der App: sie muss wissen, wo die Seite gerade ist
+  useEffect(() => {
+    if (onPhone()) void app('native.view', { view });
+  }, [view]);
   if (!state) return null;
-  // am Handy ist der Chat die eigene Ansicht der App
-  const views = onPhone() ? VIEWS.filter(([id]) => id !== 'chat') : VIEWS;
   if (state.mode === 'unset' || state.connection === 'rejected') return <Setup state={state} />;
 
   return (
@@ -43,26 +55,57 @@ export function App() {
         <span className="ob-muted">{CONNECTION[state.connection]}</span>
       </div>
       <div className="frame">
-        <nav className="nav" aria-label="Bereiche">
-          {views.map(([id, icon, label]) => (
-            <button key={id} className="nav-item" aria-current={view === id ? 'page' : undefined} onClick={() => setView(id)}>
-              <Icon name={icon} />
-              <span>{label}</span>
-              {id === 'today' && approvals.length > 0 && <span className="ob-badge ob-num">{approvals.length}</span>}
-            </button>
-          ))}
-        </nav>
+        {!onPhone() && (
+          <nav className="nav" aria-label="Bereiche">
+            {VIEWS.map(([id, icon, label]) => (
+              <button key={id} className="nav-item" aria-current={view === id ? 'page' : undefined} onClick={() => setView(id)}>
+                <Icon name={icon} />
+                <span>{label}</span>
+                {id === 'today' && approvals.length > 0 && <span className="ob-badge ob-num">{approvals.length}</span>}
+              </button>
+            ))}
+          </nav>
+        )}
         <main className="content" key={view}>
+          {view === 'more' && <More open={setView} />}
           {view === 'today' && <TodayView goChat={() => (onPhone() ? void app('native.chat') : setView('chat'))} />}
           {view === 'chat' && <ChatView />}
           {view === 'brain' && <Brain />}
           {view === 'browser' && <BrowserView />}
           {view === 'sources' && <Sources />}
           {view === 'logs' && <Logs />}
-          {view === 'screen' && <ScreenView />}
-          {view === 'server' && <Server />}
-          {view === 'settings' && <Settings state={state} />}
+          {view === 'remote' && <RemoteView />}
+          {view === 'settings' && <Settings state={state} openBrowser={() => setView('browser')} />}
         </main>
+      </div>
+    </div>
+  );
+}
+
+function More({ open }: { open(view: View): void }) {
+  return (
+    <div className="column">
+      <header className="view-head">
+        <h1>Mehr</h1>
+      </header>
+      <div className="tiles">
+        {MORE.map(([id, icon, label, hint]) => (
+          <button key={id} className="tile" onClick={() => open(id)}>
+            <Icon name={icon} />
+            <span>{label}</span>
+            <span className="ob-muted small">{hint}</span>
+          </button>
+        ))}
+        <button className="tile" onClick={() => void app('native.setup')}>
+          <Icon name="phone" />
+          <span>Dieses Handy</span>
+          <span className="ob-muted small">Kopplung, Rechte, Figur am Rand, Ruhe-Modi</span>
+        </button>
+        <button className="tile" onClick={() => void app('native.local')}>
+          <Icon name="bot" />
+          <span>Lokal Claude</span>
+          <span className="ob-muted small">Der Agent auf diesem Handy</span>
+        </button>
       </div>
     </div>
   );
@@ -234,12 +277,12 @@ function TodayView({ goChat }: { goChat(): void }) {
           className="row"
           onSubmit={(e) => {
             e.preventDefault();
-            void act('reminders.add', { text, at }).then(() => setText(''));
+            void act('reminders.add', { text, at: at || nextHour() }).then(() => setText(''));
           }}
         >
           <input className="ob-input grow" placeholder="Woran soll ich erinnern?" value={text} onChange={(e) => setText(e.target.value)} />
-          <input className="ob-input when" type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} aria-label="Zeitpunkt" />
-          <button className="ob-btn" disabled={!text.trim() || !at}>
+          <WhenPicker value={at} onChange={setAt} />
+          <button className="ob-btn" disabled={!text.trim()}>
             Anlegen
           </button>
         </form>
@@ -287,7 +330,7 @@ function ChatView() {
       <Messages {...chat} empty={<Empty title="Was steht an?" examples={['Was ist heute wichtig?', 'Lerne mich kennen: stell mir Fragen', 'Was weißt du über mich?']} onExample={(t) => void chat.send(t)} />} />
       <Approvals list={approvals} />
       {chat.error && <p className="note danger">{chat.error}</p>}
-      <Composer onSend={chat.send} onStop={chat.stop} busy={chat.busy} autoFocus />
+      <Composer onSend={chat.send} onStop={chat.stop} busy={chat.busy} autoFocus attach />
     </div>
   );
 }

@@ -13,6 +13,8 @@ export interface DesktopSettings {
   autostart: boolean;
   /** darf der Server diesen PC bedienen (jede Aktion wird bestätigt) */
   allowControl: boolean;
+  /** dürfen die eigenen Geräte diesen PC sehen und steuern */
+  allowRemote: boolean;
   backupCopy: boolean;
   lastBackup: number;
   localModel: string;
@@ -35,6 +37,7 @@ const DEFAULTS: DesktopSettings = {
   pinned: false,
   autostart: false,
   allowControl: true,
+  allowRemote: true,
   backupCopy: true,
   lastBackup: 0,
   localModel: 'claude-haiku-5-5',

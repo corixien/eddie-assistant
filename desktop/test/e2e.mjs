@@ -89,7 +89,9 @@ try {
   step('Server auf diesem PC gestartet und verbunden');
 
   await main.getByPlaceholder('Woran soll ich erinnern?').fill('Vokabeln lernen');
-  await main.getByLabel('Zeitpunkt').fill('2027-01-02T16:00');
+  await main.getByRole('button', { name: 'Tag' }).click();
+  await main.getByRole('option', { name: 'Morgen' }).click();
+  await main.screenshot({ path: join(out, '02a-auswahl.png') });
   await main.getByRole('button', { name: 'Anlegen' }).click();
   await main.getByText('Vokabeln lernen').waitFor();
   await main.screenshot({ path: join(out, '02-heute.png') });
@@ -133,30 +135,54 @@ try {
   await main.screenshot({ path: join(out, '04-browser.png') });
   step('Im Browser angemeldet, Passwort gespeichert, nirgends lesbar');
 
-  await nav('Server');
-  await main.getByLabel('Befehl').fill('echo Terminal-funktioniert');
-  await main.getByRole('button', { name: 'Ausführen' }).click();
-  await main.locator('pre.terminal', { hasText: /\nTerminal-funktioniert/ }).waitFor({ timeout: 30_000 });
-  await main.getByRole('button', { name: 'Gerät koppeln' }).click();
-  await main.getByAltText('QR-Code zum Koppeln').waitFor();
-  await main.screenshot({ path: join(out, '05-server.png') });
-  step('Terminal und Kopplung');
-
   await nav('Einstellungen');
+  await main.getByRole('tab', { name: 'Allgemein' }).click();
   await main.getByText('Modell im Chat').waitFor();
   await main.getByRole('radio', { name: 'Kiesel' }).click();
   await main.getByRole('radio', { name: 'Blau' }).click();
   await main.waitForFunction(() => document.documentElement.style.getPropertyValue('--ob-accent') === '#3d8bff');
   await main.screenshot({ path: join(out, '06a-aussehen.png') });
   step('Form und Farbe gewählt, Akzent folgt');
-  await main.getByRole('button', { name: 'Speichern' }).click();
-  await main.getByText('Gespeichert.').waitFor();
+  await main.getByLabel('Dein Name').fill('Testperson');
+  await main.getByLabel('Dein Name').press('Enter');
+  const settingsText = () => readFileSync(join(root, 'home', 'settings.json'), 'utf8');
+  for (let i = 0; i < 50 && !settingsText().includes('Testperson'); i++) await main.waitForTimeout(100);
+  assert.ok(settingsText().includes('Testperson'), 'Einstellung gleich gespeichert');
+  await main.getByRole('button', { name: 'Modell im Chat' }).click();
+  await main.getByRole('option', { name: /Sonnet/ }).click();
   await main.screenshot({ path: join(out, '06-einstellungen.png') });
-  step('Einstellungen gespeichert');
+  step('Einstellungen gelten sofort, Auswahlfelder im eigenen Stil');
+
+  await main.getByRole('tab', { name: 'Geräte' }).click();
+  await main.getByRole('button', { name: 'Gerät koppeln' }).click();
+  await main.getByAltText('QR-Code zum Koppeln').waitFor();
+  await main.screenshot({ path: join(out, '05-geraete.png') });
+  step('Geräte und Kopplung in den Einstellungen');
+
+  await main.getByRole('tab', { name: 'Erweiterungen' }).click();
+  await main.getByText('Notion', { exact: true }).waitFor();
+  await main.screenshot({ path: join(out, '05b-verbindungen.png') });
+  await main.getByRole('tab', { name: 'Skills' }).click();
+  await main.getByPlaceholder('Name, z. B. vokabeln-abfragen').fill('Testskill');
+  await main.getByPlaceholder('Wann soll Eddie das nutzen?').fill('Nur zum Testen');
+  await main.getByLabel('Anleitung').fill('Antworte mit Ja.');
+  await main.getByRole('button', { name: 'Anlegen' }).click();
+  await main.locator('.row-item', { hasText: 'testskill' }).waitFor();
+  await main.screenshot({ path: join(out, '05c-skills.png') });
+  step('Verbindungen aufgelistet, Skill angelegt');
 
   await nav('Protokoll');
   await main.getByText('Was Eddie getan hat').waitFor();
   await main.screenshot({ path: join(out, '07-protokoll.png') });
+
+  await nav('Remote Control');
+  await main.getByRole('tab', { name: 'Befehlszeile' }).click();
+  await main.getByLabel('Befehl').fill('echo Terminal-funktioniert');
+  await main.getByRole('button', { name: 'Ausführen' }).click();
+  await main.locator('pre.terminal', { hasText: /\nTerminal-funktioniert/ }).waitFor({ timeout: 30_000 });
+  await main.screenshot({ path: join(out, '05d-befehlszeile.png') });
+  await main.getByRole('tab', { name: 'Bildschirm' }).click();
+  step('Befehlszeile unter Remote Control');
 
   // Ein zweiter, nachgestellter PC: liefert ein Bild und merkt sich die Eingaben
   const { token, deviceId } = JSON.parse(execFileSync(process.execPath, [resolve(import.meta.dirname, '../../server/src/main.ts'), 'local-token', 'Testrechner'], { env, encoding: 'utf8' }));
@@ -164,7 +190,7 @@ try {
   const other = new RpcPeer((text) => socket.send(text));
   socket.on('message', (data) => other.receive(data.toString()));
   await new Promise((done, fail) => socket.once('open', done).once('error', fail));
-  await other.request('hello', { token, capabilities: ['control'] });
+  await other.request('hello', { token, capabilities: ['remote'] });
   const picture = (await main.screenshot({ type: 'jpeg', quality: 60 })).toString('base64');
   const inputs = [];
   other.handle('pc.screen', () => ({ data: picture, same: false, hash: 'bild', width: 1100, height: 720, cursor: { fx: 0.5, fy: 0.5 } }));
@@ -179,7 +205,6 @@ try {
   assert.equal(Buffer.from(real.data, 'base64').subarray(0, 2).toString('hex'), 'ffd8');
   step(`Dieser PC liefert sein Bild (${real.width}×${real.height})`);
 
-  await nav('Bildschirm');
   await main.getByRole('radio', { name: 'Testrechner' }).waitFor({ timeout: 20_000 });
   const remote = main.getByAltText('Ferner Bildschirm');
   await remote.waitFor({ timeout: 20_000 });
@@ -234,6 +259,30 @@ try {
   assert.ok(heard[0] > 10_000, `Die Aufnahme ging nicht an Voiceo: ${heard}`);
   await chat.getByLabel('Nachricht an Eddie').fill('');
   step('Diktat mit eigener Anzeige, Text erscheint im Feld');
+
+  // Bildschirmfoto: Rahmen ziehen, nur anhängen (ohne Claude); vom echten Bildschirm wird nichts gespeichert
+  const pictured = app.waitForEvent('window', { timeout: 15_000 });
+  await chat.getByRole('button', { name: 'Bildschirmfoto' }).click();
+  const snip = await pictured;
+  await snip.locator('.snip-picture').waitFor({ timeout: 15_000 });
+  await snip.mouse.move(200, 180);
+  await snip.mouse.down();
+  await snip.mouse.move(520, 420, { steps: 4 });
+  await snip.mouse.up();
+  await snip.getByText('320 × 240').waitFor();
+  await snip.mouse.move(520, 420);
+  await snip.mouse.down();
+  await snip.mouse.move(600, 470, { steps: 4 });
+  await snip.mouse.up();
+  await snip.getByText('400 × 290').waitFor();
+  await snip.getByLabel('Nachricht zum Bildschirmfoto').fill('Was ist das?');
+  await snip.getByRole('button', { name: 'An den Chat' }).click();
+  await chat.getByAltText('Anhang 1').waitFor({ timeout: 15_000 });
+  const size = await chat.getByAltText('Anhang 1').evaluate((img) => [img.naturalWidth, img.naturalHeight]);
+  assert.ok(Math.abs(size[0] / size[1] - 400 / 290) < 0.02, `Ausschnitt ${size}`);
+  await chat.getByRole('button', { name: 'Bild entfernen' }).click();
+  await chat.getByAltText('Anhang 1').waitFor({ state: 'detached' });
+  step('Ausschnitt gezogen, an der Ecke angepasst und an den Chat gehängt');
 
   if (live) {
     await chat.getByLabel('Nachricht an Eddie').fill('Merk dir: Mein Testwort ist Kiebitz. Antworte in einem kurzen Satz.');

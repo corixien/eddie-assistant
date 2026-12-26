@@ -40,6 +40,7 @@
     copy: g("back", p("", "M15 5.500V5a1.500 1.500 0 0 0-1.500-1.500H5A1.500 1.500 0 0 0 3.500 5v8.500A1.500 1.500 0 0 0 5 15h.500")) + `<rect class="front" x="8.500" y="8.500" width="12" height="12" rx="2"/>`,
     arrow: p("shaft", "M4.500 12h14") + p("head", "m13 6 6 6-6 6"),
     chevron: p("tip", "m9 6 6 6-6 6"),
+    check: p("tick", "M5 12.5l4.5 4.5L19 7.5"),
     play: p("tri", "M7.500 5v14l11-7z"),
     image: `<rect x="3.500" y="4.500" width="17" height="15" rx="3"/>` + c("sunball", 9, 9.500, 1.600) + d("hill", "m4 17.500 5-4.500 3.500 3 3-2.500 4.500 4"),
     panel: `<rect x="3.500" y="4.500" width="17" height="15" rx="3.500"/>` + p("divider", "M9.500 4.500v15"),

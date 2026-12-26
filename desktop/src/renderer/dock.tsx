@@ -8,7 +8,8 @@ import { ChatPanel } from './popups.tsx';
 import { Eddie, type Mood } from './ui.tsx';
 
 const TAB_DEPTH = 58;
-const TAB_HEIGHT = 92;
+/** So hoch wie tief: um Eddie bleibt an allen Seiten gleich viel Platz. */
+const TAB_HEIGHT = 58;
 const INSET = 26;
 
 export type Edge = 'left' | 'right';
@@ -68,7 +69,6 @@ export function Dock() {
   const clip = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const figure = useRef<HTMLDivElement>(null);
-  const grip = useRef<SVGPathElement>(null);
   const current = useRef('');
   const springs = useRef({ depth: { x: TAB_DEPTH, v: 0 }, top: { x: 300 - TAB_HEIGHT / 2, v: 0 }, bottom: { x: 300 + TAB_HEIGHT / 2, v: 0 } });
   const press = useRef<{ x: number; y: number; dragging: boolean } | null>(null);
@@ -127,12 +127,6 @@ export function Dock() {
       const cx = lerp(tabX, headX, t);
       const cy = lerp((s.top.x + s.bottom.x) / 2, INSET + 27, t);
       figure.current.style.transform = `translate(${cx - 20}px, ${cy - 20}px) scale(${size / 40})`;
-    }
-    if (grip.current) {
-      const edge = (u: number) => (layout.edge === 'right' ? width - u : u);
-      const mid = (s.top.x + s.bottom.x) / 2;
-      grip.current.setAttribute('d', `M ${edge(TAB_DEPTH + 5)} ${mid - 15} Q ${edge(TAB_DEPTH + 11)} ${mid} ${edge(TAB_DEPTH + 5)} ${mid + 15}`);
-      grip.current.style.opacity = String(clamp(1 - p * 6, 0, 1));
     }
   };
 
@@ -242,7 +236,6 @@ export function Dock() {
     <div className={`liquid ${layout.edge} ${open ? 'open' : ''}`}>
       <svg className="liquid-shape">
         <path ref={path} {...tab} />
-        <path ref={grip} className="grip" />
       </svg>
       <div className="liquid-clip" ref={clip}>
         <div className="liquid-panel" ref={panel} style={{ top: INSET, bottom: INSET, width: `calc(100% - ${INSET * 2}px)` }}>

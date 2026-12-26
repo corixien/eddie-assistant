@@ -1,9 +1,11 @@
-/** Protokoll, Server-Fernsteuerung und Einstellungen. */
-import { useEffect, useRef, useState } from 'react';
-import { app, call, errorText, useEvent, useServer, when, type AppState, onPhone } from './api.ts';
-import type { Status } from '../../../shared/protocol.ts';
-import { Icon, IconButton } from './ui.tsx';
+/** Protokoll und Einstellungen. */
+import { useEffect, useState } from 'react';
+import { app, call, errorText, onPhone, useServer, when, type AppState } from './api.ts';
+import { IconButton } from './ui.tsx';
 import { Look } from './look.tsx';
+import { ask, Select, TimeSelect } from './select.tsx';
+import { Devices, Toggle } from './devices.tsx';
+import { Extensions } from './extensions.tsx';
 
 export function Logs() {
   const logs = useServer<{ id: number; ts: number; kind: string; text: string }[]>('log.list');
@@ -62,375 +64,162 @@ export function Logs() {
   );
 }
 
-export function Server() {
-  const status = useServer<Status>('status.get', undefined, ['devices', 'settings']);
-  const [pairing, setPairing] = useState<{ code: string; url: string; qr: string; minutes: number } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const s = status.data;
-  return (
-    <div className="column wide">
-      <header className="view-head">
-        <h1>Server</h1>
-        {s && (
-          <span className="ob-muted ob-num">
-            Eddie {s.version} · läuft seit {Math.floor(s.uptime / 3600)} h {Math.floor((s.uptime % 3600) / 60)} min
-          </span>
-        )}
-      </header>
-      {error && <p className="note danger">{error}</p>}
-      <section>
-        <div className="view-head">
-          <h2>Geräte</h2>
-          <button className="ob-btn" data-size="sm" onClick={() => void call('pair.create').then(setPairing, (e) => setError(errorText(e)))}>
-            <Icon name="plus" />
-            Gerät koppeln
-          </button>
-        </div>
-        <div className="list">
-          {s?.devices.map((d) => (
-            <div key={d.id} className="row-item">
-              <Icon name={d.kind === 'phone' ? 'phone' : 'monitor'} />
-              <div className="grow">
-                <div>{d.name}</div>
-                <div className="ob-muted small">{d.online ? 'verbunden' : `zuletzt ${when(d.lastSeen)}`}</div>
-              </div>
-              <span className={`level ${d.online ? 'ok' : 'list'}`} />
-              <IconButton icon="trash" label="Gerät entfernen" onClick={() => confirm(`„${d.name}“ entfernen? Es muss danach neu gekoppelt werden.`) && void call('devices.remove', { id: d.id }).then(() => status.reload())} />
-            </div>
-          ))}
-        </div>
-        {pairing && (
-          <div className="ob-card pairing">
-            <img src={pairing.qr} alt="QR-Code zum Koppeln" />
-            <div>
-              <p>Mit der Eddie-App am Handy scannen, oder eingeben:</p>
-              <p>
-                <strong>{pairing.url}</strong>
-              </p>
-              <p className="code-big">{pairing.code}</p>
-              <p className="ob-muted small">Gilt {pairing.minutes} Minuten, einmal.</p>
-              {pairing.url.includes('127.0.0.1') && <p className="note">Diese Adresse erreicht nur diesen PC. Für das Handy unter Einstellungen „im Heimnetz“ einschalten oder eine öffentliche Adresse eintragen.</p>}
-              <button className="ob-btn" data-size="sm" onClick={() => setPairing(null)}>
-                Fertig
-              </button>
-            </div>
-          </div>
-        )}
-      </section>
-      <Terminal />
-      <Sessions />
-    </div>
-  );
-}
+const TABS = [
+  ['general', 'Allgemein'],
+  ['devices', 'Geräte'],
+  ['extensions', 'Erweiterungen'],
+] as const;
+export type SettingsTab = (typeof TABS)[number][0];
 
-function Terminal() {
-  const [command, setCommand] = useState('');
-  const [output, setOutput] = useState('');
-  const [cwd, setCwd] = useState('');
-  const [running, setRunning] = useState<number | null>(null);
-  const history = useRef<string[]>([]);
-  const at = useRef(0);
-  const box = useRef<HTMLPreElement>(null);
-  useEvent('terminal.data', (d) => {
-    setOutput((o) => (o + d.data).slice(-60_000));
-    if (d.exit !== undefined) {
-      setRunning(null);
-      setCwd(d.cwd);
-    }
-  });
-  useEffect(() => {
-    if (box.current) box.current.scrollTop = box.current.scrollHeight;
-  }, [output]);
+const DAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const MODELS = [
+  { value: 'claude-haiku-5-5', label: 'Haiku 5.5', hint: 'sparsam' },
+  { value: 'claude-sonnet-5-6', label: 'Sonnet 5.6', hint: 'klüger' },
+];
 
-  return (
-    <section>
-      <h2>Terminal</h2>
-      <pre className="terminal" ref={box}>
-        {output || 'Befehle laufen auf dem Server als Benutzer eddie.'}
-      </pre>
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!command.trim() || running) return;
-          history.current.push(command);
-          at.current = history.current.length;
-          setOutput((o) => `${o}> ${command}\n`);
-          call<{ id: number }>('terminal.run', { command, cwd: cwd || undefined }).then(
-            (r) => setRunning(r.id),
-            (f) => setOutput((o) => `${o}${errorText(f)}\n`),
-          );
-          setCommand('');
-        }}
-      >
-        <span className="cwd ob-muted" title={cwd}>
-          {cwd ? cwd.split(/[\\/]/).pop() || cwd : '~'}
-        </span>
-        <input
-          className="ob-input grow mono"
-          value={command}
-          placeholder="Befehl"
-          aria-label="Befehl"
-          onChange={(e) => setCommand(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-              e.preventDefault();
-              at.current = Math.max(0, Math.min(history.current.length, at.current + (e.key === 'ArrowUp' ? -1 : 1)));
-              setCommand(history.current[at.current] ?? '');
-            }
-          }}
-        />
-        {running ? (
-          <button type="button" className="ob-btn" data-variant="danger" onClick={() => void call('terminal.kill', { id: running })}>
-            Abbrechen
-          </button>
-        ) : (
-          <button className="ob-btn" disabled={!command.trim()}>
-            Ausführen
-          </button>
-        )}
-      </form>
-    </section>
-  );
-}
-
-function Sessions() {
-  const sessions = useServer<{ id: string; title: string; cwd: string; modified: number }[]>('sessions.list');
-  const [prompt, setPrompt] = useState('');
-  const [cwd, setCwd] = useState('');
-  const [resume, setResume] = useState<string | null>(null);
-  const [lines, setLines] = useState<{ kind: string; text: string }[]>([]);
-  const [run, setRun] = useState<string | null>(null);
-  useEvent('session.data', (d) => {
-    if (d.run !== run && run !== null) return;
-    if (d.session) setResume(d.session);
-    if (d.text) setLines((l) => [...l, { kind: 'text', text: d.text }]);
-    if (d.tool) setLines((l) => [...l, { kind: 'tool', text: d.tool }]);
-    if (d.done) {
-      setRun(null);
-      if (d.error) setLines((l) => [...l, { kind: 'error', text: d.error }]);
-      void sessions.reload();
-    }
-  });
-
-  return (
-    <section>
-      <h2>Claude-Code-Sitzungen</h2>
-      <div className="list compact">
-        {sessions.data?.slice(0, 8).map((s) => (
-          <button
-            key={s.id}
-            className="row-item pick"
-            aria-current={resume === s.id ? 'true' : undefined}
-            onClick={() => {
-              setResume(s.id);
-              setCwd(s.cwd);
-              setLines([]);
-            }}
-          >
-            <div className="grow">
-              <div className="clip">{s.title}</div>
-              <div className="ob-muted small clip">
-                {s.cwd} · {when(s.modified)}
-              </div>
-            </div>
-          </button>
-        ))}
-        {sessions.data && !sessions.data.length && <p className="ob-muted">Noch keine Sitzungen auf dem Server.</p>}
-      </div>
-      {!!lines.length && (
-        <div className="session-out">
-          {lines.map((l, i) => (
-            <p key={i} className={l.kind === 'tool' ? 'ob-muted small' : l.kind === 'error' ? 'danger-text' : ''}>
-              {l.text}
-            </p>
-          ))}
-        </div>
-      )}
-      <form
-        className="form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const id = crypto.randomUUID();
-          setRun(id);
-          setLines((l) => [...l, { kind: 'tool', text: `Auftrag: ${prompt}` }]);
-          call('sessions.run', { run: id, prompt, cwd: cwd || undefined, resume: resume ?? undefined }).catch((f) => {
-            setRun(null);
-            setLines((l) => [...l, { kind: 'error', text: errorText(f) }]);
-          });
-          setPrompt('');
-        }}
-      >
-        <div className="row">
-          <input className="ob-input grow mono" placeholder="Ordner auf dem Server (leer = Heimordner)" value={cwd} onChange={(e) => setCwd(e.target.value)} />
-          {resume && (
-            <button type="button" className="ob-btn" data-size="sm" data-variant="ghost" onClick={() => (setResume(null), setLines([]))}>
-              Neue Sitzung
-            </button>
-          )}
-        </div>
-        <div className="row">
-          <input className="ob-input grow" placeholder={resume ? 'Sitzung fortsetzen mit …' : 'Auftrag für eine neue Sitzung'} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
-          {run ? (
-            <button type="button" className="ob-btn" data-variant="danger" onClick={() => void call('sessions.stop', { run })}>
-              Stoppen
-            </button>
-          ) : (
-            <button className="ob-btn" disabled={!prompt.trim()}>
-              Starten
-            </button>
-          )}
-        </div>
-      </form>
-    </section>
-  );
-}
-
-export function Settings({ state }: { state: AppState }) {
+export function Settings({ state, openBrowser }: { state: AppState; openBrowser(): void }) {
+  const [tab, setTab] = useState<SettingsTab>(() => (localStorage.getItem('eddie.settingsTab') as SettingsTab) || 'general');
   const settings = useServer<any>('settings.get', undefined, ['settings']);
   const [draft, setDraft] = useState<any>(null);
-  const [servers, setServers] = useState('');
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
   useEffect(() => {
-    if (!settings.data) return;
-    setDraft(structuredClone(settings.data));
-    setServers(JSON.stringify(settings.data.mcpServers, null, 2));
+    if (settings.data) setDraft(structuredClone(settings.data));
   }, [settings.data]);
 
-  const save = async () => {
+  /** Jede Änderung gilt sofort; Textfelder erst beim Verlassen. */
+  const commit = async (key: string, value: unknown) => {
     try {
-      const patch = {
-        ownerName: draft.ownerName,
-        language: draft.language,
-        model: draft.model,
-        shell: draft.shell,
-        quiet: draft.quiet,
-        briefing: draft.briefing,
-        allowRules: draft.allowRules,
-        publicUrl: draft.publicUrl?.trim() || null,
-        mcpServers: JSON.parse(servers),
-      };
-      await call('settings.set', { patch });
-      setMessage({ ok: true, text: 'Gespeichert.' });
-      void settings.reload();
+      await call('settings.set', { patch: { [key]: value } });
+      setMessage(null);
     } catch (e) {
-      setMessage({ ok: false, text: errorText(e) });
+      setMessage(errorText(e));
+      void settings.reload();
     }
   };
-  const set = (path: string, value: unknown) =>
-    setDraft((d: any) => {
-      const next = structuredClone(d);
-      const keys = path.split('.');
-      let at = next;
-      for (const k of keys.slice(0, -1)) at = at[k];
-      at[keys.at(-1)!] = value;
-      return next;
-    });
-  const toggle = (label: string, checked: boolean, onChange: (v: boolean) => void, hint?: string) => (
-    <label className="setting">
+  const set = (path: string, value: unknown, save = true) => {
+    const next = structuredClone(draft);
+    const keys = path.split('.');
+    let at = next;
+    for (const k of keys.slice(0, -1)) at = at[k];
+    at[keys.at(-1)!] = value;
+    setDraft(next);
+    if (save) void commit(keys[0]!, next[keys[0]!]);
+  };
+  const text = (path: string, placeholder: string, label: string, empty: null | '' = '') => {
+    const keys = path.split('.');
+    const value = keys.reduce((at, k) => at?.[k], draft) ?? '';
+    return (
+      <input
+        className="ob-input auto"
+        aria-label={label}
+        placeholder={placeholder}
+        value={value}
+        onChange={(e) => set(path, e.target.value, false)}
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        onBlur={(e) => {
+          const next = e.target.value.trim() || empty;
+          if (next !== (keys.reduce((at, k) => at?.[k], settings.data) ?? empty)) set(path, next);
+        }}
+      />
+    );
+  };
+  const row = (label: string, control: React.ReactNode, hint?: string) => (
+    <div className="setting">
       <span>
         {label}
         {hint && <span className="ob-muted small block">{hint}</span>}
       </span>
-      <input type="checkbox" className="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-    </label>
-  );
-  const model = (label: string, path: 'model.chat' | 'model.background') => (
-    <label className="setting">
-      <span>{label}</span>
-      <select className="ob-input auto" value={path === 'model.chat' ? draft.model.chat : draft.model.background} onChange={(e) => set(path, e.target.value)}>
-        <option value="claude-haiku-5-5">Haiku 5.5 (sparsam)</option>
-        <option value="claude-sonnet-5-6">Sonnet 5.6 (klüger)</option>
-      </select>
-    </label>
+      {control}
+    </div>
   );
 
   return (
     <div className="column">
       <header className="view-head">
         <h1>Einstellungen</h1>
-        <button className="ob-btn" data-size="sm" data-variant="primary" disabled={!draft} onClick={() => void save()}>
-          Speichern
-        </button>
+        <div className="seg" role="tablist" aria-label="Bereich">
+          {TABS.map(([id, label]) => (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => {
+                setTab(id);
+                localStorage.setItem('eddie.settingsTab', id);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </header>
-      {message && <p className={`note ${message.ok ? 'ok' : 'danger'}`}>{message.text}</p>}
+      {message && <p className="note danger">{message}</p>}
       {settings.error && <p className="note danger">{settings.error}</p>}
 
-      {!onPhone() && (
-        <section className="ob-card form">
-          <h3>Dieser PC</h3>
-          {toggle('Mit Windows starten', state.autostart, (v) => void app('set', { autostart: v }))}
-          {toggle('Figur am Bildschirmrand', state.dockVisible, (v) => void app('set', { dockVisible: v }), 'Strg+Alt+E öffnet den Chat auch ohne Figur.')}
-          {toggle('Eddie darf diesen PC bedienen', state.allowControl, (v) => void app('set', { allowControl: v }), 'Jede Aktion wird vorher bestätigt.')}
-          {state.mode === 'remote' && toggle('Täglich eine Sicherung auf diesen PC holen', state.backupCopy, (v) => void app('set', { backupCopy: v }), state.lastBackup ? `Zuletzt ${when(state.lastBackup)}` : undefined)}
-          {state.mode === 'local' && toggle('Handy darf im Heimnetz zugreifen', state.lan, (v) => void app('host.lan', { on: v }), 'Windows fragt eventuell nach der Firewall.')}
-          <div className="row">
-            {state.mode === 'remote' && (
-              <button className="ob-btn" data-size="sm" onClick={() => void app('backup.open')}>
-                Sicherungsordner öffnen
-              </button>
-            )}
-            <button className="ob-btn" data-size="sm" data-variant="danger" onClick={() => confirm('Verbindung trennen? Eddies Daten bleiben erhalten.') && void app('unpair')}>
-              Trennen
-            </button>
-          </div>
-        </section>
+      {tab === 'extensions' && <Extensions openBrowser={openBrowser} />}
+      {tab === 'devices' && (
+        <>
+          {!onPhone() && <ThisPc state={state} />}
+          <Devices state={state} publicUrl={draft && row('Öffentliche Adresse', text('publicUrl', 'https://eddie.….ts.net', 'Öffentliche Adresse', null), 'Darüber erreichen dich deine Geräte unterwegs.')} />
+        </>
       )}
-
-      {draft && (
+      {tab === 'general' && draft && (
         <>
           <Look />
           <section className="ob-card form">
             <h3>Eddie</h3>
-            <label className="setting">
-              <span>Dein Name</span>
-              <input className="ob-input auto" value={draft.ownerName} onChange={(e) => set('ownerName', e.target.value)} />
-            </label>
-            <label className="setting">
-              <span>Sprache</span>
-              <select className="ob-input auto" value={draft.language} onChange={(e) => set('language', e.target.value)}>
-                <option value="de">Deutsch</option>
-                <option value="en">English</option>
-              </select>
-            </label>
-            {model('Modell im Chat', 'model.chat')}
-            {model('Modell im Hintergrund', 'model.background')}
-            <label className="setting">
-              <span>
-                Befehle auf dem Server
-                <span className="ob-muted small block">Löschen, Installieren und Senden fragen immer.</span>
-              </span>
-              <select className="ob-input auto" value={draft.shell} onChange={(e) => set('shell', e.target.value)}>
-                <option value="ask">Nur Harmloses ohne Rückfrage</option>
-                <option value="free">Alles außer Riskantem</option>
-              </select>
-            </label>
-            <label className="setting">
-              <span>Öffentliche Adresse</span>
-              <input className="ob-input auto" placeholder="https://eddie.….ts.net" value={draft.publicUrl ?? ''} onChange={(e) => set('publicUrl', e.target.value)} />
-            </label>
+            {row('Dein Name', text('ownerName', 'Wie Eddie dich nennt', 'Dein Name'))}
+            {row('Sprache', <Select className="auto" label="Sprache" value={draft.language} onChange={(v) => set('language', v)} choices={[{ value: 'de', label: 'Deutsch' }, { value: 'en', label: 'English' }]} />)}
+            {row('Modell im Chat', <Select className="auto" label="Modell im Chat" value={draft.model.chat} onChange={(v) => set('model.chat', v)} choices={MODELS} />)}
+            {row('Modell im Hintergrund', <Select className="auto" label="Modell im Hintergrund" value={draft.model.background} onChange={(v) => set('model.background', v)} choices={MODELS} />)}
+            {row(
+              'Befehle auf dem Server',
+              <Select className="auto" label="Befehle auf dem Server" value={draft.shell} onChange={(v) => set('shell', v)} choices={[{ value: 'ask', label: 'Nur Harmloses ohne Rückfrage' }, { value: 'free', label: 'Alles außer Riskantem' }]} />,
+              'Löschen, Installieren und Senden fragen immer.',
+            )}
           </section>
           <section className="ob-card form">
             <h3>Ruhezeiten</h3>
-            {(
-              [
-                ['Nacht von', 'quiet.nightFrom'],
-                ['Nacht bis', 'quiet.nightTo'],
-                ['Schule von', 'quiet.schoolFrom'],
-                ['Schule bis', 'quiet.schoolTo'],
-              ] as const
-            ).map(([label, path]) => (
-              <label key={path} className="setting">
-                <span>{label}</span>
-                <input className="ob-input auto" type="time" value={draft.quiet[path.split('.')[1]!] ?? ''} onChange={(e) => set(path, e.target.value || (path.includes('school') ? null : '00:00'))} />
-              </label>
-            ))}
-            {toggle('Morgenbriefing beim ersten Entsperren', draft.briefing.enabled, (v) => set('briefing.enabled', v))}
+            {row('Nacht von', <TimeSelect label="Nacht von" value={draft.quiet.nightFrom} onChange={(v) => set('quiet.nightFrom', v)} />)}
+            {row('Nacht bis', <TimeSelect label="Nacht bis" value={draft.quiet.nightTo} onChange={(v) => set('quiet.nightTo', v)} />)}
+            {row(
+              'Schultage',
+              <div className="days" role="group" aria-label="Schultage">
+                {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={draft.quiet.schoolDays.includes(d)}
+                    onClick={() => set('quiet.schoolDays', draft.quiet.schoolDays.includes(d) ? draft.quiet.schoolDays.filter((x: number) => x !== d) : [...draft.quiet.schoolDays, d].sort())}
+                  >
+                    {DAYS[d]}
+                  </button>
+                ))}
+              </div>,
+            )}
+            {row('Schule von', <TimeSelect label="Schule von" none="Keine" value={draft.quiet.schoolFrom ?? ''} onChange={(v) => set('quiet.schoolFrom', v || null)} />)}
+            {row('Schule bis', <TimeSelect label="Schule bis" none="Keine" value={draft.quiet.schoolTo ?? ''} onChange={(v) => set('quiet.schoolTo', v || null)} />)}
           </section>
+          <section className="ob-card form">
+            <h3>Tagesablauf</h3>
+            <Toggle label="Morgenbriefing beim ersten Entsperren" checked={draft.briefing.enabled} onChange={(v) => set('briefing.enabled', v)} />
+            {row('Frühestens um', <TimeSelect label="Briefing frühestens" value={draft.briefing.notBefore} onChange={(v) => set('briefing.notBefore', v)} />)}
+            {row('Aufräumen in der Nacht', <TimeSelect label="Aufräumen in der Nacht" value={draft.nightRun} onChange={(v) => set('nightRun', v)} />, 'Gedächtnis ordnen und Sicherung.')}
+          </section>
+          <section className="ob-card form">
+            <h3>Sicherung</h3>
+            {row('Sicherungen behalten', <Select className="auto" label="Sicherungen behalten" value={String(draft.backup.keep)} onChange={(v) => set('backup.keep', Number(v))} choices={[...new Set([3, 7, 14, 30, draft.backup.keep])].sort((a, b) => a - b).map((n) => ({ value: String(n), label: `${n} Stück` }))} />)}
+            <Toggle label="Auch ins private Git-Repo hochladen" hint="Verschlüsselt; nur wenn im Sicherungsordner eines eingerichtet ist." checked={draft.backup.push} onChange={(v) => set('backup.push', v)} />
+            <div className="row">
+              <button className="ob-btn" data-size="sm" onClick={() => void call('backup.now').then(() => setMessage(null), (e) => setMessage(errorText(e)))}>
+                Jetzt sichern
+              </button>
+            </div>
+          </section>
+          {!onPhone() && <ThisPc state={state} />}
           <details className="ob-card form advanced">
-            <summary>Für Fortgeschrittene: MCP-Server</summary>
-            <p className="ob-muted small">Zusätzliche Werkzeuge für Eddie. Form: {'{ "website": { "command": "python", "args": ["server.py"], "cwd": "…" } }'}</p>
-            <textarea className="ob-input mono json" spellCheck={false} value={servers} onChange={(e) => setServers(e.target.value)} aria-label="MCP-Server als JSON" />
+            <summary>Für Fortgeschrittene</summary>
+            {row('Claude-Programm', text('claudePath', 'automatisch', 'Pfad zu claude', null), 'Pfad zu „claude“ auf dem Server.')}
           </details>
           {draft.allowRules.length > 0 && (
             <section className="ob-card form">
@@ -446,5 +235,29 @@ export function Settings({ state }: { state: AppState }) {
         </>
       )}
     </div>
+  );
+}
+
+function ThisPc({ state }: { state: AppState }) {
+  return (
+    <section className="ob-card form">
+      <h3>Dieser PC</h3>
+      <Toggle label="Mit Windows starten" checked={state.autostart} onChange={(v) => void app('set', { autostart: v })} />
+      <Toggle label="Figur am Bildschirmrand" hint="Strg+Alt+E öffnet den Chat auch ohne Figur." checked={state.dockVisible} onChange={(v) => void app('set', { dockVisible: v })} />
+      <Toggle label="Eddie darf diesen PC bedienen" hint="Jede Aktion wird vorher bestätigt." checked={state.allowControl} onChange={(v) => void app('set', { allowControl: v })} />
+      <Toggle label="Fernsteuerung dieses PCs" hint="Du siehst und bedienst ihn vom Handy oder einem anderen PC." checked={state.allowRemote} onChange={(v) => void app('set', { allowRemote: v })} />
+      {state.mode === 'remote' && <Toggle label="Täglich eine Sicherung auf diesen PC holen" hint={state.lastBackup ? `Zuletzt ${when(state.lastBackup)}` : undefined} checked={state.backupCopy} onChange={(v) => void app('set', { backupCopy: v })} />}
+      {state.mode === 'local' && <Toggle label="Handy darf im Heimnetz zugreifen" hint="Windows fragt eventuell nach der Firewall." checked={state.lan} onChange={(v) => void app('host.lan', { on: v })} />}
+      <div className="row">
+        {state.mode === 'remote' && (
+          <button className="ob-btn" data-size="sm" onClick={() => void app('backup.open')}>
+            Sicherungsordner öffnen
+          </button>
+        )}
+        <button className="ob-btn" data-size="sm" data-variant="danger" onClick={() => void ask('Verbindung trennen? Eddies Daten bleiben erhalten.', 'Trennen').then((yes) => yes && app('unpair'))}>
+          Trennen
+        </button>
+      </div>
+    </section>
   );
 }

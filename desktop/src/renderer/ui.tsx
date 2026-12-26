@@ -1,6 +1,7 @@
 /** Kleine Bausteine: Icon, Eddie-Figur, Nachrichtenliste, Eingabe, Rückfragen. */
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { app, time, useEvent, type PendingApproval } from './api.ts';
+import { app, onPhone, time, useEvent, type PendingApproval } from './api.ts';
+import { jpeg } from './images.ts';
 import { useDictation } from './dictation.ts';
 import type { ChatMessage } from '../../../shared/protocol.ts';
 import { Eddie, type Mood } from './figure.tsx';
@@ -158,8 +159,19 @@ function Recorder({ dictation }: { dictation: ReturnType<typeof useDictation> })
   );
 }
 
-export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Eddie', autoFocus }: { onSend(text: string, via: 'text' | 'voice'): Promise<boolean>; onStop(): void; busy: boolean; placeholder?: string; autoFocus?: boolean }) {
+type Via = 'text' | 'voice' | 'screen';
+
+export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Eddie', autoFocus, attach }: { onSend(text: string, via: Via, images?: string[]): Promise<boolean>; onStop(): void; busy: boolean; placeholder?: string; autoFocus?: boolean; attach?: boolean }) {
   const [text, setText] = useState('');
+  const [images, setImages] = useState<string[]>([]);
+  // nur der PC macht hier Bildschirmfotos; am Handy hat die App ihre eigene Eingabe
+  const pictures = !!attach && !onPhone();
+  const add = (more: string[]) => setImages((now) => [...now, ...more].slice(-4));
+  const take = () => void app<string[]>('attach.take').then((list) => list?.length && add(list));
+  useEffect(() => {
+    if (pictures) take();
+  }, [pictures]);
+  useEvent('attach', () => pictures && take());
   const field = useRef<HTMLTextAreaElement>(null);
   const dictated = useRef(false);
   // Der Text landet im Feld; erst ansehen, dann senden.
@@ -186,16 +198,38 @@ export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Edd
 
   const submit = async () => {
     const value = text.trim();
-    if (!value) return;
+    const sent = images;
+    if (!value && !sent.length) return;
     setText('');
-    const ok = await onSend(value, dictated.current ? 'voice' : 'text');
+    setImages([]);
+    const ok = await onSend(value || 'Was siehst du hier?', sent.length ? 'screen' : dictated.current ? 'voice' : 'text', sent.length ? sent : undefined);
     dictated.current = false;
-    if (!ok) setText(value);
+    if (!ok) (setText(value), setImages(sent));
+  };
+
+  /** Ein Bild aus der Zwischenablage hängt sich an. */
+  const paste = (e: React.ClipboardEvent) => {
+    const files = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'));
+    if (!pictures || !files.length) return;
+    e.preventDefault();
+    for (const file of files) void createImageBitmap(file).then((bitmap) => add([jpeg(bitmap, 0, 0, bitmap.width, bitmap.height)]));
   };
 
   return (
     <div className="composer-wrap">
       {dictation.error && <p className="note danger">{dictation.error}</p>}
+      {images.length > 0 && (
+        <div className="attachments">
+          {images.map((data, i) => (
+            <figure key={i}>
+              <img src={`data:image/jpeg;base64,${data}`} alt={`Anhang ${i + 1}`} />
+              <button type="button" aria-label="Bild entfernen" title="Entfernen" onClick={() => setImages(images.filter((_, at) => at !== i))}>
+                <Icon name="close" />
+              </button>
+            </figure>
+          ))}
+        </div>
+      )}
       <div className={`composer ${recording ? 'recording' : ''}`} onClick={(e) => e.target === e.currentTarget && field.current?.focus()}>
         <textarea
           ref={field}
@@ -207,6 +241,7 @@ export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Edd
             if (recording) dictated.current = true;
             setText(e.target.value);
           }}
+          onPaste={paste}
           onKeyDown={(e) => {
             if (recording && e.key === 'Escape') return dictation.cancel();
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -220,17 +255,22 @@ export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Edd
           <Recorder dictation={dictation} />
         ) : (
           <>
+            {pictures && (
+              <button className="round" aria-label="Bildschirmfoto" title="Bildschirmfoto (Alt+Umschalt+E)" onClick={() => void app('snip.start')}>
+                <Icon name="image" />
+              </button>
+            )}
             <button className="round" aria-label="Diktieren" title="Diktieren" onClick={() => void dictation.start()}>
               <Icon name="mic" />
             </button>
-            {busy && !text.trim() ? (
+            {busy && !text.trim() && !images.length ? (
               <button className="round primary" aria-label="Abbrechen" title="Abbrechen" onClick={onStop}>
                 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                   <rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor" />
                 </svg>
               </button>
             ) : (
-              <button className="round primary" aria-label="Senden" title="Senden" disabled={!text.trim()} onClick={() => void submit()}>
+              <button className="round primary" aria-label="Senden" title="Senden" disabled={!text.trim() && !images.length} onClick={() => void submit()}>
                 <Icon name="send" />
               </button>
             )}

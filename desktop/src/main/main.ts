@@ -3,10 +3,11 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { hostname } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, Notification, powerMonitor, safeStorage, screen, session, shell, Tray, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, desktopCapturer, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, Notification, powerMonitor, safeStorage, screen, session, shell, Tray, type IpcMainInvokeEvent } from 'electron';
 import { normalizeAvatar } from '../../../shared/avatar.ts';
 import { Connection, normalizeUrl, pairDevice, parsePairLink, type ConnectionState } from './connection.ts';
 import { bitmapAvatar } from './icon.ts';
+import { APP_ID, brandShortcuts, brandWindow, iconFile, TESTING, TOAST_CLSID } from './brand.ts';
 import { PcControl, type PcRequest } from './pc-control.ts';
 import { maxWidth, screenInput, type ScreenInput } from '../../../shared/screen.ts';
 import { claudeExecutable, home, ServerHost, serverSettings } from './server-host.ts';
@@ -19,7 +20,8 @@ const page = pathToFileURL(join(dist, 'renderer', 'index.html')).href;
 
 /** Für Tests: anderer Ordner, damit nichts Echtes angefasst wird */
 if (process.env.EDDIE_DESKTOP_DATA) app.setPath('userData', process.env.EDDIE_DESKTOP_DATA);
-app.setAppUserModelId('app.eddie.desktop');
+app.setAppUserModelId(APP_ID);
+if (process.platform === 'win32') app.setToastActivatorCLSID(TOAST_CLSID);
 if (!app.requestSingleInstanceLock()) app.quit();
 
 let store: Store;
@@ -53,6 +55,7 @@ function publicState() {
     pinned: s.pinned,
     autostart: s.autostart,
     allowControl: s.allowControl,
+    allowRemote: s.allowRemote,
     backupCopy: s.backupCopy,
     lastBackup: s.lastBackup,
     localModel: s.localModel,
@@ -83,6 +86,7 @@ function createWindow(view: string, options: Electron.BrowserWindowConstructorOp
     ...options,
     webPreferences: { preload: join(dist, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
   });
+  brandWindow(win, iconFile(store.value.avatar));
   win.setMenuBarVisibility(false);
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
@@ -153,6 +157,76 @@ function toggleChat(open = !chatOpen): void {
   }
 }
 
+/* ---------- Bildschirmfoto mit Ausschnitt ---------- */
+
+let snip: BrowserWindow | null = null;
+let snipShot = '';
+/** Wohin das Bild soll, und was dafür gerade ausgeblendet ist. */
+let snipToMain = false;
+let snipHidden: BrowserWindow[] = [];
+let attachments: string[] = [];
+
+async function startSnip(): Promise<void> {
+  if (snip) return snip.focus();
+  snipToMain = !!main && !main.isDestroyed() && main.isFocused();
+  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  // Eddie selbst soll nicht im Bild stehen
+  snipHidden = [main, dock, approve].filter((w): w is BrowserWindow => !!w && !w.isDestroyed() && w.isVisible());
+  for (const w of snipHidden) w.hide();
+  const restore = () => {
+    for (const w of snipHidden) if (!w.isDestroyed()) w.showInactive();
+    snipHidden = [];
+  };
+  try {
+    await new Promise((r) => setTimeout(r, 280));
+    const thumbnailSize = { width: Math.round(display.size.width * display.scaleFactor), height: Math.round(display.size.height * display.scaleFactor) };
+    const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize });
+    const source = sources.find((s) => s.display_id === String(display.id)) ?? sources[0];
+    if (!source || source.thumbnail.isEmpty()) throw new Error('Kein Bild vom Bildschirm');
+    snipShot = source.thumbnail.toDataURL();
+    snip = createWindow('snip', { ...display.bounds, frame: false, resizable: false, movable: false, skipTaskbar: true, alwaysOnTop: true, hasShadow: false, fullscreenable: false, title: 'Bildschirmfoto' });
+    snip.setAlwaysOnTop(true, 'screen-saver');
+    snip.setBounds(display.bounds);
+    snip.once('ready-to-show', () => {
+      snip?.show();
+      snip?.focus();
+    });
+    snip.on('closed', () => {
+      snip = null;
+      snipShot = '';
+      restore();
+    });
+  } catch (error) {
+    restore();
+    notify('Bildschirmfoto', (error as Error).message);
+  }
+}
+
+/** Gleich an Eddie senden oder an die Eingabe hängen; dann zeigt sich der Chat. */
+function finishSnip(p: Record<string, unknown>): void {
+  const data = typeof p.data === 'string' ? p.data : '';
+  const text = typeof p.text === 'string' ? p.text.slice(0, 4000) : '';
+  snip?.close();
+  if (!data) return;
+  if (p.send) {
+    if (!connection) return notify('Bildschirmfoto', 'Eddie ist nicht verbunden.');
+    // nicht auf die Antwort warten: der Chat soll sie beim Entstehen zeigen
+    connection.call('chat.send', { text: text || 'Was siehst du hier?', via: 'screen', images: [{ data, mediaType: 'image/jpeg' }] }, SLOW['chat.send'] ?? 600_000).catch((error: Error) => {
+      notify('Bildschirmfoto', error.message);
+      attachments = [...attachments, data].slice(-4);
+      (snipToMain ? main : dock)?.webContents.send('eddie:event', 'attach', { text });
+    });
+  } else {
+    attachments = [...attachments, data].slice(-4);
+  }
+  if (snipToMain) openMain('chat');
+  else toggleChat(true);
+  const target = snipToMain ? main : dock;
+  if (attachments.length) {
+    target?.webContents.send('eddie:event', 'attach', { text });
+  }
+}
+
 /** Farben der Fensterknöpfe passend zum hellen oder dunklen Windows */
 const overlay = () => (nativeTheme.shouldUseDarkColors ? { color: '#040405', symbolColor: '#d2d2d5', height: 36 } : { color: '#ececee', symbolColor: '#2a2a2e', height: 36 });
 
@@ -188,7 +262,8 @@ function showApprovals(): void {
 }
 
 function notify(title: string, body: string, onClick: () => void = () => toggleChat(true)): void {
-  if (!Notification.isSupported()) return;
+  // Testläufe melden nichts: Windows würde dafür eine Verknüpfung im Startmenü anlegen
+  if (TESTING || !Notification.isSupported()) return;
   const n = new Notification({ title, body: body.slice(0, 240), icon: figure(128) });
   n.on('click', onClick);
   n.show();
@@ -204,10 +279,27 @@ function disconnect(): void {
   serverApprovals = [];
 }
 
+/** Schalter der App ändern, hier oder aus der Ferne. */
+function applySettings(p: Record<string, unknown>): void {
+  const patch: Partial<DesktopSettings> = {};
+  for (const key of ['autostart', 'allowControl', 'allowRemote', 'backupCopy', 'pinned'] as const) if (typeof p[key] === 'boolean') patch[key] = p[key] as boolean;
+  if (typeof p.localModel === 'string') patch.localModel = p.localModel;
+  if (typeof p.dockVisible === 'boolean') {
+    patch.dock = { ...store.value.dock, visible: p.dockVisible };
+    if (p.dockVisible) dock?.showInactive();
+    else if (!chatOpen) dock?.hide();
+  }
+  store.save(patch);
+  if ('autostart' in patch && app.isPackaged && !TESTING) app.setLoginItemSettings({ openAtLogin: patch.autostart!, args: ['--hidden'] });
+  // die Fähigkeiten werden beim Anmelden genannt; erst die Antwort abschicken, dann neu verbinden
+  if ('allowControl' in patch || 'allowRemote' in patch) setTimeout(connect, 300);
+  pushState();
+}
+
 let remoteSeen = 0;
-/** Sagt am PC Bescheid, wenn jemand von außen zuschaut, und prüft den Schalter „PC bedienen“. */
+/** Sagt am PC Bescheid, wenn jemand von außen zuschaut, und prüft den Schalter „Fernsteuerung“. */
 function remoteBy(name = 'Ein Gerät'): void {
-  if (!store.value.allowControl) throw new Error('Die PC-Bedienung ist auf diesem PC abgeschaltet');
+  if (!store.value.allowRemote) throw new Error('Die Fernsteuerung ist auf diesem PC abgeschaltet');
   if (Date.now() - remoteSeen > 5 * 60_000) notify('Fernsteuerung', `${name} sieht gerade deinen Bildschirm.`, () => openMain());
   remoteSeen = Date.now();
 }
@@ -220,7 +312,7 @@ function connect(): void {
   connection = new Connection({
     url,
     token: s.token,
-    capabilities: () => (store.value.allowControl ? ['control'] : []),
+    capabilities: () => [...(store.value.allowControl ? ['control'] : []), ...(store.value.allowRemote ? ['remote'] : [])],
     handlers: {
       'pc.do': async (request: PcRequest) => {
         if (!store.value.allowControl) throw new Error('Die PC-Bedienung ist auf diesem PC abgeschaltet');
@@ -235,6 +327,15 @@ function connect(): void {
       'pc.input': (p: ScreenInput & { by?: string }) => {
         remoteBy(p.by);
         return pc.remote(screenInput(p));
+      },
+      // die Schalter dieses PCs, vom Handy oder einem anderen Gerät aus
+      'pc.settings': (p: { patch?: Record<string, unknown> | null }) => {
+        const patch = p.patch;
+        // Freigeben geht aus der Ferne nur beim PC, auf dem der Server selbst läuft: wer gekoppelt ist, steuert ihn ohnehin
+        if (patch && store.value.mode !== 'local' && (patch.allowRemote === true || patch.allowControl === true)) throw new Error('Das lässt sich nur direkt an diesem PC einschalten.');
+        if (patch) applySettings(patch);
+        const s = store.value;
+        return { name: s.deviceName, autostart: s.autostart, dockVisible: s.dock.visible, allowControl: s.allowControl, allowRemote: s.allowRemote, hosting: s.mode === 'local' };
       },
     },
   });
@@ -285,7 +386,9 @@ function onEvent(name: string, data: any): void {
   if (name === 'avatar') {
     store.save({ avatar: normalizeAvatar(data) });
     tray?.setImage(figure(32));
-    for (const w of windows()) w.setIcon(figure(64));
+    const icon = iconFile(store.value.avatar);
+    for (const w of windows()) brandWindow(w, icon);
+    brandShortcuts(icon);
     return pushState();
   }
   send(name, data);
@@ -372,21 +475,17 @@ const actions: Record<string, Action> = {
     store.save({ mode: 'unset', token: '', url: '' });
     pushState();
   },
-  set: (p) => {
-    const patch: Partial<DesktopSettings> = {};
-    for (const key of ['autostart', 'allowControl', 'backupCopy', 'pinned'] as const) if (typeof p[key] === 'boolean') patch[key] = p[key];
-    if (typeof p.localModel === 'string') patch.localModel = p.localModel;
-    if (typeof p.dockVisible === 'boolean') {
-      patch.dock = { ...store.value.dock, visible: p.dockVisible };
-      if (p.dockVisible) dock?.showInactive();
-      else if (!chatOpen) dock?.hide();
-    }
-    store.save(patch);
-    if ('autostart' in patch && app.isPackaged) app.setLoginItemSettings({ openAtLogin: patch.autostart!, args: ['--hidden'] });
-    if ('allowControl' in patch) connect();
-    pushState();
-  },
+  set: (p) => applySettings(p),
   'chat.toggle': () => toggleChat(),
+  'snip.start': () => void startSnip(),
+  'snip.image': () => snipShot,
+  'snip.close': () => snip?.close(),
+  'snip.done': (p) => finishSnip(p),
+  'attach.take': () => {
+    const list = attachments;
+    attachments = [];
+    return list;
+  },
   'chat.close': () => toggleChat(false),
   'app.open': (p) => openMain(p?.view),
   'approve.close': () => approve?.hide(),
@@ -453,7 +552,7 @@ const actions: Record<string, Action> = {
   quit: () => app.quit(),
 };
 
-const SLOW: Record<string, number> = { 'briefing.now': 180_000, 'watchers.run': 180_000, 'backup.now': 300_000, 'browser.open': 90_000, 'vault.init': 60_000 };
+const SLOW: Record<string, number> = { 'briefing.now': 180_000, 'watchers.run': 180_000, 'backup.now': 300_000, 'browser.open': 90_000, 'vault.init': 60_000, 'ext.catalog': 90_000, 'mcp.add': 180_000, 'mcp.test': 180_000, 'mcp.login': 90_000, 'skills.add': 180_000, 'plugins.preview': 180_000, 'plugins.add': 300_000 };
 
 const ours = (event: IpcMainInvokeEvent) => !!event.senderFrame?.url.startsWith(page);
 
@@ -499,11 +598,13 @@ void app.whenReady().then(async () => {
   host = new ServerHost(dist);
   pc = new PcControl(join(dist, 'input.ps1'));
 
+  brandShortcuts(iconFile(store.value.avatar));
   tray = new Tray(figure(32));
   tray.setToolTip('Eddie');
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: 'Chat öffnen', click: () => toggleChat(true) },
+      { label: 'Bildschirmfoto an Eddie', accelerator: 'Alt+Shift+E', click: () => void startSnip() },
       { label: 'Eddie öffnen', click: () => openMain() },
       { label: 'Figur zeigen', click: () => actions.set!({ dockVisible: true }, null as never) },
       { type: 'separator' },
@@ -517,6 +618,7 @@ void app.whenReady().then(async () => {
   screen.on('display-metrics-changed', placeDock);
   powerMonitor.on('unlock-screen', () => void connection?.call('presence').catch(() => {}));
   globalShortcut.register('Control+Alt+E', () => toggleChat());
+  globalShortcut.register('Alt+Shift+E', () => void startSnip());
 
   if (store.value.mode === 'local') {
     try {

@@ -6,6 +6,7 @@ import { Approvals, Composer, Eddie, Empty, Icon, IconButton, Messages } from '.
 /** Der Chat im Dock; die Figur in der Kopfzeile zeichnet der Dock selbst. */
 export function ChatPanel() {
   const [who, setWho] = useState<'eddie' | 'local'>('eddie');
+  useEvent('attach', () => setWho('eddie'));
   const state = useAppState();
   const chat = useChat();
   const approvals = useApprovals();
@@ -40,7 +41,7 @@ export function ChatPanel() {
           <Messages {...chat} empty={<Empty title="Was steht an?" examples={['Was ist heute wichtig?', 'Erinnere mich um 18 Uhr an Latein', 'Merk dir etwas']} onExample={(t) => void chat.send(t)} />} />
           <Approvals list={approvals} />
           {chat.error && <p className="note danger">{chat.error}</p>}
-          <Composer onSend={chat.send} onStop={chat.stop} busy={chat.busy} autoFocus />
+          <Composer onSend={chat.send} onStop={chat.stop} busy={chat.busy} autoFocus attach />
         </>
       ) : (
         <LocalChat />
