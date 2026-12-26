@@ -1,7 +1,7 @@
 /** Kleine Bausteine: Icon, Eddie-Figur, Nachrichtenliste, Eingabe, Rückfragen. */
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { app, onPhone, time, useEvent, type PendingApproval } from './api.ts';
-import { jpeg } from './images.ts';
+import { useAttachments, type Outgoing } from './attach.ts';
 import { useDictation } from './dictation.ts';
 import type { ChatMessage } from '../../../shared/protocol.ts';
 import { Eddie, type Mood } from './figure.tsx';
@@ -161,17 +161,77 @@ function Recorder({ dictation }: { dictation: ReturnType<typeof useDictation> })
 
 type Via = 'text' | 'voice' | 'screen';
 
-export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Eddie', autoFocus, attach }: { onSend(text: string, via: Via, images?: string[]): Promise<boolean>; onStop(): void; busy: boolean; placeholder?: string; autoFocus?: boolean; attach?: boolean }) {
+/** Was man an eine Nachricht hängen kann. */
+const ADD: { label: string; icon: string; accept?: string }[] = [
+  { label: 'Bild', icon: 'image', accept: 'image/*' },
+  { label: 'Video', icon: 'video', accept: 'video/*' },
+  { label: 'Audio', icon: 'wave', accept: 'audio/*' },
+  { label: 'Datei', icon: 'file', accept: '' },
+  { label: 'Ausschnitt', icon: 'crop' },
+];
+const ART_ICON = { image: 'image', audio: 'wave', video: 'video', datei: 'file' };
+
+/** Das Plus links in der Leiste und sein Menü. */
+function AddMenu({ onFiles }: { onFiles(files: File[]): void }) {
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const open = () => {
+    const el = menu.current!;
+    if (el.matches(':popover-open')) return el.hidePopover();
+    const r = button.current!.getBoundingClientRect();
+    el.style.left = `${Math.max(8, r.left - 4)}px`;
+    el.style.bottom = `${innerHeight - r.top + 8}px`;
+    el.showPopover();
+  };
+  return (
+    <>
+      <button ref={button} type="button" className="round add" aria-label="Anhängen" title="Anhängen" aria-haspopup="menu" onClick={open}>
+        <Icon name="plus" />
+      </button>
+      <div ref={menu} popover="auto" className="ob-menu add-menu" role="menu">
+        {ADD.map((entry) => (
+          <button
+            key={entry.label}
+            type="button"
+            className="ob-menu-item"
+            role="menuitem"
+            onClick={() => {
+              menu.current!.hidePopover();
+              if (entry.accept === undefined) return void app('snip.start');
+              input.current!.accept = entry.accept;
+              input.current!.click();
+            }}
+          >
+            <Icon name={entry.icon} />
+            {entry.label}
+          </button>
+        ))}
+      </div>
+      <input
+        ref={input}
+        type="file"
+        multiple
+        hidden
+        onChange={(e) => {
+          onFiles([...(e.target.files ?? [])]);
+          e.target.value = '';
+        }}
+      />
+    </>
+  );
+}
+
+export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Eddie', autoFocus, attach }: { onSend(text: string, via: Via, images?: string[], files?: Outgoing['files']): Promise<boolean>; onStop(): void; busy: boolean; placeholder?: string; autoFocus?: boolean; attach?: boolean }) {
   const [text, setText] = useState('');
-  const [images, setImages] = useState<string[]>([]);
-  // nur der PC macht hier Bildschirmfotos; am Handy hat die App ihre eigene Eingabe
-  const pictures = !!attach && !onPhone();
-  const add = (more: string[]) => setImages((now) => [...now, ...more].slice(-4));
-  const take = () => void app<string[]>('attach.take').then((list) => list?.length && add(list));
+  const attached = useAttachments();
+  // Anhänge gibt es hier am PC; am Handy hat die App ihre eigene Eingabe
+  const attaching = !!attach && !onPhone();
+  const take = () => void app<string[]>('attach.take').then((list) => list?.length && attached.addShots(list));
   useEffect(() => {
-    if (pictures) take();
-  }, [pictures]);
-  useEvent('attach', () => pictures && take());
+    if (attaching) take();
+  }, [attaching]);
+  useEvent('attach', () => attaching && take());
   const field = useRef<HTMLTextAreaElement>(null);
   const dictated = useRef(false);
   // Der Text landet im Feld; erst ansehen, dann senden.
@@ -196,34 +256,59 @@ export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Edd
   }, [dictation.phase]);
   useEvent('focus-input', () => field.current?.focus());
 
+  const ready = !attached.busy && (!!text.trim() || attached.items.some((i) => !i.error));
   const submit = async () => {
     const value = text.trim();
-    const sent = images;
-    if (!value && !sent.length) return;
+    if (!ready) return;
+    const sent = attached.outgoing();
+    if (!sent) return;
+    const items = attached.items;
+    const shots = items.length > 0 && items.every((i) => i.shot);
     setText('');
-    setImages([]);
-    const ok = await onSend(value || 'Was siehst du hier?', sent.length ? 'screen' : dictated.current ? 'voice' : 'text', sent.length ? sent : undefined);
+    attached.clear();
+    const fallback = sent.images.length && !sent.files.length ? 'Was siehst du hier?' : '';
+    const ok = await onSend(value || fallback, shots ? 'screen' : dictated.current ? 'voice' : 'text', sent.images.length ? sent.images : undefined, sent.files.length ? sent.files : undefined);
     dictated.current = false;
-    if (!ok) (setText(value), setImages(sent));
+    if (!ok) (setText(value), attached.restore(items));
   };
 
-  /** Ein Bild aus der Zwischenablage hängt sich an. */
+  /** Aus der Zwischenablage oder hineingezogen: hängt sich an. */
   const paste = (e: React.ClipboardEvent) => {
-    const files = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'));
-    if (!pictures || !files.length) return;
+    const files = [...e.clipboardData.files];
+    if (!attaching || !files.length) return;
     e.preventDefault();
-    for (const file of files) void createImageBitmap(file).then((bitmap) => add([jpeg(bitmap, 0, 0, bitmap.width, bitmap.height)]));
+    attached.add(files);
   };
 
   return (
-    <div className="composer-wrap">
-      {dictation.error && <p className="note danger">{dictation.error}</p>}
-      {images.length > 0 && (
+    <div
+      className="composer-wrap"
+      onDragOver={(e) => attaching && e.dataTransfer.types.includes('Files') && e.preventDefault()}
+      onDrop={(e) => {
+        if (!attaching || !e.dataTransfer.files.length) return;
+        e.preventDefault();
+        attached.add([...e.dataTransfer.files]);
+      }}
+    >
+      {(dictation.error || attached.error) && <p className="note danger">{dictation.error ?? attached.error}</p>}
+      {attached.items.length > 0 && (
         <div className="attachments">
-          {images.map((data, i) => (
-            <figure key={i}>
-              <img src={`data:image/jpeg;base64,${data}`} alt={`Anhang ${i + 1}`} />
-              <button type="button" aria-label="Bild entfernen" title="Entfernen" onClick={() => setImages(images.filter((_, at) => at !== i))}>
+          {attached.items.map((item) => (
+            <figure key={item.key} className={item.data && !item.error ? 'picture' : 'chip'} title={item.transcript ?? item.name}>
+              {item.data && !item.error ? (
+                <img src={`data:image/jpeg;base64,${item.data}`} alt={item.name} />
+              ) : (
+                <>
+                  <Icon name={ART_ICON[item.art]} />
+                  <figcaption>
+                    <span>{item.name}</span>
+                    <small className={item.error ? 'danger' : ''}>{item.error ?? item.busy ?? (item.transcript ? 'abgeschrieben' : item.art === 'audio' ? 'ohne Abschrift' : 'bereit')}</small>
+                  </figcaption>
+                </>
+              )}
+              {item.data && item.busy && <small className="over">{item.busy}</small>}
+              {item.data && item.art === 'video' && <Icon name="play" />}
+              <button type="button" aria-label={`${item.name} entfernen`} title="Entfernen" onClick={() => attached.remove(item.key)}>
                 <Icon name="close" />
               </button>
             </figure>
@@ -231,6 +316,7 @@ export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Edd
         </div>
       )}
       <div className={`composer ${recording ? 'recording' : ''}`} onClick={(e) => e.target === e.currentTarget && field.current?.focus()}>
+        {attaching && !recording && <AddMenu onFiles={attached.add} />}
         <textarea
           ref={field}
           rows={1}
@@ -255,22 +341,17 @@ export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Edd
           <Recorder dictation={dictation} />
         ) : (
           <>
-            {pictures && (
-              <button className="round" aria-label="Bildschirmfoto" title="Bildschirmfoto (Alt+Umschalt+E)" onClick={() => void app('snip.start')}>
-                <Icon name="image" />
-              </button>
-            )}
             <button className="round" aria-label="Diktieren" title="Diktieren" onClick={() => void dictation.start()}>
               <Icon name="mic" />
             </button>
-            {busy && !text.trim() && !images.length ? (
+            {busy && !text.trim() && !attached.items.length ? (
               <button className="round primary" aria-label="Abbrechen" title="Abbrechen" onClick={onStop}>
                 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                   <rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor" />
                 </svg>
               </button>
             ) : (
-              <button className="round primary" aria-label="Senden" title="Senden" disabled={!text.trim() && !images.length} onClick={() => void submit()}>
+              <button className="round primary" aria-label="Senden" title="Senden" disabled={!ready} onClick={() => void submit()}>
                 <Icon name="send" />
               </button>
             )}

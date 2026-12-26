@@ -90,7 +90,7 @@ export interface ChatState {
   activity: string | null;
   busy: boolean;
   error: string | null;
-  send(text: string, via?: 'text' | 'voice' | 'screen', images?: string[]): Promise<boolean>;
+  send(text: string, via?: 'text' | 'voice' | 'screen', images?: string[], files?: { id: string; transcript?: string }[]): Promise<boolean>;
   stop(): void;
 }
 
@@ -126,9 +126,9 @@ export function useChat(): ChatState {
     activity,
     busy,
     error,
-    async send(text, via = 'text', images) {
+    async send(text, via = 'text', images, files) {
       try {
-        await call('chat.send', { text, via, images: images?.map((data) => ({ data, mediaType: 'image/jpeg' })) });
+        await call('chat.send', { text, via, images: images?.map((data) => ({ data, mediaType: 'image/jpeg' })), files });
         setError(null);
         return true;
       } catch (failure) {

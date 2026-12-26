@@ -29,6 +29,29 @@ function wav(samples: Float32Array): Uint8Array {
   return new Uint8Array(out.buffer);
 }
 
+/** Die Tonspur einer Datei als WAV-Stücke, die sich einzeln abschreiben lassen. */
+export async function speech(file: Blob, seconds: number): Promise<Uint8Array[]> {
+  const context = new AudioContext();
+  try {
+    const audio = await context.decodeAudioData(await file.arrayBuffer());
+    const samples = await mono(audio);
+    const parts: Uint8Array[] = [];
+    for (let at = 0; at < samples.length && parts.length < 60; at += seconds * RATE) parts.push(wav(samples.subarray(at, at + seconds * RATE)));
+    return parts;
+  } finally {
+    void context.close();
+  }
+}
+
+async function mono(audio: AudioBuffer): Promise<Float32Array> {
+  const offline = new OfflineAudioContext(1, Math.max(1, Math.ceil(audio.duration * RATE)), RATE);
+  const source = offline.createBufferSource();
+  source.buffer = audio;
+  source.connect(offline.destination);
+  source.start();
+  return (await offline.startRendering()).getChannelData(0);
+}
+
 export async function record(): Promise<Recording> {
   let stream: MediaStream;
   try {
@@ -62,13 +85,7 @@ export async function record(): Promise<Recording> {
       recorder.stop();
       await ended;
       try {
-        const audio = await context.decodeAudioData(await new Blob(parts).arrayBuffer());
-        const offline = new OfflineAudioContext(1, Math.max(1, Math.ceil(audio.duration * RATE)), RATE);
-        const source = offline.createBufferSource();
-        source.buffer = audio;
-        source.connect(offline.destination);
-        source.start();
-        return wav((await offline.startRendering()).getChannelData(0));
+        return wav(await mono(await context.decodeAudioData(await new Blob(parts).arrayBuffer())));
       } finally {
         release();
       }

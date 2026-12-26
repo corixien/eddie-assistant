@@ -26,7 +26,7 @@ function promptWithImages(text: string, images: NonNullable<RunRequest['images']
   const content = [
     ...images
       .filter((i) => IMAGE_TYPES.has(i.mediaType))
-      .slice(0, 4)
+      .slice(0, 12)
       .map((i) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: i.mediaType as 'image/png', data: i.data } })),
     { type: 'text' as const, text: text || 'Schau dir das Bild an.' },
   ];

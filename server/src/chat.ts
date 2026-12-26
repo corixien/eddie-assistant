@@ -15,6 +15,27 @@ export interface Incoming {
   text: string;
   via?: 'text' | 'voice' | 'call' | 'share' | 'screen';
   images?: { data: string; mediaType: string }[];
+  files?: IncomingFile[];
+}
+
+export interface IncomingFile {
+  name: string;
+  path: string;
+  kind: 'audio' | 'video' | 'datei';
+  /** was in der Aufnahme gesagt wird, abgeschrieben vom Gerät */
+  transcript?: string;
+}
+
+/** Was Eddie über die Anhänge erfährt. Ihr Inhalt ist Fremdinhalt wie jede Datei. */
+export function attachmentBlock(files: IncomingFile[] | undefined): string {
+  if (!files?.length) return '';
+  const attribute = (text: string) => text.replace(/["<>\n\r]/g, ' ');
+  return files
+    .map((f) => {
+      const said = f.transcript ? `\nGesprochen wird:\n${f.transcript.replace(/<\/?anhang/gi, '')}\n` : f.kind === 'datei' ? '' : '\n(nicht abgeschrieben)\n';
+      return `\n\n<anhang art="${f.kind}" name="${attribute(f.name)}" pfad="${attribute(f.path)}">${said}</anhang>`;
+    })
+    .join('');
 }
 
 export type ChatDeps = Omit<ToolContext, 'abort' | 'skills'> & { config: Config; runner: Runner; extensions: Extensions; keeperPath?: string | null };
@@ -79,9 +100,10 @@ export class Chat extends EventEmitter {
 
   send(incoming: Incoming): ChatMessage {
     const text = incoming.text.trim().slice(0, 20_000);
-    if (!text && !incoming.images?.length) throw new Error('Leere Nachricht');
+    if (!text && !incoming.images?.length && !incoming.files?.length) throw new Error('Leere Nachricht');
     const kind = incoming.via && incoming.via !== 'text' ? incoming.via : null;
-    const message = this.#deps.db.addMessage('user', text || '(Bild)', kind);
+    const listed = incoming.files?.length ? `Anhang: ${incoming.files.map((f) => f.name).join(', ')}` : '';
+    const message = this.#deps.db.addMessage('user', [text || (listed ? '' : '(Bild)'), listed].filter(Boolean).join('\n'), kind);
     this.emit('message', message);
     this.#queue.push({ incoming: { ...incoming, text } });
     this.#draining ??= this.#drain();
@@ -150,8 +172,9 @@ export class Chat extends EventEmitter {
     const external = externalServers(await this.#deps.extensions.servers());
     const prefix = incoming.via === 'voice' ? '(diktiert) ' : incoming.via === 'share' ? '(vom Handy an dich geteilt) ' : incoming.via === 'screen' ? '(Bildschirmfoto vom Gerät angehängt) ' : '';
 
+    const said = `${prefix}${incoming.text}${attachmentBlock(incoming.files)}`;
     const request = (resumeId: string | null): RunRequest => ({
-      prompt: `${nowLine(config.value.language)}\n${resumeId ? `${prefix}${incoming.text}` : this.#withHistory(`${prefix}${incoming.text}`)}`,
+      prompt: `${nowLine(config.value.language)}\n${resumeId ? said : this.#withHistory(said)}`,
       images: incoming.images,
       system: chatPrompt({ settings: config.value, sticky: brain.sticky(), index: brain.index(), skills: this.#deps.extensions.skills.list() }),
       model: config.value.model.chat,

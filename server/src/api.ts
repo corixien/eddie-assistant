@@ -226,10 +226,19 @@ export class Api {
     peer.handleAll({
       'status.get': () => app.status(),
       'chat.send': (p) => {
-        const images = Array.isArray(p.images) ? p.images.slice(0, 4).map((i: any) => ({ data: String(i.data), mediaType: String(i.mediaType) })) : undefined;
+        const images = Array.isArray(p.images) ? p.images.slice(0, 12).map((i: any) => ({ data: String(i.data), mediaType: String(i.mediaType) })) : undefined;
         const via = ['voice', 'share', 'screen'].includes(p.via) ? p.via : 'text';
-        return chat.send({ text: String(p.text ?? ''), via, images });
+        const files = Array.isArray(p.files)
+          ? p.files.slice(0, 20).map((f: any) => {
+              const stored = app.uploads.get(f?.id);
+              return { name: stored.name, path: stored.path, kind: stored.kind, transcript: typeof f.transcript === 'string' ? f.transcript.slice(0, 30_000) : undefined };
+            })
+          : undefined;
+        return chat.send({ text: String(p.text ?? ''), via, images, files });
       },
+      'upload.start': (p) => app.uploads.start(p ?? {}),
+      'upload.chunk': (p) => app.uploads.chunk(p.id, p.data),
+      'upload.done': (p) => app.uploads.finish(p.id),
       'chat.history': (p) => db.history(Math.min(Number(p.limit) || 60, 200), Number(p.before) || null),
       'chat.stop': () => chat.stop(),
       'today.get': (): Today => ({ calls: calls.list(), reminders: db.reminders(), items: db.openItems(60), approvals: approvals.list() }),

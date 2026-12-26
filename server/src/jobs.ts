@@ -1,4 +1,5 @@
 /** Alles, was von selbst passiert: Erinnerungen, Weckrufe, Wächter, Briefing, Nachtlauf. */
+import type { Uploads } from './uploads.ts';
 import type { Item, ItemLevel, Reminder } from '../../shared/protocol.ts';
 import { decide } from './agent/policy.ts';
 import { backgroundPrompt, nowLine, TRIAGE_PROMPT } from './agent/prompt.ts';
@@ -12,6 +13,7 @@ import { minutes, within } from './quiet.ts';
 import { runWatcher, type Found } from './watchers.ts';
 
 export type JobDeps = Omit<ToolContext, 'abort' | 'skills'> & {
+  uploads?: Uploads;
   config: Config;
   extensions: Extensions;
   runner: Runner;
@@ -290,6 +292,7 @@ export class Jobs {
     }
     chat.resetSession();
     brain.purgeTrash(30);
+    this.#deps.uploads?.sweep(30, now);
     db.prune();
     await this.backup();
   }

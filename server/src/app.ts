@@ -17,6 +17,7 @@ import { Terminals } from './remote.ts';
 import { RemoteScreen } from './screen.ts';
 import { SignalBridge } from './signal.ts';
 import { SourceBook } from './sources.ts';
+import { Uploads } from './uploads.ts';
 import type { Found } from './watchers.ts';
 
 export const VERSION = '0.1.0';
@@ -69,7 +70,8 @@ export function createApp(options: AppOptions = {}) {
   });
   const deps = { config, db, brain, calls, hub, approvals, keeper, signal, notify, changed, runner, extensions };
   const chat = new Chat({ ...deps, sources });
-  const jobs = new Jobs({ ...deps, chat, watch: options.watch });
+  const uploads = new Uploads(config.paths.work);
+  const jobs = new Jobs({ ...deps, chat, watch: options.watch, uploads });
   const terminals = new Terminals();
   const screen = new RemoteScreen(() => config.value.screen.display);
   const started = Date.now();
@@ -119,6 +121,7 @@ export function createApp(options: AppOptions = {}) {
     extensions,
     terminals,
     screen,
+    uploads,
     port: config.value.port,
 
     status(): Status {

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -214,8 +214,8 @@ try {
   await main.getByRole('button', { name: 'Alt+Tab' }).click();
   await main.waitForTimeout(800);
   await main.screenshot({ path: join(out, '07b-bildschirm.png') });
-  assert.equal(inputs[0].a, 'click');
-  assert.ok(Math.abs(inputs[0].fx - 0.25) < 0.02 && Math.abs(inputs[0].fy - 0.75) < 0.02, JSON.stringify(inputs[0]));
+  const click = inputs.find((i) => i.a === 'click');
+  assert.ok(click && Math.abs(click.fx - 0.25) < 0.02 && Math.abs(click.fy - 0.75) < 0.02, JSON.stringify(inputs));
   assert.equal(inputs.filter((i) => i.a === 'type').map((i) => i.text).join(''), 'hi');
   assert.equal(inputs.at(-1).key, 'alt+tab');
   socket.close();
@@ -262,7 +262,9 @@ try {
 
   // Bildschirmfoto: Rahmen ziehen, nur anhängen (ohne Claude); vom echten Bildschirm wird nichts gespeichert
   const pictured = app.waitForEvent('window', { timeout: 15_000 });
-  await chat.getByRole('button', { name: 'Bildschirmfoto' }).click();
+  await chat.getByRole('button', { name: 'Anhängen' }).click();
+  await chat.screenshot({ path: join(out, '09c-plus.png'), omitBackground: true });
+  await chat.getByRole('menuitem', { name: 'Ausschnitt' }).click();
   const snip = await pictured;
   await snip.locator('.snip-picture').waitFor({ timeout: 15_000 });
   await snip.mouse.move(200, 180);
@@ -277,12 +279,36 @@ try {
   await snip.getByText('400 × 290').waitFor();
   await snip.getByLabel('Nachricht zum Bildschirmfoto').fill('Was ist das?');
   await snip.getByRole('button', { name: 'An den Chat' }).click();
-  await chat.getByAltText('Anhang 1').waitFor({ timeout: 15_000 });
-  const size = await chat.getByAltText('Anhang 1').evaluate((img) => [img.naturalWidth, img.naturalHeight]);
+  await chat.getByAltText('Ausschnitt').waitFor({ timeout: 15_000 });
+  const size = await chat.getByAltText('Ausschnitt').evaluate((img) => [img.naturalWidth, img.naturalHeight]);
   assert.ok(Math.abs(size[0] / size[1] - 400 / 290) < 0.02, `Ausschnitt ${size}`);
-  await chat.getByRole('button', { name: 'Bild entfernen' }).click();
-  await chat.getByAltText('Anhang 1').waitFor({ state: 'detached' });
+  await chat.getByRole('button', { name: 'Ausschnitt entfernen' }).click();
+  await chat.getByAltText('Ausschnitt').waitFor({ state: 'detached' });
   step('Ausschnitt gezogen, an der Ecke angepasst und an den Chat gehängt');
+
+  // Mehrere Dateien auf einmal: Ton wird abgeschrieben und hochgeladen, das Bild nur verkleinert
+  const tone = Buffer.alloc(44 + 32_000);
+  tone.write('RIFF', 0);
+  tone.writeUInt32LE(36 + 32_000, 4);
+  tone.write('WAVEfmt ', 8);
+  [16, 1 | (1 << 16), 16_000, 32_000, 2 | (16 << 16)].forEach((v, i) => tone.writeUInt32LE(v, 16 + i * 4));
+  tone.write('data', 36);
+  tone.writeUInt32LE(32_000, 40);
+  for (let i = 0; i < 16_000; i++) tone.writeInt16LE(Math.round(Math.sin(i / 6) * 3000), 44 + i * 2);
+  const png = await main.screenshot({ type: 'png', clip: { x: 0, y: 0, width: 120, height: 80 } });
+  await chat.locator('input[type=file]').setInputFiles([
+    { name: 'memo.wav', mimeType: 'audio/wav', buffer: tone },
+    { name: 'zettel.txt', mimeType: 'text/plain', buffer: Buffer.from('Milch, Brot') },
+    { name: 'foto.png', mimeType: 'image/png', buffer: png },
+  ]);
+  await chat.getByText('abgeschrieben', { exact: true }).waitFor({ timeout: 20_000 });
+  await chat.getByText('bereit').waitFor({ timeout: 20_000 });
+  await chat.getByAltText('foto.png').waitFor();
+  await chat.screenshot({ path: join(out, '09d-anhaenge.png'), omitBackground: true });
+  const stored = readdirSync(join(root, 'home', 'work', 'anhaenge'), { recursive: true }).map(String);
+  assert.ok(stored.some((f) => f.endsWith('memo.wav')) && stored.some((f) => f.endsWith('zettel.txt')), stored.join(', '));
+  for (const name of ['memo.wav', 'zettel.txt', 'foto.png']) await chat.getByRole('button', { name: `${name} entfernen` }).click();
+  step('Drei Dateien angehängt: Ton abgeschrieben, Datei hochgeladen, Bild verkleinert');
 
   if (live) {
     await chat.getByLabel('Nachricht an Eddie').fill('Merk dir: Mein Testwort ist Kiebitz. Antworte in einem kurzen Satz.');
