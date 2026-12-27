@@ -1,6 +1,7 @@
 /** Die Seite „Dienste“: Kalender, Aufgaben, Post, Schule und Nachrichten an einem Ort. */
 import { useState, type ReactNode } from 'react';
-import { app, call, errorText, onPhone, time, useServer, when } from './api.ts';
+import { app, call, errorText, time, useServer, when } from './api.ts';
+import { ConnectorDialog } from './connector.tsx';
 import type { LoginStart } from '../../../shared/extensions.ts';
 import { CHAT_APPS, type Agenda, type Appointment, type ChatApp, type Mail, type MailAccount, type MailBody, type SchoolInfo, type ServicesState, type Task, type Thread, type Timetable } from '../../../shared/services.ts';
 import { Icon, IconButton } from './ui.tsx';
@@ -33,7 +34,7 @@ export function dayName(day: string, now = new Date()): string {
   return date.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
 }
 
-export function Services() {
+export function Services({ openBrowser }: { openBrowser(): void }) {
   const [tab, setTab] = useRemembered<Tab>('eddie.services', 'calendar');
   const [round, setRound] = useState(0);
   const state = useServer<ServicesState>('services.state', undefined, ['settings']);
@@ -53,7 +54,7 @@ export function Services() {
         ))}
       </div>
       {state.error && <p className="note danger">{state.error}</p>}
-      {needsWebsite && <Connect state={state.data!} done={() => (void state.reload(), setRound((n) => n + 1))} />}
+      {needsWebsite && <Connect state={state.data!} openBrowser={openBrowser} done={() => (void state.reload(), setRound((n) => n + 1))} />}
       <div key={`${tab}-${round}`} className="services-body">
         {tab === 'calendar' && <Calendar />}
         {tab === 'tasks' && <Tasks />}
@@ -66,8 +67,8 @@ export function Services() {
 }
 
 /** Den Website-MCP einmal verbinden: Adresse eintragen und anmelden. */
-function Connect({ state, done }: { state: ServicesState; done(): void }) {
-  const [url, setUrl] = useState('');
+function Connect({ state, done, openBrowser }: { state: ServicesState; done(): void; openBrowser(): void }) {
+  const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const { state: kind, detail, name } = state.website;
@@ -86,32 +87,21 @@ function Connect({ state, done }: { state: ServicesState; done(): void }) {
   const signIn = async (server: string) => {
     const started = await call<LoginStart>('mcp.login', { name: server });
     if (started.done) return;
-    if (!started.inBrowser) await app('openExternal', { url: started.url });
     setNote('Melde dich im Browser an und tippe danach oben auf „Neu laden“.');
+    if (started.inBrowser) openBrowser();
+    else await app('openExternal', { url: started.url });
   };
 
   return (
     <section className="ob-card connect">
       <strong>Website-MCP verbinden</strong>
       <p className="ob-muted small">Darüber kommen Dayloop, Schulmail, Vertretungsplan, Moodle und Navigium.</p>
-      {onPhone() ? (
-        <p className="ob-muted small">Das richtest du einmal am PC ein, auf dem der Server läuft.</p>
-      ) : kind === 'missing' ? (
-        <form
-          className="row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void run(async () => {
-              await call('mcp.add', { name: 'website', url: url.trim() });
-              await signIn('website');
-            });
-          }}
-        >
-          <input className="ob-input grow" placeholder="https://….fastmcp.app/mcp" aria-label="Adresse deines Website-MCP" value={url} onChange={(e) => setUrl(e.target.value)} />
-          <button className="ob-btn" data-variant="primary" disabled={busy || !/^https?:\/\/\S+/.test(url.trim())}>
+      {kind === 'missing' ? (
+        <div className="row">
+          <button className="ob-btn" data-variant="primary" onClick={() => setAdding(true)}>
             Verbinden
           </button>
-        </form>
+        </div>
       ) : (
         <div className="row">
           {kind === 'login' ? (
@@ -139,6 +129,14 @@ function Connect({ state, done }: { state: ServicesState; done(): void }) {
       )}
       {detail && kind === 'error' && <p className="note danger">{detail}</p>}
       {note && <p className="note">{note}</p>}
+      {/* außerhalb der Zweige: der Zustand wechselt schon, während der Dialog noch auf die Antwort wartet */}
+      {adding && (
+        <ConnectorDialog
+          fixedName="website"
+          onClose={() => setAdding(false)}
+          onAdded={(info, auth) => void run(() => (auth === 'oauth' ? signIn(info.name) : Promise.resolve()))}
+        />
+      )}
     </section>
   );
 }

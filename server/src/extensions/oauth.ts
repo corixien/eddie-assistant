@@ -7,9 +7,16 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js';
 import type { OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js';
 
+/** Damit erkennt ein Anmelde-Server Eddie ohne Registrierung (Client ID Metadata Document, oauth/client.json). */
+export const CLIENT_METADATA_URL = 'https://cdn.jsdelivr.net/gh/corixien/eddie-assistant@main/oauth/client.json';
+
 export interface OAuthRecord {
   redirect?: string;
   client?: OAuthClientInformationMixed;
+  /** true = `client` hat der Mensch selbst beim Anbieter angelegt */
+  own?: boolean;
+  /** API-Schlüssel und feste Kopfzeilen dieser Verbindung */
+  headers?: Record<string, string>;
   tokens?: OAuthTokens;
   savedAt?: number;
   verifier?: string;
@@ -21,10 +28,13 @@ export class OAuthStore implements OAuthClientProvider {
   #redirect: string;
   /** Wohin der Mensch zum Anmelden muss; gesetzt, wenn auth() 'REDIRECT' meldet. */
   authorizeUrl: URL | null = null;
+  /** Genutzt nur, wenn der Anmelde-Server diesen Weg anbietet; sonst registriert sich Eddie. */
+  clientMetadataUrl: string | undefined;
 
-  constructor(file: string, redirect: string) {
+  constructor(file: string, redirect: string, clientMetadataUrl?: string) {
     this.#file = file;
     this.#redirect = redirect;
+    this.clientMetadataUrl = clientMetadataUrl;
   }
 
   read(): OAuthRecord {
@@ -60,10 +70,13 @@ export class OAuthStore implements OAuthClientProvider {
 
   clientInformation(): OAuthClientInformationMixed | undefined {
     const record = this.read();
-    return record.redirect === this.#redirect ? record.client : undefined;
+    return record.own || record.redirect === this.#redirect ? record.client : undefined;
   }
 
   saveClientInformation(client: OAuthClientInformationMixed): void {
+    const record = this.read();
+    // eine selbst eingetragene Client-ID wird nie still durch eine andere ersetzt
+    if (record.own && record.client?.client_id !== client.client_id) throw new Error('Die eingetragene Client-ID gehört zu einem anderen Anmelde-Server');
     this.write({ client, redirect: this.#redirect });
   }
 

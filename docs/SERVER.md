@@ -110,6 +110,24 @@ Verbindung eine Anmeldung, öffnet sich die Seite in Eddies Browser auf dem Serv
 `http://localhost:<port>/oauth/callback`, also ohne öffentliche Adresse. Verbindungen, die ein Programm starten,
 brauchen `npx` bzw. `uvx` auf dem Server.
 
+### Eigener Connector
+
+„Eigenen Connector hinzufügen“ verbindet jeden MCP-Server über seine Adresse, mit denselben Möglichkeiten wie die
+Custom Connectors in Claude. Eddie klopft erst an und markiert, was es erkannt hat.
+
+| Anmeldung | Was passiert |
+| --- | --- |
+| OAuth | Du meldest dich sofort beim Dienst an |
+| Bei Bedarf anmelden | Verbindet ohne Anmeldung; „Anmelden“ erscheint, wenn der Dienst danach fragt |
+| API-Schlüssel | Geht als `Authorization: Bearer`, `Authorization`, `x-api-key` oder `x-auth-token` mit |
+| Ohne Anmeldung | Weder Anmeldung noch Schlüssel |
+
+Bei OAuth stellt sich Eddie auf einem von drei Wegen vor: mit seiner veröffentlichten Kennung
+([oauth/client.json](../oauth/client.json), über jsDelivr), durch eigene Registrierung (DCR) oder mit einem Client, den
+du beim Dienst selbst angelegt hast (Client-ID, auf Wunsch mit Secret, Rückleitung
+`http://localhost:<port>/oauth/callback`). Dazu gehen bis zu vier eigene Request-Header und für alte Server SSE.
+Die Anmeldeart lässt sich später nicht ändern: Verbindung entfernen und neu anlegen.
+
 ## Die Seite „Dienste“
 
 Kalender, Aufgaben, Post, Schule und Nachrichten stehen in beiden Apps an einem Ort.

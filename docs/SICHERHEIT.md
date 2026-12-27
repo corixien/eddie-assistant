@@ -66,8 +66,10 @@ Der Abnahmetest dazu ist `server/test/keeper.test.ts`.
 - Eine Verbindung mit „Programm“ startet fremden Code auf dem Server mit deinen Rechten. Eddies Claude-Zugang und
   Variablen, die nach Schlüsseln aussehen, werden ihm nicht mitgegeben.
 - Ein Skill ist eine Anleitung, der Claude folgt. Hooks und Unteragenten aus Plugins übernimmt Eddie nicht.
-- Anmelde-Schlüssel der Verbindungen liegen im Ordner `secrets`, den Claude nicht lesen darf. Sie gehen an das
-  Claude-Programm, das die Verbindung aufbaut.
+- Anmelde-Schlüssel, API-Schlüssel, Client-Secrets und eigene Request-Header der Verbindungen liegen im Ordner
+  `secrets`, den Claude nicht lesen darf; die Apps bekommen sie nie zurück. Sie gehen an das Claude-Programm, das die
+  Verbindung aufbaut.
+- Trag einen Schlüssel nicht in die Adresse ein: Adressen stehen in den Einstellungen und in der Liste.
 - Quellen, die Eddie selbst einrichtet, bestätigst du vorher. Passwörter gehen dabei nie durch Claude.
 
 ## Daten

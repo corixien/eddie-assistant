@@ -6,9 +6,9 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { MESSAGING_HOSTS } from './agent/tools.ts';
 import type { McpServerSetting, WatcherSetting } from './config.ts';
+import { remoteTransport } from './extensions/remote.ts';
 import type { SignalBridge } from './signal.ts';
 
 export interface Found {
@@ -91,7 +91,7 @@ async function callMcp(server: McpServerSetting, tool: string, args: Record<stri
   const client = new Client({ name: 'eddie-watcher', version: '0.1.0' });
   const transport =
     server.type === 'http'
-      ? new StreamableHTTPClientTransport(new URL(server.url), { requestInit: { headers: server.headers } })
+      ? remoteTransport(server.url, server.transport, server.headers)
       : new StdioClientTransport({ command: server.command, args: server.args, cwd: server.cwd, env: { ...(process.env as Record<string, string>), ...server.env }, stderr: 'ignore' });
   try {
     await client.connect(transport);

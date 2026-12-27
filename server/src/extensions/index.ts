@@ -7,17 +7,22 @@ import { join } from 'node:path';
 import { auth } from '@modelcontextprotocol/sdk/client/auth.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import type { CatalogEntry, ExtensionKind, Installed, LoginStart, McpInfo, McpState, PluginInfo, PluginPreview } from '../../../shared/extensions.ts';
+import type { CatalogEntry, ExtensionKind, Installed, LoginStart, McpInfo, McpProbe, McpState, PluginInfo, PluginPreview } from '../../../shared/extensions.ts';
 import type { Config, McpServerSetting } from '../config.ts';
 import { fillTemplate, RECOMMENDED, searchRegistry, type McpTemplate } from './catalog.ts';
 import { GitHub, parseGitHubUrl, type Fetch } from './github.ts';
-import { OAuthStore } from './oauth.ts';
+import { CLIENT_METADATA_URL, OAuthStore, type OAuthRecord } from './oauth.ts';
+import { checkedUrl, fixedHeaders, probe, remoteTransport, transportFor } from './remote.ts';
 import { frontmatter, Skills, slug } from './skills.ts';
 
 const SERVER_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const SKILLS_REPO = 'anthropics/skills';
 const PLUGINS_REPO = 'anthropics/claude-plugins-official';
+
+type HttpServer = Extract<McpServerSetting, { type: 'http' }>;
+
+/** Bei diesen Arten meldet man sich an; mit Schlüssel oder ganz ohne gibt es keine Anmeldeseite. */
+const signsIn = (server: McpServerSetting) => server.type === 'http' && server.auth !== 'key' && server.auth !== 'none';
 
 export interface ExtensionsDeps {
   config: Config;
@@ -67,7 +72,9 @@ export class Extensions {
   #info(name: string): McpInfo {
     const server = this.#servers[name]!;
     const known = this.#status.get(name);
-    const waiting = !!this.#oauth(name).read().state && !this.#oauth(name).read().tokens;
+    const record: OAuthRecord = server.type === 'http' ? this.#oauth(name).read() : {};
+    // unterwegs zur Anmeldung, oder „jetzt anmelden“ gewählt und noch nicht getan
+    const waiting = signsIn(server) && !record.tokens && (!!record.state || (server.type === 'http' && server.auth === 'oauth'));
     return {
       name,
       type: server.type,
@@ -75,6 +82,8 @@ export class Extensions {
       state: waiting ? 'login' : (known?.state ?? 'unknown'),
       detail: known?.detail ?? '',
       tools: known?.tools ?? 0,
+      auth: server.type === 'http' ? (server.auth ?? null) : null,
+      signedIn: !!record.tokens,
     };
   }
 
@@ -139,10 +148,16 @@ export class Extensions {
     this.#deps.config.update({ mcpServers: next });
   }
 
+  /** Wie sich eine neue Adresse anmelden lässt; legt nichts an. */
+  probe(url: unknown): Promise<McpProbe> {
+    return probe(url, this.#redirect(), this.#deps.fetch);
+  }
+
   /** Aus dem Katalog (`id` + `values`) oder selbst beschrieben (Adresse oder Befehl). */
   async add(input: Record<string, any>): Promise<McpInfo> {
     let name: string;
     let server: McpServerSetting;
+    let secrets: Partial<OAuthRecord> = {};
     if (input.id) {
       const template = this.#templates.get(String(input.id));
       if (!template) throw new Error('Den Eintrag gibt es nicht mehr, bitte erneut suchen');
@@ -152,28 +167,59 @@ export class Extensions {
       const wish = String(input.name ?? '').trim();
       if (!SERVER_NAME.test(slug(wish))) throw new Error('Gib der Verbindung einen Namen (Buchstaben, Ziffern, Bindestrich)');
       name = this.#freeName(wish);
-      server = this.#custom(input);
+      ({ server, secrets } = this.#custom(input));
     }
+    this.#oauth(name).forget();
     this.#put(name, server);
+    // Schlüssel und Kopfzeilen kommen in den geschützten Ordner, nicht in die Einstellungen
+    if (Object.keys(secrets).length) this.#oauth(name).write(secrets);
     return this.test(name);
   }
 
-  #custom(input: Record<string, any>): McpServerSetting {
+  #custom(input: Record<string, any>): { server: McpServerSetting; secrets: Partial<OAuthRecord> } {
     const pairs = (value: unknown) => {
       const out: Record<string, string> = {};
       for (const [key, v] of Object.entries((value ?? {}) as Record<string, unknown>)) if (key.trim()) out[key.trim()] = String(v);
       return Object.keys(out).length ? out : undefined;
     };
-    if (input.url) {
-      const url = new URL(String(input.url).trim());
-      const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || /^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(url.hostname);
-      if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) throw new Error('Die Adresse muss mit https:// beginnen (http nur im eigenen Netz)');
-      return { type: 'http', url: url.href, headers: pairs(input.headers), allow: [] };
+    if (!input.url) {
+      const command = String(input.command ?? '').trim();
+      if (!command) throw new Error('Gib eine Adresse oder einen Befehl an');
+      const args = Array.isArray(input.args) ? input.args.map(String) : [];
+      return { server: { type: 'stdio', command, args, env: pairs(input.env), allow: [] }, secrets: {} };
     }
-    const command = String(input.command ?? '').trim();
-    if (!command) throw new Error('Gib eine Adresse oder einen Befehl an');
-    const args = Array.isArray(input.args) ? input.args.map(String) : [];
-    return { type: 'stdio', command, args, env: pairs(input.env), allow: [] };
+
+    const url = checkedUrl(input.url);
+    const auth = (['oauth', 'ondemand', 'key', 'none'] as const).find((a) => a === input.auth);
+    const oauth = auth === 'oauth' || auth === 'ondemand';
+    const client = oauth ? (['cimd', 'dcr', 'own'] as const).find((c) => c === input.client) : undefined;
+    const transport = input.transport === 'sse' || input.transport === 'http' ? input.transport : transportFor(url);
+    if (auth === 'key' && !String(input.apiKey ?? '').trim()) throw new Error('Trag den API-Schlüssel ein');
+
+    const secrets: Partial<OAuthRecord> = {};
+    // „ohne Anmeldung“ nimmt weder Schlüssel noch Kopfzeilen mit
+    if (auth !== 'none') {
+      const headers = fixedHeaders({ apiKey: auth === 'key' ? input.apiKey : undefined, keyHeader: input.keyHeader, headers: input.headers }, oauth);
+      if (Object.keys(headers).length) secrets.headers = headers;
+    }
+    if (client === 'own') {
+      const id = String(input.clientId ?? '').trim();
+      const secret = String(input.clientSecret ?? '').trim();
+      if (!id) throw new Error('Trag die Client-ID deines OAuth-Clients ein');
+      secrets.own = true;
+      secrets.client = { client_id: id, ...(secret ? { client_secret: secret } : {}) };
+    }
+    return { server: { type: 'http', url: url.href, ...(transport === 'sse' ? { transport } : {}), auth, client, allow: [] }, secrets };
+  }
+
+  /** Die Anmeldung lösen; die Verbindung bleibt. */
+  logout(name: string): McpInfo {
+    const server = this.#servers[name];
+    if (server?.type !== 'http') throw new Error('Hier gibt es keine Anmeldung');
+    this.#drop(name);
+    this.#oauth(name).write({ tokens: undefined, savedAt: undefined, state: undefined, verifier: undefined });
+    this.#status.set(name, { state: 'login', detail: '', tools: 0 });
+    return this.#info(name);
   }
 
   remove(name: string): boolean {
@@ -191,14 +237,15 @@ export class Extensions {
     if (!server) throw new Error(`Die Verbindung „${name}“ gibt es nicht`);
     const client = new Client({ name: 'eddie', version: '0.1.0' });
     try {
-      const token = server.type === 'http' ? await this.#bearer(name, server.url) : null;
-      await client.connect(this.#transport(server, token), { timeout: 120_000 });
+      const token = await this.#bearer(name, server);
+      await client.connect(this.#transport(name, server, token), { timeout: 120_000 });
       const { tools } = await client.listTools(undefined, { timeout: 60_000 });
       this.#status.set(name, { state: 'ready', detail: '', tools: tools.length });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      const needsLogin = server.type === 'http' && /\b401\b|unauthorized|invalid_token|missing authorization|authentication required/i.test(message);
-      this.#status.set(name, needsLogin ? { state: 'login', detail: '', tools: 0 } : { state: 'error', detail: message.replace(/\s+/g, ' ').slice(0, 200), tools: 0 });
+      const refused = server.type === 'http' && /\b401\b|unauthorized|invalid_token|missing authorization|authentication required/i.test(message);
+      const detail = !refused ? (/fetch failed|ECONNREFUSED|ENOTFOUND|ETIMEDOUT/.test(message) ? 'Der Server ist nicht erreichbar' : message.replace(/\s+/g, ' ').slice(0, 200)) : server.type === 'http' && server.auth === 'key' ? 'Der Server lehnt den Schlüssel ab' : 'Der Server verlangt eine Anmeldung';
+      this.#status.set(name, refused && signsIn(server) ? { state: 'login', detail: '', tools: 0 } : { state: 'error', detail, tools: 0 });
     } finally {
       await client.close().catch(() => {});
     }
@@ -226,7 +273,8 @@ export class Extensions {
     } catch (error) {
       this.#drop(name);
       const message = error instanceof Error ? error.message : String(error);
-      if (/\b401\b|unauthorized|invalid_token/i.test(message)) this.#status.set(name, { state: 'login', detail: '', tools: 0 });
+      const server = this.#servers[name];
+      if (server && signsIn(server) && /\b401\b|unauthorized|invalid_token/i.test(message)) this.#status.set(name, { state: 'login', detail: '', tools: 0 });
       throw new Error(message.replace(/\s+/g, ' ').slice(0, 300));
     }
     const text = ((result.content ?? []) as { type: string; text?: string }[]).map((c) => (c.type === 'text' ? (c.text ?? '') : '')).join('\n').trim();
@@ -244,8 +292,8 @@ export class Extensions {
   async #connected(name: string): Promise<Client> {
     const server = this.#servers[name];
     if (!server) throw new Error(`Die Verbindung „${name}“ gibt es nicht`);
-    const token = server.type === 'http' ? await this.#bearer(name, server.url) : null;
-    const key = JSON.stringify([server, token]);
+    const token = await this.#bearer(name, server);
+    const key = JSON.stringify([server, token, this.#headers(name, server)]);
     const known = this.#open.get(name);
     if (known?.key === key) {
       known.timer.refresh();
@@ -254,7 +302,7 @@ export class Extensions {
     this.#drop(name);
     const client = new Client({ name: 'eddie', version: '0.1.0' });
     try {
-      await client.connect(this.#transport(server, token), { timeout: 120_000 });
+      await client.connect(this.#transport(name, server, token), { timeout: 120_000 });
     } catch (error) {
       await client.close().catch(() => {});
       await this.test(name);
@@ -280,24 +328,50 @@ export class Extensions {
     for (const name of [...this.#open.keys()]) this.#drop(name);
   }
 
-  #transport(server: McpServerSetting, token: string | null) {
+  /** Was bei jeder Anfrage an diese Verbindung mitgeht, außer der Anmeldung. */
+  #headers(name: string, server: McpServerSetting): Record<string, string> {
+    return server.type === 'http' ? { ...server.headers, ...this.#oauth(name).read().headers } : {};
+  }
+
+  #transport(name: string, server: McpServerSetting, token: string | null) {
     return server.type === 'http'
-      ? new StreamableHTTPClientTransport(new URL(server.url), { requestInit: { headers: { ...server.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) } } })
+      ? remoteTransport(server.url, server.transport, { ...this.#headers(name, server), ...(token ? { Authorization: `Bearer ${token}` } : {}) })
       : new StdioClientTransport({ command: server.command, args: server.args, cwd: server.cwd, env: { ...spawnEnv(), ...server.env }, stderr: 'ignore' });
   }
 
   /* ---------- Anmeldung ---------- */
 
+  #redirect(): string {
+    return `http://localhost:${this.#deps.port()}/oauth/callback`;
+  }
+
   #oauth(name: string): OAuthStore {
-    return new OAuthStore(join(this.#deps.config.paths.secrets, `mcp-${name}.json`), `http://localhost:${this.#deps.port()}/oauth/callback`);
+    const server = this.#servers[name];
+    const client = server?.type === 'http' ? server.client : undefined;
+    return new OAuthStore(join(this.#deps.config.paths.secrets, `mcp-${name}.json`), this.#redirect(), client === 'dcr' || client === 'own' ? undefined : CLIENT_METADATA_URL);
+  }
+
+  /** Feste Kopfzeilen (etwa für ein Gateway) gehen auch bei der Anmeldung an denselben Server mit. */
+  #fetchFor(name: string, server: HttpServer): Fetch | undefined {
+    const headers = this.#headers(name, server);
+    if (!Object.keys(headers).length) return this.#deps.fetch;
+    const base = this.#deps.fetch ?? fetch;
+    const origin = new URL(server.url).origin;
+    return ((input: string | URL, init?: RequestInit) => {
+      if (new URL(String(input)).origin !== origin) return base(input, init);
+      const merged = new Headers(init?.headers);
+      for (const [key, value] of Object.entries(headers)) if (!merged.has(key)) merged.set(key, value);
+      return base(input, { ...init, headers: merged });
+    }) as Fetch;
   }
 
   async login(name: string): Promise<LoginStart> {
     const server = this.#servers[name];
     if (server?.type !== 'http') throw new Error('Anmelden gibt es nur bei Verbindungen über eine Web-Adresse');
+    if (!signsIn(server)) throw new Error('Diese Verbindung ist ohne Anmeldung eingerichtet');
     const store = this.#oauth(name);
     store.write({ tokens: undefined, state: undefined });
-    const result = await auth(store, { serverUrl: server.url, fetchFn: this.#deps.fetch });
+    const result = await auth(store, { serverUrl: server.url, fetchFn: this.#fetchFor(name, server) });
     if (result === 'AUTHORIZED') {
       await this.test(name);
       return { done: true, inBrowser: false, url: '' };
@@ -322,14 +396,15 @@ export class Extensions {
       store.write({ state: undefined });
       throw new Error(params.get('error_description') ?? params.get('error') ?? 'Die Anmeldung wurde abgebrochen');
     }
-    await auth(store, { serverUrl: server.url, authorizationCode: code, fetchFn: this.#deps.fetch });
+    await auth(store, { serverUrl: server.url, authorizationCode: code, fetchFn: this.#fetchFor(name, server) });
     store.write({ state: undefined, verifier: undefined });
     await this.test(name);
     return name;
   }
 
-  /** Ein gültiger Zugangsschlüssel, wenn nötig erneuert. */
-  async #bearer(name: string, url: string): Promise<string | null> {
+  /** Ein gültiger Zugangsschlüssel aus der Anmeldung, wenn nötig erneuert. */
+  async #bearer(name: string, server: McpServerSetting): Promise<string | null> {
+    if (server.type !== 'http' || !signsIn(server)) return null;
     const store = this.#oauth(name);
     const record = store.read();
     const tokens = record.tokens;
@@ -339,7 +414,7 @@ export class Extensions {
     if (!tokens.refresh_token) return left > 0 ? tokens.access_token : null;
     let running = this.#refreshing.get(name);
     if (!running) {
-      running = auth(store, { serverUrl: url, fetchFn: this.#deps.fetch })
+      running = auth(store, { serverUrl: server.url, fetchFn: this.#fetchFor(name, server) })
         .then((result) => (result === 'AUTHORIZED' ? (store.tokens()?.access_token ?? null) : null))
         .catch(() => null)
         .then((token) => {
@@ -360,9 +435,10 @@ export class Extensions {
         out[name] = server;
         continue;
       }
-      const token = await this.#bearer(name, server.url);
-      if (token) out[name] = { ...server, headers: { ...server.headers, Authorization: `Bearer ${token}` } };
-      else if (this.#status.get(name)?.state !== 'login') out[name] = server;
+      const token = await this.#bearer(name, server);
+      if (!token && (server.auth === 'oauth' || this.#status.get(name)?.state === 'login')) continue;
+      const headers = { ...this.#headers(name, server), ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+      out[name] = Object.keys(headers).length ? { ...server, headers } : server;
     }
     return out;
   }

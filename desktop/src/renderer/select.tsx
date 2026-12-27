@@ -15,6 +15,9 @@ export function Select({ value, choices, onChange, label, placeholder = 'Wählen
   const menu = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const current = choices.find((c) => c.value === value);
+  // in einem offenen Dialog muss die Liste darin liegen, sonst lässt sie sich nicht anklicken
+  const [host, setHost] = useState<Element | null>(null);
+  useLayoutEffect(() => setHost(button.current?.closest('dialog') ?? document.body), []);
   const options = () => [...(menu.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? [])];
 
   // Die Liste sitzt fest im Fenster: unter dem Feld, oder darüber, wenn unten kein Platz ist.
@@ -61,7 +64,7 @@ export function Select({ value, choices, onChange, label, placeholder = 'Wählen
         <span className={current ? 'select-value' : 'select-value ob-muted'}>{current?.label ?? placeholder}</span>
         <Icon name="chevron" />
       </button>
-      {createPortal(
+      {host && createPortal(
         <div
           ref={menu}
           id={id}
@@ -98,7 +101,7 @@ export function Select({ value, choices, onChange, label, placeholder = 'Wählen
             </button>
           ))}
         </div>,
-        document.body,
+        host,
       )}
     </>
   );

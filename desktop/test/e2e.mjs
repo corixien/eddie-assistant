@@ -8,6 +8,8 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { _electron as electron } from 'playwright-core';
 import { WebSocket } from 'ws';
 import { RpcPeer } from '../../shared/rpc.ts';
@@ -43,6 +45,21 @@ const site = createServer((request, response) => {
   response.end('<title>Drin</title><body style="font-family:sans-serif"><h1>Angemeldet</h1>');
 });
 await new Promise((done) => site.listen(0, 'localhost', done));
+
+// Ein MCP-Server, der nur mit seinem Schlüssel antwortet, für „Eigenen Connector hinzufügen“
+const keyed = createServer(async (request, response) => {
+  if (request.url !== '/mcp') return void response.writeHead(404).end();
+  if (request.headers['x-api-key'] !== 'test-schluessel') return void response.writeHead(401, { 'content-type': 'application/json' }).end('{"error":"invalid_token"}');
+  if (request.method !== 'POST') return void response.writeHead(405).end();
+  let body = '';
+  for await (const chunk of request) body += chunk;
+  const mcp = new McpServer({ name: 'Probedienst', version: '1' });
+  mcp.registerTool('list_things', { description: 'Dinge auflisten' }, async () => ({ content: [{ type: 'text', text: 'nichts' }] }));
+  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+  await mcp.connect(transport);
+  await transport.handleRequest(request, response, JSON.parse(body));
+});
+await new Promise((done) => keyed.listen(0, '127.0.0.1', done));
 
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDECODE|CLAUDE_|ANTHROPIC_)/.test(k) && k !== 'ELECTRON_RUN_AS_NODE'));
 Object.assign(env, {
@@ -176,6 +193,36 @@ try {
   await main.getByRole('tab', { name: 'Erweiterungen' }).click();
   await main.getByText('Notion', { exact: true }).waitFor();
   await main.screenshot({ path: join(out, '05b-verbindungen.png') });
+
+  await main.getByRole('button', { name: 'Eigenen Connector hinzufügen' }).click();
+  const connector = main.locator('dialog.connector');
+  await connector.getByLabel('Name', { exact: true }).fill('Probedienst');
+  await connector.getByLabel('Adresse des MCP-Servers').fill(`http://127.0.0.1:${keyed.address().port}/mcp`);
+  await main.screenshot({ path: join(out, '05d-connector-adresse.png') });
+  await connector.getByRole('button', { name: 'Weiter' }).click();
+  await connector.locator('.choice', { hasText: 'API-Schlüssel' }).locator('.chip', { hasText: 'Erkannt' }).waitFor();
+  await connector.locator('.choice', { hasText: /^OAuth/ }).click();
+  await connector.locator('.choice', { hasText: 'Eigener OAuth-Client' }).click();
+  await connector.getByText('/oauth/callback').waitFor();
+  await main.screenshot({ path: join(out, '05e-connector-oauth.png') });
+  await connector.locator('.choice', { hasText: 'API-Schlüssel' }).click();
+  await connector.locator('input[type="password"]').first().fill('test-schluessel');
+  // das Auswahlfeld muss auch im Dialog aufgehen
+  await connector.getByRole('button', { name: 'Senden als' }).click();
+  await connector.getByRole('listbox', { name: 'Senden als' }).getByRole('option', { name: 'x-api-key' }).click();
+  await connector.getByRole('button', { name: 'Header hinzufügen' }).click();
+  await connector.getByLabel('Wert der Kopfzeile 1').fill('nur-zum-testen');
+  await connector.getByRole('button', { name: 'Name der Kopfzeile 1' }).click();
+  await connector.getByRole('listbox', { name: /Name der Kopfzeile/ }).getByRole('option', { name: 'x-auth-token' }).click();
+  await connector.getByRole('button', { name: 'Hinzufügen', exact: true }).scrollIntoViewIfNeeded();
+  await main.screenshot({ path: join(out, '05f-connector-schluessel.png') });
+  await connector.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+  await main.locator('.row-item', { hasText: 'probedienst' }).getByText('bereit · 1 Werkzeuge').waitFor();
+  const saved = readFileSync(join(root, 'home', 'settings.json'), 'utf8');
+  assert.doesNotMatch(saved, /test-schluessel|nur-zum-testen/, 'Schlüssel nicht in den Einstellungen');
+  await main.locator('.row-item', { hasText: 'probedienst' }).scrollIntoViewIfNeeded();
+  await main.screenshot({ path: join(out, '05g-connector-verbunden.png') });
+  step('Eigener Connector mit API-Schlüssel verbunden');
   await main.getByRole('tab', { name: 'Skills' }).click();
   await main.getByPlaceholder('Name, z. B. vokabeln-abfragen').fill('Testskill');
   await main.getByPlaceholder('Wann soll Eddie das nutzen?').fill('Nur zum Testen');

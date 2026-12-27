@@ -19,6 +19,12 @@ const mcpServer = z.union([
   z.object({
     type: z.literal('http'),
     url: z.string().url(),
+    transport: z.enum(['http', 'sse']).optional(),
+    /** Wie angemeldet wird; ohne Angabe: OAuth, sobald der Server danach fragt */
+    auth: z.enum(['oauth', 'ondemand', 'key', 'none']).optional(),
+    /** Wie Eddie sich beim Anmelde-Server vorstellt */
+    client: z.enum(['cimd', 'dcr', 'own']).optional(),
+    /** Von Hand eingetragen; über die Apps angelegte Werte liegen in secrets/ */
     headers: z.record(z.string(), z.string()).optional(),
     allow: z.array(z.string()).default([]),
   }),

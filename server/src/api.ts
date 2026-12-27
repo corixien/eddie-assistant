@@ -358,14 +358,22 @@ export class Api {
       // Erweiterungen: Verbindungen (MCP), Skills, Plugins
       'ext.installed': () => app.extensions.installed(),
       'ext.catalog': (p) => app.extensions.catalog(p.kind, String(p.query ?? '')),
+      'mcp.probe': (p) => app.extensions.probe(p.url),
       'mcp.add': async (p) => {
         const info = await app.extensions.add(p);
-        db.addLog('einstellung', `${connection.name} fügte die Verbindung ${info.name} hinzu (${info.target.slice(0, 200)})`);
+        // nie mit Abfrageteil ins Protokoll: manche Dienste stecken den Schlüssel in die Adresse
+        db.addLog('einstellung', `${connection.name} fügte die Verbindung ${info.name} hinzu (${info.target.replace(/\?.*$/, '').slice(0, 200)})`);
         changed('settings');
         return info;
       },
       'mcp.test': (p) => app.extensions.test(String(p.name)),
       'mcp.login': (p) => app.extensions.login(String(p.name)),
+      'mcp.logout': (p) => {
+        const info = app.extensions.logout(String(p.name));
+        db.addLog('einstellung', `${connection.name} meldete die Verbindung ${info.name} ab`);
+        changed('settings');
+        return info;
+      },
       'mcp.remove': (p) => {
         const ok = app.extensions.remove(String(p.name));
         if (ok) db.addLog('einstellung', `${connection.name} entfernte die Verbindung ${p.name}`);

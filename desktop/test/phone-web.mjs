@@ -269,6 +269,32 @@ try {
   await page.getByRole('tab', { name: 'Erweiterungen' }).tap();
   await page.getByText('Notion', { exact: true }).waitFor();
   await shot('Erweiterungen', '7c-erweiterungen');
+
+  // Eigener Connector am Handy: dieselben Schritte wie am PC
+  server.extensions.probe = async (url) => ({ url, name: 'beispiel', transport: 'http', reachable: true, detail: '', auth: 'oauth', client: 'cimd', detected: true, redirect: 'http://localhost:4517/oauth/callback' });
+  await page.getByRole('button', { name: 'Eigenen Connector hinzufügen' }).tap();
+  const connector = page.locator('dialog.connector');
+  await connector.getByLabel('Adresse des MCP-Servers').fill('https://example.invalid/mcp');
+  await connector.getByRole('button', { name: 'Weiter' }).tap();
+  await connector.locator('.choice', { hasText: /^OAuth/ }).locator('.chip', { hasText: 'Erkannt' }).waitFor();
+  await shot('Connector OAuth', '7d-connector-oauth');
+  await connector.locator('.choice', { hasText: 'API-Schlüssel' }).tap();
+  await connector.locator('input[type="password"]').first().fill('test-schluessel');
+  await connector.getByRole('button', { name: 'Senden als' }).tap();
+  await connector.getByRole('option', { name: 'x-api-key' }).tap();
+  await connector.getByRole('button', { name: 'Header hinzufügen' }).tap();
+  await connector.getByLabel('Eigener Name der Kopfzeile 1').fill('x-mandant');
+  await connector.getByLabel('Wert der Kopfzeile 1').fill('nur-zum-testen');
+  await connector.getByRole('button', { name: 'Hinzufügen', exact: true }).scrollIntoViewIfNeeded();
+  await shot('Connector Schlüssel', '7e-connector-schluessel');
+  const overflow = await connector.evaluate((el) => el.scrollWidth - el.clientWidth);
+  assert.ok(overflow <= 1, `Dialog seitlich ${overflow}px zu breit`);
+  await connector.getByRole('button', { name: 'Hinzufügen', exact: true }).tap();
+  await page.locator('.row-item', { hasText: 'beispiel' }).waitFor();
+  assert.equal(server.config.value.mcpServers.beispiel.auth, 'key');
+  assert.equal(await page.locator('dialog.connector').count(), 0, 'Dialog ist zu');
+  await page.locator('.row-item', { hasText: 'beispiel' }).scrollIntoViewIfNeeded();
+  await shot('Connector in der Liste', '7f-connector-liste');
   await tile('Browser', '8-browser');
   assert.ok(native.some(([m, p]) => m === 'native.view' && p.view === 'browser'), 'die App erfährt die Ansicht');
 

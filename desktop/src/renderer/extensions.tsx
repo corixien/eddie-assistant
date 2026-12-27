@@ -1,7 +1,8 @@
 /** Einstellungen → Erweiterungen: Verbindungen (MCP), Skills und Plugins hinzufügen und entfernen. */
 import { useEffect, useState } from 'react';
-import type { CatalogEntry, ExtensionKind, Installed, LoginStart, McpInfo, PluginPreview } from '../../../shared/extensions.ts';
+import type { CatalogEntry, ExtensionKind, Installed, LoginStart, McpAuth, McpInfo, PluginPreview } from '../../../shared/extensions.ts';
 import { app, call, errorText, useServer } from './api.ts';
+import { ConnectorDialog } from './connector.tsx';
 import { ask } from './select.tsx';
 import { Icon, IconButton } from './ui.tsx';
 
@@ -78,10 +79,15 @@ export function Extensions({ openBrowser }: { openBrowser(): void }) {
               })
             }
           />
-          <CustomConnection busy={busy === 'custom'} add={(input) => run('custom', async () => {
-            const info = await call<McpInfo>('mcp.add', input);
-            if (info.state === 'login') await signIn(info.name);
-          })} />
+          <OwnConnector
+            added={(info, auth) =>
+              void run(info.name, async () => {
+                // „OAuth“ meldet sofort an, „bei Bedarf“ erst, wenn der Dienst danach fragt
+                if (auth === 'oauth') await signIn(info.name);
+              })
+            }
+          />
+          <OwnProgram busy={busy === 'program'} add={(input) => run('program', () => call('mcp.add', input))} />
         </>
       )}
 
@@ -164,6 +170,9 @@ const STATE: Record<McpInfo['state'], [string, string]> = {
   unknown: ['nicht geprüft', ''],
 };
 
+const WAY: Record<NonNullable<McpInfo['auth']>, string> = { oauth: 'OAuth', ondemand: 'bei Bedarf', key: 'API-Schlüssel', none: 'ohne Anmeldung' };
+const canSignIn = (s: McpInfo) => s.type === 'http' && s.auth !== 'key' && s.auth !== 'none';
+
 function Connections({ servers, busy, run, signIn }: { servers: McpInfo[]; busy: string | null; run: Run; signIn(name: string): Promise<void> }) {
   return (
     <section>
@@ -177,12 +186,18 @@ function Connections({ servers, busy, run, signIn }: { servers: McpInfo[]; busy:
               <span className="grow">
                 <strong>{s.name}</strong> <span className={`chip ${tone}`}>{busy === s.name ? 'prüft …' : s.state === 'ready' ? `${label} · ${s.tools} Werkzeuge` : label}</span>
                 <span className="ob-muted small block">{s.detail || s.target}</span>
+                {s.auth && <span className="ob-muted small block">{WAY[s.auth]}</span>}
               </span>
-              {s.state === 'login' || (s.state === 'unknown' && s.type === 'http') ? (
+              {canSignIn(s) && (s.state === 'login' || s.state === 'unknown') ? (
                 <button className="ob-btn" disabled={busy !== null} onClick={() => void run(s.name, () => signIn(s.name))}>
                   Anmelden
                 </button>
               ) : null}
+              {s.signedIn && (
+                <button className="ob-btn" data-variant="ghost" disabled={busy !== null} onClick={() => void run(s.name, () => call('mcp.logout', { name: s.name }))}>
+                  Abmelden
+                </button>
+              )}
               <IconButton icon="refresh" label={`${s.name} prüfen`} disabled={busy !== null} onClick={() => void run(s.name, () => call('mcp.test', { name: s.name }))} />
               <IconButton icon="trash" label={`${s.name} entfernen`} onClick={() => void run(s.name, async () => (await ask(`Verbindung „${s.name}“ entfernen?`, 'Entfernen')) && call('mcp.remove', { name: s.name }))} />
             </div>
@@ -257,23 +272,32 @@ function Catalog({ kind, title, search, installedCount, busy, add }: { kind: Ext
 /** `a "b c"` in Wörter zerlegen, wie auf einer Befehlszeile. */
 export const words = (line: string) => (line.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map((w) => w.replace(/^(["'])(.*)\1$/, '$2'));
 
-function CustomConnection({ busy, add }: { busy: boolean; add(input: Record<string, unknown>): Promise<void> }) {
-  const [type, setType] = useState<'http' | 'stdio'>('http');
-  const [form, setForm] = useState({ name: '', url: '', key: '', command: '', env: '' });
+function OwnConnector({ added }: { added(info: McpInfo, auth: McpAuth): void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="own-connector">
+      <h3>Eigener Connector</h3>
+      <p className="ob-muted small">Jeder MCP-Server mit Web-Adresse: mit OAuth, API-Schlüssel, eigenen Kopfzeilen oder ohne Anmeldung.</p>
+      <button type="button" className="ob-btn" data-variant="primary" onClick={() => setOpen(true)}>
+        <Icon name="plus" /> Eigenen Connector hinzufügen
+      </button>
+      {open && <ConnectorDialog onClose={() => setOpen(false)} onAdded={added} />}
+    </section>
+  );
+}
+
+function OwnProgram({ busy, add }: { busy: boolean; add(input: Record<string, unknown>): Promise<void> }) {
+  const [form, setForm] = useState({ name: '', command: '', env: '' });
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value });
   const submit = async () => {
     const [command, ...args] = words(form.command);
     const env = Object.fromEntries(form.env.split('\n').flatMap((line) => (line.includes('=') ? [[line.slice(0, line.indexOf('=')).trim(), line.slice(line.indexOf('=') + 1).trim()]] : [])));
-    await add(
-      type === 'http'
-        ? { name: form.name, url: form.url, headers: form.key.trim() ? { Authorization: `Bearer ${form.key.trim()}` } : undefined }
-        : { name: form.name, command, args, env },
-    );
-    setForm({ name: '', url: '', key: '', command: '', env: '' });
+    await add({ name: form.name, command, args, env });
+    setForm({ name: '', command: '', env: '' });
   };
   return (
-    <section>
-      <h3>Eigene Verbindung</h3>
+    <details className="own-program">
+      <summary>Eigenes Programm auf dem Server</summary>
       <form
         className="ob-card form"
         onSubmit={(e) => {
@@ -281,36 +305,20 @@ function CustomConnection({ busy, add }: { busy: boolean; add(input: Record<stri
           void submit();
         }}
       >
-        <div className="seg" role="tablist" aria-label="Art der Verbindung">
-          {(['http', 'stdio'] as const).map((id) => (
-            <button key={id} type="button" role="tab" aria-selected={type === id} onClick={() => setType(id)}>
-              {id === 'http' ? 'Web-Adresse' : 'Programm'}
-            </button>
-          ))}
-        </div>
-        <input className="ob-input" required placeholder="Name, z. B. Schule" aria-label="Name" value={form.name} onChange={set('name')} />
-        {type === 'http' ? (
-          <>
-            <input className="ob-input" required type="url" placeholder="https://…/mcp" aria-label="Adresse" value={form.url} onChange={set('url')} />
-            <input className="ob-input" type="password" autoComplete="off" placeholder="Schlüssel (nur wenn verlangt; Anmeldung geht automatisch)" aria-label="Schlüssel" value={form.key} onChange={set('key')} />
-          </>
-        ) : (
-          <>
-            <input className="ob-input" required placeholder="Befehl, z. B. npx -y @modelcontextprotocol/server-filesystem C:\Ordner" aria-label="Befehl" value={form.command} onChange={set('command')} />
-            <label className="field">
-              <span className="ob-muted small">Umgebung, eine Angabe pro Zeile (NAME=wert)</span>
-              <textarea className="ob-input" rows={2} value={form.env} onChange={set('env')} />
-            </label>
-            <p className="ob-muted small">Das Programm läuft auf dem Server mit deinen Rechten.</p>
-          </>
-        )}
+        <input className="ob-input" required placeholder="Name, z. B. Dateien" aria-label="Name" value={form.name} onChange={set('name')} />
+        <input className="ob-input" required placeholder="Befehl, z. B. npx -y @modelcontextprotocol/server-filesystem C:\Ordner" aria-label="Befehl" value={form.command} onChange={set('command')} />
+        <label className="field">
+          <span className="ob-muted small">Umgebung, eine Angabe pro Zeile (NAME=wert)</span>
+          <textarea className="ob-input" rows={2} value={form.env} onChange={set('env')} />
+        </label>
+        <p className="ob-muted small">Das Programm läuft auf dem Server mit deinen Rechten.</p>
         <div className="row end">
           <button className="ob-btn" data-variant="primary" disabled={busy}>
             {busy ? 'Verbinde …' : 'Verbinden'}
           </button>
         </div>
       </form>
-    </section>
+    </details>
   );
 }
 

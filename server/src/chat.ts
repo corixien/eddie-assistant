@@ -68,7 +68,7 @@ export const forCmd = (arg: string) => (/[\s"]/.test(arg) ? arg : arg.replace(/[
 export function externalServers(servers: Record<string, McpServerSetting>): RunRequest['mcpServers'] {
   return Object.fromEntries(
     Object.entries(servers).map(([name, s]) => {
-      if (s.type === 'http') return [name, { type: 'http' as const, url: s.url, headers: s.headers }];
+      if (s.type === 'http') return [name, { type: s.transport === 'sse' ? ('sse' as const) : ('http' as const), url: s.url, headers: s.headers }];
       // Windows startet npx nur über die Eingabeaufforderung
       const viaCmd = process.platform === 'win32' && /^(npx|npm)$/i.test(s.command);
       const env = { CLAUDE_CODE_OAUTH_TOKEN: '', ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ...s.env };
