@@ -154,6 +154,9 @@ public final class EddieLocalActivity extends Screen implements ChatHub.Listener
         status.setEllipsize(android.text.TextUtils.TruncateAt.END);
         names.addView(status);
         head.addView(names, EddieViews.margins(this, Ui.weight1(), 10, 0, 8, 0));
+        ImageButton claude = Ui.iconButton(this, R.drawable.ms_open_in_new, "In Claude öffnen");
+        claude.setOnClickListener(v -> toClaude());
+        head.addView(claude);
         head.addView(small("Verlauf", v -> history()), EddieViews.margins(this, Ui.wrap(), 0, 0, 6, 0));
         head.addView(small("Neu", v -> fresh()));
         root.addView(head, Ui.full());
@@ -631,6 +634,26 @@ public final class EddieLocalActivity extends Screen implements ChatHub.Listener
         card.addView(row, EddieViews.margins(this, Ui.full(), 0, 8, 0, 0));
         what.requestFocus();
         what.postDelayed(() -> getSystemService(InputMethodManager.class).showSoftInput(what, 0), 150);
+    }
+
+    /** This chat as a new one in the Claude app: filled in there, the user sends it. */
+    private void toClaude() {
+        StringBuilder text = new StringBuilder();
+        for (Sessions.Msg m : ses.messages) {
+            if (m.thought != null || m.text.isEmpty() || (m.kind != Kind.USER && m.kind != Kind.BUDDY)) continue;
+            text.append(text.length() > 0 ? "\n\n" : "").append(m.kind == Kind.USER ? "Ich: " : "Claude: ").append(m.text);
+        }
+        if (text.length() == 0) {
+            Toast.makeText(this, "Noch nichts zu übergeben", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String all = text.substring(Math.max(0, text.length() - 12_000));
+        Intent share = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, all);
+        try {
+            startActivity(new Intent(share).setPackage("com.anthropic.claude"));
+        } catch (android.content.ActivityNotFoundException e) {
+            startActivity(Intent.createChooser(share, "Chat teilen"));
+        }
     }
 
     /* ----- earlier chats ----- */

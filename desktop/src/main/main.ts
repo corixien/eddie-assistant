@@ -421,6 +421,14 @@ function onEvent(name: string, data: any): void {
 
 /* ---------- Lokal Claude ---------- */
 
+async function localClaude(): Promise<import('./local-claude.ts').LocalClaude> {
+  const { LocalClaude } = await import('./local-claude.ts');
+  // die Gespräche sollen in Claude unter einem erkennbaren Ordner auftauchen
+  const folder = process.env.EDDIE_DESKTOP_DATA ? join(app.getPath('userData'), 'Schnellfragen') : join(app.getPath('home'), 'Eddie-Schnellfragen');
+  local ??= new LocalClaude(join(app.getPath('userData'), 'lokale-chats.json'), folder, () => send('local.view', local!.view()));
+  return local;
+}
+
 function askLocal(title: string, detail: string): Promise<boolean> {
   return new Promise((resolve) => {
     const id = randomUUID();
@@ -546,25 +554,26 @@ const actions: Record<string, Action> = {
     if (!(p.wav instanceof Uint8Array) || p.wav.length > 10 * 1024 * 1024) throw new Error('Die Aufnahme ist zu lang.');
     return voiceo.transcribe(p.wav);
   },
+  'local.state': async () => (await localClaude()).view(),
   'local.send': async (p) => {
-    const { LocalClaude } = await import('./local-claude.ts');
-    local ??= new LocalClaude();
-    send('local.busy', true);
-    try {
-      await local.send(String(p.text).slice(0, 10_000), {
-        pc: (r) => pc.run(r),
-        approve: askLocal,
-        model: store.value.localModel,
-        executable: claudeExecutable(),
-        onText: (text) => send('local.text', text),
-        onActivity: (label) => send('local.activity', label),
-      });
-    } finally {
-      send('local.busy', false);
-    }
+    const text = String(p.text ?? '').trim().slice(0, 10_000);
+    if (!text) return;
+    await (await localClaude()).send(text, { pc: (r) => pc.run(r), approve: askLocal, model: store.value.localModel, executable: claudeExecutable() });
   },
   'local.stop': () => local?.stop(),
-  'local.reset': () => local?.reset(),
+  'local.new': () => local?.fresh(),
+  'local.open': (p) => local?.show(String(p.id)),
+  'local.remove': (p) => local?.remove(String(p.id)),
+  'local.pc': async (p) => (await localClaude()).setPc(p.on === true),
+  'local.claude': async () => {
+    const chats = await localClaude();
+    const text = chats.transcript();
+    const exe = claudeExecutable();
+    if (exe && (await chats.handOver(exe))) return true;
+    // Ersatzweg: ein neuer Chat bei Claude, vorausgefüllt und noch nicht abgeschickt
+    if (text) await shell.openExternal(`claude://claude.ai/new?q=${encodeURIComponent(text)}`);
+    return false;
+  },
   'backup.open': () => {
     const dir = join(app.getPath('documents'), 'Eddie-Sicherung');
     mkdirSync(dir, { recursive: true });

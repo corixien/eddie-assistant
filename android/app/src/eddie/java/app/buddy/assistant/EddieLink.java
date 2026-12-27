@@ -60,6 +60,8 @@ final class EddieLink {
     private String url, token;
     private String[] capabilities = new String[0];
     Handler2 handler;
+    /** Told the server's home address once it has answered there; on the main thread. */
+    java.util.function.Consumer<String> moved;
 
     private EddieLink() {
     }
@@ -143,6 +145,7 @@ final class EddieLink {
                         if (avatar != null) main.post(() -> {
                             for (Listener l : listeners) l.onEvent("avatar", avatar);
                         });
+                        if (result instanceof JSONObject) consider(((JSONObject) result).optString("home", ""));
                     } else if (error.contains("nicht gekoppelt")) set(REJECTED);
                 });
                 s.send(frame(id, "hello", hello));
@@ -167,6 +170,44 @@ final class EddieLink {
             } catch (InterruptedException e) {
                 delay = 1000; // kicked, or stopping
             }
+        }
+    }
+
+    /**
+     * The server names an address that works from any network. Take it only once it answered there with our key,
+     * and only an encrypted one (https, or inside Tailscale): a plain one may be another machine elsewhere.
+     */
+    private void consider(String home) {
+        String from = url, key = token;
+        boolean encrypted = home.startsWith("https://")
+                || home.matches("http://100\\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\\.[0-9.]+(:[0-9]+)?");
+        if (!encrypted || home.equals(from)) return;
+        new Thread(() -> {
+            if (refusal(home, key) != null) return;
+            main.post(() -> {
+                if (from.equals(url) && moved != null) moved.accept(home);
+            });
+        }, "eddie-move").start();
+    }
+
+    /**
+     * Sign in once at this address: null when the server there accepts the key, otherwise what went wrong.
+     * It sends the key, so only for an address the server itself named or the user typed. Blocks.
+     */
+    static String refusal(String address, String key) {
+        EddieSocket s = null;
+        try {
+            s = new EddieSocket(address);
+            s.send(frame(1, "hello", new JSONObject().put("token", key).put("capabilities", new JSONArray())));
+            for (String text = s.read(); text != null; text = s.read()) {
+                JSONObject answer = new JSONObject(text);
+                if ("res".equals(answer.optString("t"))) return answer.optBoolean("ok") ? null : answer.optString("e", "Fehler");
+            }
+            return "Der Server hat die Verbindung geschlossen";
+        } catch (IOException | JSONException | RuntimeException e) {
+            return "Nicht erreichbar: " + e.getMessage();
+        } finally {
+            if (s != null) s.close();
         }
     }
 

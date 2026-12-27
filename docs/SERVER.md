@@ -66,6 +66,9 @@ sudo -u eddie -H nano /home/eddie/.eddie/settings.json
 Funnel macht Eddie aus dem Internet erreichbar. Zugang hat nur, wer ein gekoppeltes Gerät besitzt; Kopplungscodes
 gelten einmal und zehn Minuten.
 
+**Umziehen ohne neu zu koppeln:** den Datenordner (`.eddie`) mitnehmen und dem neuen Rechner in Tailscale denselben
+Namen geben wie dem alten (vorher den alten umbenennen). Dann bleibt auch die Adresse gleich.
+
 ## 5. Prüfen und koppeln
 
 ```bash

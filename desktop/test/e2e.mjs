@@ -99,6 +99,13 @@ try {
 
   const nav = (label) => main.locator('.nav-item', { hasText: label }).click();
 
+  await nav('Chat');
+  await main.getByRole('tab', { name: 'Lokal Claude' }).click();
+  await main.getByText('Kurze Frage?').waitFor();
+  await main.screenshot({ path: join(out, '02b-lokal.png') });
+  await main.getByRole('tab', { name: 'Eddie' }).click();
+  step('Chat in der App auf Lokal Claude umschaltbar');
+
   await nav('Gehirn');
   await main.getByPlaceholder('Suchen oder neue Akte').fill('Testakte');
   await main.getByRole('button', { name: 'Neue Akte mit diesem Namen' }).click();
@@ -360,7 +367,7 @@ try {
   }
 
   await chat.getByRole('tab', { name: 'Lokal Claude' }).click();
-  await chat.getByText('Was soll ich am PC tun?').waitFor();
+  await chat.getByText('Kurze Frage?').waitFor();
   await chat.screenshot({ path: join(out, '11-lokal.png'), omitBackground: true });
   await chat.getByRole('button', { name: 'Schließen', exact: true }).click();
   await chat.waitForTimeout(60);

@@ -21,6 +21,9 @@ import { maxWidth, screenInput, waitTime } from '../../shared/screen.ts';
 
 const AUTH_TIMEOUT = 8000;
 const MAX_FRAME = 24 * 1024 * 1024;
+// Der Server kann öffentlich erreichbar sein: ohne Anmeldung gibt es nur wenig Platz und wenige Plätze.
+const HELLO_FRAME = 8 * 1024;
+const MAX_WAITING = 20;
 const SETTABLE = ['avatar', 'language', 'ownerName', 'model', 'quiet', 'briefing', 'nightRun', 'shell', 'watchers', 'mcpServers', 'allowRules', 'publicUrl', 'backup', 'claudePath', 'allowTerminal'];
 const KEEPER_METHODS = ['vault.status', 'vault.init', 'vault.unlock', 'vault.lock', 'vault.list', 'vault.save', 'vault.remove', 'browser.view', 'browser.pointer', 'browser.userType', 'browser.userEdit', 'browser.site', 'browser.userKey', 'browser.go', 'browser.nav', 'browser.newTab', 'browser.show', 'browser.dismiss', 'browser.offer'];
 
@@ -84,6 +87,7 @@ export class Api {
   #wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME });
   #app: App;
   #pairing = new Limiter(10, 10 * 60_000);
+  #waiting = 0;
 
   constructor(app: App) {
     this.#app = app;
@@ -91,6 +95,10 @@ export class Api {
     this.http.on('upgrade', (request, socket, head) => {
       if (request.url?.split('?')[0] !== '/ws' || request.headers.origin) {
         socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+        return;
+      }
+      if (this.#waiting >= MAX_WAITING) {
+        socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n');
         return;
       }
       this.#wss.handleUpgrade(request, socket, head, (ws) => this.#accept(ws));
@@ -152,6 +160,15 @@ export class Api {
     let connection: Connection | null = null;
     let leave: (() => void) | null = null;
     let alive = true;
+    // ws kennt die Grenze nur je Server; bis zur Anmeldung gilt für diese Verbindung die kleine
+    const receiver = (ws as unknown as { _receiver: { _maxPayload: number } })._receiver;
+    receiver._maxPayload = HELLO_FRAME;
+    let waiting = true;
+    const arrived = () => {
+      if (waiting) this.#waiting--;
+      waiting = false;
+    };
+    this.#waiting++;
     const timeout = setTimeout(() => {
       if (!connection) ws.close(4001, 'nicht angemeldet');
     }, AUTH_TIMEOUT);
@@ -169,6 +186,8 @@ export class Api {
         throw new Error('Dieses Gerät ist nicht gekoppelt');
       }
       clearTimeout(timeout);
+      arrived();
+      receiver._maxPayload = MAX_FRAME;
       connection = {
         deviceId: device.id,
         name: device.name,
@@ -181,7 +200,9 @@ export class Api {
       this.#app.db.touchDevice(device.id);
       this.#register(peer, connection);
       leave = this.#app.hub.add(connection);
-      return { deviceId: device.id, name: device.name, kind: device.kind, protocol: PROTOCOL_VERSION, avatar: this.#app.config.value.avatar };
+      const { avatar, publicUrl } = this.#app.config.value;
+      // home: die feste Adresse; Geräte, die noch über das Heimnetz verbunden sind, ziehen dorthin um
+      return { deviceId: device.id, name: device.name, kind: device.kind, protocol: PROTOCOL_VERSION, avatar, home: publicUrl?.replace(/\/+$/, '') || null };
     });
 
     ws.on('pong', () => (alive = true));
@@ -194,6 +215,7 @@ export class Api {
       peer.receive(data.toString());
     });
     ws.on('close', () => {
+      arrived();
       clearTimeout(timeout);
       clearInterval(ping);
       if (connection) this.#app.db.touchDevice(connection.deviceId);

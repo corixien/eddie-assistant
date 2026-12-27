@@ -72,6 +72,10 @@ public final class EddieService extends Service implements EddieLink.Listener {
             return EddiePhone.perform(getApplicationContext(), params);
         };
         link.listen(this);
+        link.moved = home -> {
+            EddiePrefs.save(this, home, EddiePrefs.token(this));
+            connect();
+        };
 
         phoneEvents = new BroadcastReceiver() {
             @Override
@@ -144,6 +148,7 @@ public final class EddieService extends Service implements EddieLink.Listener {
     @Override
     public void onDestroy() {
         running = null;
+        EddieLink.get().moved = null;
         EddieLink.get().unlisten(this);
         EddieLink.get().stop();
         EddieEdge.remove();

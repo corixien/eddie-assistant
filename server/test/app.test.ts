@@ -24,6 +24,26 @@ test('Koppeln: Code gilt einmal, falsche Codes und Browser-Seiten werden abgewie
   await assert.rejects(stranger.peer.request('hello', { token: 'x'.repeat(40) }), /nicht gekoppelt/);
 });
 
+test('Ohne Anmeldung: nur kleine Nachrichten und wenige wartende Verbindungen', async () => {
+  const { app, port } = await startApp({ runner: new FakeRunner() });
+  const greedy = await open(port);
+  const closed = new Promise<number>((done) => greedy.ws.on('close', done));
+  greedy.ws.send('x'.repeat(100_000));
+  assert.ok([1006, 1009].includes(await closed), 'sofort getrennt, nicht erst nach der Anmeldefrist (4001)');
+  const waiting = [];
+  for (let i = 0; i < 20; i++) waiting.push(await open(port));
+  await assert.rejects(open(port), /503/);
+  for (const c of waiting) c.close();
+  // angemeldet darf ein Gerät große Nachrichten schicken, und es erfährt die feste Adresse
+  app.config.update({ publicUrl: 'https://eddie.example.ts.net/' });
+  const pc = await pair(app, port, 'pc');
+  await pc.peer.request('brain.write', { path: 'gross.md', content: 'y'.repeat(100_000) });
+  const again = await open(port);
+  const hello = await again.peer.request('hello', { token: pc.token });
+  assert.equal(hello.home, 'https://eddie.example.ts.net');
+  again.close();
+});
+
 test('Chat: Nachricht wird beantwortet, gespeichert und an alle Geräte geschickt', async () => {
   const runner = new FakeRunner(async (request) => {
     request.onEvent?.({ type: 'delta', text: 'Hal' });

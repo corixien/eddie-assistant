@@ -73,6 +73,13 @@ body[data-view="approve"] { overflow: hidden; background: var(--ob-bg-canvas); }
 .seg button:active { transform: scale(0.97); }
 .banner { display: flex; align-items: center; justify-content: space-between; gap: var(--ob-2); margin: var(--ob-2) var(--ob-3) 0; padding: var(--ob-2) var(--ob-3); border-radius: var(--ob-r-md); background: var(--ob-warning-soft); color: var(--ob-warning); font-size: var(--ob-text-sm); }
 .banner.quiet { justify-content: flex-start; background: var(--ob-bg-surface); color: var(--ob-text-muted); }
+.local-bar { display: flex; align-items: center; gap: var(--ob-1); padding: var(--ob-1) var(--ob-2) 0; }
+.local-bar .grow { flex: 1; }
+.local-history { position: fixed; inset: auto; margin: 0; width: min(320px, calc(100vw - 24px)); max-height: 60vh; overflow: auto; }
+.local-entry { display: flex; align-items: center; gap: 2px; }
+.local-entry .ob-menu-item { flex: 1; min-width: 0; display: flex; gap: var(--ob-2); text-align: left; }
+.local-entry .ob-menu-item .grow { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.chat-who { display: flex; justify-content: center; padding: var(--ob-2) 0 0; }
 @keyframes rise { from { opacity: 0; translate: 0 6px; filter: blur(2px); } }
 
 /* ---------- Chat ---------- */

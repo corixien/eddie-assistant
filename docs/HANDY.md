@@ -6,8 +6,8 @@ auf arm64-Geräten und hat zwei Seiten:
 - **Eddie** (der erste Bildschirm): der Chat mit deinem Server, seine Anrufe und Rückfragen.
 - **Lokal Claude**: Claude Code direkt auf dem Handy (in einem kleinen Linux in der App, auf Buddys Motor), als
   schlichter Chat: Nachrichten und Schritte, Rückfragen zum Erlauben, Stoppen, Verlauf und „Neu“. Beim ersten Mal
-  führt eine Karte durch Einrichten (etwa 230 MB) und Anmelden. Er weiß nichts von Eddies Gedächtnis. Buddys übrige
-  Oberfläche ist nicht mehr erreichbar.
+  führt eine Karte durch Einrichten (etwa 230 MB) und Anmelden. Er weiß nichts von Eddies Gedächtnis. Der Knopf oben
+  gibt den Chat als neuen an die Claude-App weiter. Buddys übrige Oberfläche ist nicht mehr erreichbar.
 
 Alles, was die PC-App kann, steht in der Leiste unten: **Chat, Heute, Gehirn, Remote** (Remote Control: Bildschirm und
 Befehlszeile) und **Mehr** (Browser, Quellen, Einstellungen mit Geräten und Erweiterungen, Protokoll, Dieses Handy,
@@ -34,6 +34,10 @@ die installierte App nur noch löschen und neu installieren, nicht mehr aktualis
 Von unterwegs erreicht das Handy den Server nur über eine Adresse, die von außen gilt, siehe
 [SERVER.md](SERVER.md) (Tailscale Funnel). Im Heimnetz reicht die Adresse des Rechners, zum Beispiel
 `192.168.1.20:4517`; dafür muss der Server im Netz lauschen (PC-App: Einstellungen).
+
+**Zieht der Server um** (anderes Netz, anderer Rechner), bleibt die Kopplung: unter „Dieses Handy“ nur die Adresse
+ändern und auf **Verbinden** tippen. Ist am Server eine öffentliche Adresse eingetragen, wechselt das Handy beim
+nächsten Verbinden von selbst dorthin.
 
 ## Berechtigungen
 

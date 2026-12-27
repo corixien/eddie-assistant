@@ -43,6 +43,11 @@ Der Abnahmetest dazu ist `server/test/keeper.test.ts`.
 - Koppeln geht nur mit einem Einmal-Code (10 Minuten). Der Server speichert von jedem Gerät nur die Prüfsumme des Tokens.
 - Entfernst du ein Gerät, ist seine Verbindung sofort weg.
 - Von außen erreichst du den Server über Tailscale (HTTPS). Ohne eine eingetragene öffentliche Adresse hört er nur auf dem Rechner selbst.
+- Wer nicht angemeldet ist, darf nur kurze Nachrichten schicken, und nur 20 solche Verbindungen warten gleichzeitig.
+- Das Handy zieht nur auf eine verschlüsselte Adresse um, die der angemeldete Server selbst nennt, und erst, wenn er
+  dort geantwortet hat. Ein Kopplungslink kann den vorhandenen Schlüssel nie an eine andere Adresse schicken.
+- „Lokal Claude“ am PC liest im Netz nur. Den PC bedient er erst, wenn du das für das Gespräch einschaltest; dann
+  fragt er vor jeder Änderung und kann in der Zeit keine fremden Seiten öffnen.
 - Befehlszeile und Bildschirm-Fernsteuerung des Servers lassen sich in den Einstellungen oder mit `allowTerminal: false`
   abschalten.
 - Den Bildschirm fernsteuern können nur gekoppelte Geräte, Claude selbst hat dafür kein Werkzeug. Ein PC macht nur mit,

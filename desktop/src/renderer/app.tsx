@@ -6,6 +6,7 @@ import { Approvals, Composer, Eddie, Empty, Icon, IconButton, Messages } from '.
 import { Brain } from './brain.tsx';
 import { BrowserView } from './browser.tsx';
 import { Logs, Settings } from './admin.tsx';
+import { LocalChat, useWho, WhoSwitch } from './local.tsx';
 import { Sources } from './sources.tsx';
 import { RemoteView } from './screen.tsx';
 import { nextHour, WhenPicker } from './select.tsx';
@@ -325,12 +326,27 @@ function CallRow({ call: c, done }: { call: Today['calls'][number]; done(): void
 function ChatView() {
   const chat = useChat();
   const approvals = useApprovals();
+  const [who, setWho] = useWho();
+  useEvent('attach', () => setWho('eddie'));
+  // „Lokal Claude“ gibt es nur am PC; am Handy hat die App ihren eigenen
+  const local = who === 'local' && !onPhone();
   return (
     <div className="chat-view">
-      <Messages {...chat} empty={<Empty title="Was steht an?" examples={['Was ist heute wichtig?', 'Lerne mich kennen: stell mir Fragen', 'Was weißt du über mich?']} onExample={(t) => void chat.send(t)} />} />
-      <Approvals list={approvals} />
-      {chat.error && <p className="note danger">{chat.error}</p>}
-      <Composer onSend={chat.send} onStop={chat.stop} busy={chat.busy} autoFocus attach />
+      {!onPhone() && (
+        <div className="chat-who">
+          <WhoSwitch who={who} onChange={setWho} />
+        </div>
+      )}
+      {local ? (
+        <LocalChat />
+      ) : (
+        <>
+          <Messages {...chat} empty={<Empty title="Was steht an?" examples={['Was ist heute wichtig?', 'Lerne mich kennen: stell mir Fragen', 'Was weißt du über mich?']} onExample={(t) => void chat.send(t)} />} />
+          <Approvals list={approvals.filter((a) => !a.local)} />
+          {chat.error && <p className="note danger">{chat.error}</p>}
+          <Composer onSend={chat.send} onStop={chat.stop} busy={chat.busy} autoFocus attach />
+        </>
+      )}
     </div>
   );
 }

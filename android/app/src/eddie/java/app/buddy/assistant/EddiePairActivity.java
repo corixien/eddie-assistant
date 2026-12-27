@@ -28,6 +28,8 @@ import java.nio.charset.StandardCharsets;
 /** The server: address and pairing code (or an eddie://pair link / QR), and what Eddie may do on this phone. */
 public final class EddiePairActivity extends Activity {
     private EditText address, code;
+    /** An address a link filled in is never given the key this phone already has: that needs a fresh code. */
+    private String fromLink;
     private TextView result;
     private LinearLayout permissions;
 
@@ -46,7 +48,9 @@ public final class EddiePairActivity extends Activity {
         body.addView(figure, new LinearLayout.LayoutParams(Ui.dp(this, 72), Ui.dp(this, 72)));
         TextView title = Ui.title(this, "Mit deinem Eddie verbinden", 24);
         body.addView(title, EddieViews.margins(this, Ui.full(), 0, 16, 0, 0));
-        body.addView(Ui.text(this, "Am PC in Eddie: Server → Gerät koppeln. Dann den QR-Code mit der Kamera scannen oder Adresse und Code hier eintippen.", 14, Ui.MUTED),
+        body.addView(Ui.text(this, EddiePrefs.paired(this)
+                        ? "Zieht dein Server um, ändere nur die Adresse und tippe auf Verbinden. Ein neuer Code ist dafür nicht nötig."
+                        : "Am PC in Eddie: Server → Gerät koppeln. Dann den QR-Code mit der Kamera scannen oder Adresse und Code hier eintippen.", 14, Ui.MUTED),
                 EddieViews.margins(this, Ui.full(), 0, 6, 0, 16));
 
         address = field("Serveradresse, z. B. https://name.tailnet.ts.net", InputType.TYPE_TEXT_VARIATION_URI);
@@ -90,7 +94,10 @@ public final class EddiePairActivity extends Activity {
         Uri uri = intent.getData();
         if (!EddieChatActivity.isPairLink(uri)) return;
         String url = uri.getQueryParameter("url"), pairing = uri.getQueryParameter("code");
-        if (url != null) address.setText(url);
+        if (url != null) {
+            address.setText(url);
+            fromLink = normalize(url);
+        }
         if (pairing != null) code.setText(pairing);
         result.setText("Prüfe die Adresse und tippe auf Verbinden.");
     }
@@ -107,8 +114,30 @@ public final class EddiePairActivity extends Activity {
         return url;
     }
 
+    /** Same server, new address: the key stays. */
+    private void move(String url) {
+        address.setText(url);
+        result.setText("Verbinde …");
+        String key = EddiePrefs.token(this);
+        new Thread(() -> {
+            String refused = EddieLink.refusal(url, key);
+            runOnUiThread(() -> {
+                result.setText(refused == null ? "Verbunden." : refused);
+                if (refused != null) return;
+                EddiePrefs.save(this, url, key);
+                EddieLink.get().stop();
+                EddieService.start(this);
+                permissions();
+            });
+        }, "eddie-move").start();
+    }
+
     private void pair() {
         String url = normalize(address.getText().toString()), pairing = code.getText().toString().trim();
+        if (!url.isEmpty() && pairing.isEmpty() && EddiePrefs.paired(this) && !url.equals(fromLink)) {
+            move(url);
+            return;
+        }
         if (url.isEmpty() || pairing.isEmpty()) {
             result.setText("Adresse und Code fehlen noch.");
             return;
