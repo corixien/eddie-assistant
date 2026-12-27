@@ -9,6 +9,8 @@ import { Chat } from './chat.ts';
 import { Config, paths } from './config.ts';
 import { Db } from './db.ts';
 import { Extensions } from './extensions/index.ts';
+import { Connector } from './services/connector.ts';
+import { Services } from './services/index.ts';
 import { Hub } from './hub.ts';
 import { Jobs } from './jobs.ts';
 import { KeeperClient } from './keeper/client.ts';
@@ -68,7 +70,8 @@ export function createApp(options: AppOptions = {}) {
     status: () => jobs.watcherStatus(),
     changed: () => (hub.broadcast('changed', { what: 'settings' }), changed('today')),
   });
-  const deps = { config, db, brain, calls, hub, approvals, keeper, signal, notify, changed, runner, extensions };
+  const services = new Services({ db, config, hub, extensions, connector: new Connector(runner, config), changed: (what) => hub.broadcast('changed', { what }) });
+  const deps = { config, db, brain, calls, hub, approvals, keeper, signal, notify, changed, runner, extensions, services };
   const chat = new Chat({ ...deps, sources });
   const uploads = new Uploads(config.paths.work);
   const jobs = new Jobs({ ...deps, chat, watch: options.watch, uploads });
@@ -119,6 +122,7 @@ export function createApp(options: AppOptions = {}) {
     keeper,
     signal,
     extensions,
+    services,
     terminals,
     screen,
     uploads,
@@ -160,6 +164,7 @@ export function createApp(options: AppOptions = {}) {
       chat.stop();
       approvals.cancelAll();
       terminals.killAll();
+      extensions.close();
       await chat.idle();
       await jobs.settled();
       await app.api.close();

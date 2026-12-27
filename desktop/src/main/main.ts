@@ -583,7 +583,7 @@ const actions: Record<string, Action> = {
   quit: () => app.quit(),
 };
 
-const SLOW: Record<string, number> = { 'briefing.now': 180_000, 'watchers.run': 180_000, 'backup.now': 300_000, 'browser.open': 90_000, 'vault.init': 60_000, 'ext.catalog': 90_000, 'mcp.add': 180_000, 'mcp.test': 180_000, 'mcp.login': 90_000, 'skills.add': 180_000, 'plugins.preview': 180_000, 'plugins.add': 300_000 };
+const SLOW: Record<string, number> = { 'briefing.now': 180_000, 'watchers.run': 180_000, 'backup.now': 300_000, 'browser.open': 90_000, 'vault.init': 60_000, 'ext.catalog': 90_000, 'mcp.add': 180_000, 'mcp.test': 180_000, 'mcp.login': 90_000, 'skills.add': 180_000, 'plugins.preview': 180_000, 'plugins.add': 300_000, 'services.mail': 180_000, 'services.mail.read': 180_000, 'services.timetable': 180_000, 'services.school': 150_000, 'services.calendar': 150_000, 'services.tasks': 150_000 };
 
 const ours = (event: IpcMainInvokeEvent) => !!event.senderFrame?.url.startsWith(page);
 

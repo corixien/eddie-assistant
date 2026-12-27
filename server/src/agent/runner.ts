@@ -16,6 +16,8 @@ export interface RunRequest {
   maxTurns?: number;
   /** false für Einmal-Läufe, die nie fortgesetzt werden */
   persist?: boolean;
+  /** auch die Verbindungen aus dem Claude-Konto laden (z. B. Gmail) */
+  connectors?: boolean;
   /** Bilder zur Nachricht (z. B. Bildschirmfoto vom Handy), base64 */
   images?: { data: string; mediaType: string }[];
 }
@@ -97,7 +99,7 @@ export class ClaudeRunner implements Runner {
       cwd: request.cwd,
       tools: request.builtin,
       mcpServers: request.mcpServers,
-      strictMcpConfig: true,
+      strictMcpConfig: !request.connectors,
       settingSources: [],
       permissionMode: 'default',
       includePartialMessages: true,

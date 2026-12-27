@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A calendar sheet with two rings and three days, drawn to match the Material Symbols icons. viewBox="0 -960 960 960" -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="960" android:viewportHeight="960">
+    <group android:translateY="960">
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+            android:pathData="M200-800L280-800L280-880L350-880L350-800L610-800L610-880L680-880L680-800L760-800Q840-800 840-720L840-160Q840-80 760-80L200-80Q120-80 120-160L120-720Q120-800 200-800ZM190-560L190-160Q190-150 200-150L760-150Q770-150 770-160L770-560ZM250-460L350-460L350-360L250-360ZM430-460L530-460L530-360L430-360ZM610-460L710-460L710-360L610-360Z" />
+    </group>
+</vector>

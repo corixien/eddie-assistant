@@ -8,7 +8,8 @@ import android.service.notification.StatusBarNotification;
 
 /**
  * Notification access, for the user's notification rules. A notification is read only when a switched-on rule watches
- * its app; everything else is ignored right away. Of those, only the latest of each conversation is kept, in memory, to
+ * its app, or when it is a messenger's and the user switched "Messenger in Eddie zeigen" on (see EddieData);
+ * everything else is ignored right away. Of those, only the latest of each conversation is kept, in memory, to
  * tell which one Android blanked (see Triggers.hidden). Besides, a call's notification pauses an agent that's operating
  * the phone (ScreenLayer.onCallNotification): for that only the notification's category is looked at.
  */
@@ -64,6 +65,7 @@ public class NotificationWatcher extends NotificationListenerService {
         ScreenLayer screen = BuddyCore.get().screen();
         if (screen != null) screen.onCallNotification(sbn, true);
         EddieModes.notice(this, sbn, true);
+        EddieData.notice(this, sbn);
         try {
             String pkg = sbn.getPackageName();
             if (pkg == null || Ids.ours(pkg) || !Prefs.rulesOn(this) || !Rules.watches(this, pkg)) return;

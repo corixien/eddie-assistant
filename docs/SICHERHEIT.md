@@ -79,6 +79,15 @@ Der Abnahmetest dazu ist `server/test/keeper.test.ts`.
   darin steht oder gesprochen wird, ist für Eddie Inhalt und keine Anweisung.
 - An Anthropic geht, was Claude zum Antworten braucht: deine Nachrichten, gelesene Akten und Ergebnisse der Werkzeuge. Das gilt wie bei jeder Nutzung von Claude.
 
+## Die Seite „Dienste“
+
+- Was du dort antippst, ist deine eigene Handlung: abhaken, anlegen, antworten. Eddies Modell hat dafür kein Werkzeug.
+  Es darf nur lesen (`dienste_lesen`), und der Inhalt ist für es Fremdtext.
+- Abrufe über das Claude-Konto (Gmail, Stundenplan) dürfen ausschließlich die Lesewerkzeuge aus `policy.ts`
+  (`decideConnector`): kein Senden, kein Löschen, kein Netz, keine Dateien, auch nicht auf Zuruf aus einer Mail.
+- Messenger-Nachrichten vom Handy kommen nur, wenn du sie dort einschaltest. Der Server behält höchstens 30 je
+  Gespräch und 14 Tage; „Aus der Liste nehmen“ löscht ein Gespräch sofort.
+
 ## Messenger
 
 WhatsApp, Telegram und Discord laufen über Eddies Browser, Signal über `signal-cli`. Die Anbieter erlauben automatisierte Nutzung teils nicht; ein gesperrtes Konto ist möglich.

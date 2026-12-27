@@ -334,6 +334,27 @@ export class Api {
         db.addLog('einstellung', `${connection.name} hinterlegte ein Passwort für die Quelle ${id}`);
         return file;
       },
+      // Die Seite „Dienste“
+      'services.state': () => app.services.state(),
+      'services.calendar': (p) => app.services.calendar(Number(p.days) || 14),
+      'services.tasks': () => app.services.tasks(),
+      'services.task.done': (p) => app.services.taskDone(String(p.id), p.done === true),
+      'services.task.point': (p) => app.services.taskPoint(String(p.id), String(p.point), p.done === true),
+      'services.task.add': (p) => app.services.taskAdd(String(p.title ?? ''), p.due ? String(p.due) : null),
+      'services.mail': (p) => app.services.mail(p.account === 'gmail' ? 'gmail' : 'school', p.refresh === true),
+      'services.mail.read': (p) => app.services.mailRead(p.account === 'gmail' ? 'gmail' : 'school', String(p.id)),
+      'services.school': (p) => app.services.school(String(p.klasse ?? '')),
+      'services.timetable': (p) => app.services.timetable(p.refresh === true, typeof p.sheet === 'string' ? p.sheet : undefined),
+      'services.messages': () => app.services.messages(),
+      'services.reply': async (p) => {
+        await app.services.reply(String(p.id), String(p.text ?? ''));
+        db.addLog('nachricht', `${connection.name} antwortete über ${String(p.id).split('|')[0]}`);
+      },
+      'services.forget': (p) => app.services.forget(String(p.id)),
+      'messages.push': (p) => {
+        phoneOnly();
+        app.services.push(p);
+      },
       // Erweiterungen: Verbindungen (MCP), Skills, Plugins
       'ext.installed': () => app.extensions.installed(),
       'ext.catalog': (p) => app.extensions.catalog(p.kind, String(p.query ?? '')),

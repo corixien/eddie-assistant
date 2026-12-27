@@ -48,8 +48,8 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
     private String loadedFrom = "";
 
     private static final String CHAT = "chat";
-    private static final String[][] TABS = {{CHAT, "Chat"}, {"today", "Heute"}, {"brain", "Gehirn"}, {"remote", "Remote"}, {"more", "Mehr"}};
-    private static final int[] TAB_ICONS = {R.drawable.ms_forum, R.drawable.ms_schedule, R.drawable.ms_memory, R.drawable.ms_devices, R.drawable.ic_eddie_grid};
+    private static final String[][] TABS = {{CHAT, "Chat"}, {"today", "Heute"}, {"services", "Dienste"}, {"brain", "Gehirn"}, {"remote", "Remote"}, {"more", "Mehr"}};
+    private static final int[] TAB_ICONS = {R.drawable.ms_forum, R.drawable.ms_schedule, R.drawable.ms_calendar, R.drawable.ms_memory, R.drawable.ms_devices, R.drawable.ic_eddie_grid};
     private final ImageView[] tabIcons = new ImageView[TABS.length];
     private final TextView[] tabLabels = new TextView[TABS.length];
     private FrameLayout pages;

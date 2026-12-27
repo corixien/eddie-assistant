@@ -217,6 +217,23 @@ function decideExternal(tool: string, input: Record<string, unknown>, ctx: Polic
   return { kind: 'ask', title: `${server}: ${name} ausführen?`, detail: JSON.stringify(input, null, 2).slice(0, 1500), remember: `mcp:${server}:${name}` };
 }
 
+/* ---------- Datenabruf für die Seiten ---------- */
+
+const CONNECTOR_READS = {
+  gmail: /^mcp__claude_ai_Gmail__(search_threads|get_thread|list_labels)$/,
+  sheets: /^mcp__claude_ai_Google_Sheets__(get_spreadsheet|get_values)$/,
+};
+export type ReadingConnector = keyof typeof CONNECTOR_READS;
+
+/**
+ * Läufe, die nur Daten für eine Seite holen (Gmail, Stundenplan): genau diese Lesewerkzeuge, sonst nichts.
+ * Kein Schreiben, kein Senden, kein Netz, keine Dateien, auch nicht mit Rückfrage.
+ */
+export function decideConnector(connector: ReadingConnector, tool: string): Decision {
+  if (tool === 'ToolSearch' || CONNECTOR_READS[connector].test(tool)) return { kind: 'allow' };
+  return { kind: 'deny', reason: 'Hier wird nur gelesen.' };
+}
+
 export function decide(tool: string, input: Record<string, unknown>, ctx: PolicyContext): Decision {
   // Eddies eigene Werkzeuge fragen selbst nach, wo sie den Zusammenhang kennen
   if (tool.startsWith('mcp__eddie__')) return { kind: 'allow' };

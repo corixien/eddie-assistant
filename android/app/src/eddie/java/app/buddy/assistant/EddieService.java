@@ -68,6 +68,7 @@ public final class EddieService extends Service implements EddieLink.Listener {
         }
         EddieLink link = EddieLink.get();
         link.handler = (method, params) -> {
+            if ("phone.data".equals(method)) return EddieData.perform(getApplicationContext(), params);
             if (!"phone.do".equals(method)) throw new IllegalStateException("Unbekannte Anfrage");
             return EddiePhone.perform(getApplicationContext(), params);
         };
@@ -135,7 +136,7 @@ public final class EddieService extends Service implements EddieLink.Listener {
             return;
         }
         control = EddiePhone.available();
-        EddieLink.get().start(EddiePrefs.url(this), EddiePrefs.token(this), control ? new String[]{"control"} : new String[0]);
+        EddieLink.get().start(EddiePrefs.url(this), EddiePrefs.token(this), control ? new String[]{"data", "control"} : new String[]{"data"});
     }
 
     private void tickLater() {
@@ -223,6 +224,7 @@ public final class EddieService extends Service implements EddieLink.Listener {
         getSystemService(NotificationManager.class).notify(ID_STATUS, status());
         if (state == EddieLink.ONLINE) {
             sendPhoneState();
+            EddieData.sync(getApplicationContext());
             EddieLink.get().call("today.get", null, (result, error) -> {
                 if (!(result instanceof JSONObject)) return;
                 org.json.JSONArray approvals = ((JSONObject) result).optJSONArray("approvals");

@@ -237,8 +237,9 @@ final class EddieLink {
                 settle(id, null, "Keine Verbindung zum Server");
             }
         });
-        // Verbindungen prüfen, Skills und Plugins laden dauern länger
-        boolean slow = method.startsWith("mcp.") || method.startsWith("skills.") || method.startsWith("plugins.") || method.equals("ext.catalog");
+        // Verbindungen prüfen, Skills und Plugins laden und Abrufe der Dienste dauern länger
+        boolean slow = method.startsWith("mcp.") || method.startsWith("skills.") || method.startsWith("plugins.") || method.equals("ext.catalog")
+                || method.startsWith("services.");
         main.postDelayed(() -> settle(id, null, "Der Server antwortet nicht"), slow ? 300_000 : 60_000);
     }
 

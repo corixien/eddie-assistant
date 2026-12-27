@@ -53,6 +53,11 @@ Die App fragt nichts von selbst. Unter den Einstellungen (Regler oben rechts) st
 | Zugriff auf Benachrichtigungen | Modi erkennen (freiwillig) |
 | Bedienungshilfe | „Ausschnitt“ und dass Eddie das Handy bedient |
 | Standort | nur wenn Eddie danach fragt |
+| Kalender | Google- und Samsung-Kalender auf der Seite „Dienste“ (freiwillig) |
+
+Unter **Dieses Handy → Dienste** schaltest du außerdem „Messenger in Eddie zeigen“ ein. Ab Werk ist es aus. Dann geht
+das, was Benachrichtigungen von WhatsApp, Signal, Telegram, Discord und Teams zeigen, an deinen Server, und eine
+Antwort aus der App läuft über das Antwortfeld der Benachrichtigung. Alte Verläufe gibt es so nicht.
 
 ## Eddie am Displayrand
 

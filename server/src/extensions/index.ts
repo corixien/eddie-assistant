@@ -178,6 +178,7 @@ export class Extensions {
 
   remove(name: string): boolean {
     if (!this.#servers[name]) return false;
+    this.#drop(name);
     this.#put(name, null);
     this.#oauth(name).forget();
     this.#status.delete(name);
@@ -190,14 +191,8 @@ export class Extensions {
     if (!server) throw new Error(`Die Verbindung „${name}“ gibt es nicht`);
     const client = new Client({ name: 'eddie', version: '0.1.0' });
     try {
-      let transport;
-      if (server.type === 'http') {
-        const token = await this.#bearer(name, server.url);
-        transport = new StreamableHTTPClientTransport(new URL(server.url), { requestInit: { headers: { ...server.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) } } });
-      } else {
-        transport = new StdioClientTransport({ command: server.command, args: server.args, cwd: server.cwd, env: { ...spawnEnv(), ...server.env }, stderr: 'ignore' });
-      }
-      await client.connect(transport, { timeout: 120_000 });
+      const token = server.type === 'http' ? await this.#bearer(name, server.url) : null;
+      await client.connect(this.#transport(server, token), { timeout: 120_000 });
       const { tools } = await client.listTools(undefined, { timeout: 60_000 });
       this.#status.set(name, { state: 'ready', detail: '', tools: tools.length });
     } catch (error) {
@@ -208,6 +203,87 @@ export class Extensions {
       await client.close().catch(() => {});
     }
     return this.#info(name);
+  }
+
+  /* ---------- Direkt aufrufen ---------- */
+
+  /** Offene Verbindungen für die Seiten der Apps; nach fünf Minuten Ruhe wieder zu. */
+  #open = new Map<string, { client: Client; key: string; timer: ReturnType<typeof setTimeout> }>();
+
+  status(name: string): McpInfo | null {
+    return this.#servers[name] ? this.#info(name) : null;
+  }
+
+  /**
+   * Ein Werkzeug ohne das Modell aufrufen. Nur für Seiten, die der Mensch selbst bedient;
+   * die Werkzeuge des Modells laufen weiter durch die Freigaben in policy.ts.
+   */
+  async call(name: string, tool: string, args: Record<string, unknown> = {}): Promise<unknown> {
+    const client = await this.#connected(name);
+    let result;
+    try {
+      result = await client.callTool({ name: tool, arguments: args }, undefined, { timeout: 90_000 });
+    } catch (error) {
+      this.#drop(name);
+      const message = error instanceof Error ? error.message : String(error);
+      if (/\b401\b|unauthorized|invalid_token/i.test(message)) this.#status.set(name, { state: 'login', detail: '', tools: 0 });
+      throw new Error(message.replace(/\s+/g, ' ').slice(0, 300));
+    }
+    const text = ((result.content ?? []) as { type: string; text?: string }[]).map((c) => (c.type === 'text' ? (c.text ?? '') : '')).join('\n').trim();
+    if (result.isError) throw new Error(text.slice(0, 300) || 'Das hat nicht geklappt');
+    const structured = result.structuredContent as Record<string, unknown> | undefined;
+    // FastMCP packt Listen in { result: [...] }
+    if (structured) return Object.keys(structured).length === 1 && 'result' in structured ? structured.result : structured;
+    try {
+      return JSON.parse(text);
+    } catch {
+      return text;
+    }
+  }
+
+  async #connected(name: string): Promise<Client> {
+    const server = this.#servers[name];
+    if (!server) throw new Error(`Die Verbindung „${name}“ gibt es nicht`);
+    const token = server.type === 'http' ? await this.#bearer(name, server.url) : null;
+    const key = JSON.stringify([server, token]);
+    const known = this.#open.get(name);
+    if (known?.key === key) {
+      known.timer.refresh();
+      return known.client;
+    }
+    this.#drop(name);
+    const client = new Client({ name: 'eddie', version: '0.1.0' });
+    try {
+      await client.connect(this.#transport(server, token), { timeout: 120_000 });
+    } catch (error) {
+      await client.close().catch(() => {});
+      await this.test(name);
+      if (this.#status.get(name)?.state === 'login') throw new Error('Diese Verbindung braucht eine Anmeldung');
+      throw new Error(this.#status.get(name)?.detail || (error instanceof Error ? error.message : 'Nicht erreichbar'));
+    }
+    const timer = setTimeout(() => this.#drop(name), 5 * 60_000);
+    timer.unref?.();
+    this.#open.set(name, { client, key, timer });
+    this.#status.set(name, { state: 'ready', detail: '', tools: this.#status.get(name)?.tools ?? 0 });
+    return client;
+  }
+
+  #drop(name: string): void {
+    const entry = this.#open.get(name);
+    if (!entry) return;
+    this.#open.delete(name);
+    clearTimeout(entry.timer);
+    void entry.client.close().catch(() => {});
+  }
+
+  close(): void {
+    for (const name of [...this.#open.keys()]) this.#drop(name);
+  }
+
+  #transport(server: McpServerSetting, token: string | null) {
+    return server.type === 'http'
+      ? new StreamableHTTPClientTransport(new URL(server.url), { requestInit: { headers: { ...server.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) } } })
+      : new StdioClientTransport({ command: server.command, args: server.args, cwd: server.cwd, env: { ...spawnEnv(), ...server.env }, stderr: 'ignore' });
   }
 
   /* ---------- Anmeldung ---------- */

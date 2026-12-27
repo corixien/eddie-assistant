@@ -106,6 +106,13 @@ try {
   await main.getByRole('tab', { name: 'Eddie' }).click();
   step('Chat in der App auf Lokal Claude umschaltbar');
 
+  await nav('Dienste');
+  await main.getByText('Website-MCP verbinden').waitFor();
+  await main.screenshot({ path: join(out, '02c-dienste.png') });
+  await main.getByRole('tab', { name: 'Nachrichten' }).click();
+  await main.getByText('Noch keine Nachrichten').waitFor();
+  step('Dienste: ohne Verbindung steht da, was fehlt');
+
   await nav('Gehirn');
   await main.getByPlaceholder('Suchen oder neue Akte').fill('Testakte');
   await main.getByRole('button', { name: 'Neue Akte mit diesem Namen' }).click();

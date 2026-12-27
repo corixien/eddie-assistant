@@ -7,6 +7,7 @@ import { Brain } from './brain.tsx';
 import { BrowserView } from './browser.tsx';
 import { Logs, Settings } from './admin.tsx';
 import { LocalChat, useWho, WhoSwitch } from './local.tsx';
+import { Services } from './services.tsx';
 import { Sources } from './sources.tsx';
 import { RemoteView } from './screen.tsx';
 import { nextHour, WhenPicker } from './select.tsx';
@@ -14,6 +15,7 @@ import { nextHour, WhenPicker } from './select.tsx';
 const VIEWS = [
   ['today', 'today', 'Heute'],
   ['chat', 'chat', 'Chat'],
+  ['services', 'calendar', 'Dienste'],
   ['brain', 'brain', 'Gehirn'],
   ['browser', 'globe', 'Browser'],
   ['sources', 'bell', 'Quellen'],
@@ -71,6 +73,7 @@ export function App() {
           {view === 'more' && <More open={setView} />}
           {view === 'today' && <TodayView goChat={() => (onPhone() ? void app('native.chat') : setView('chat'))} />}
           {view === 'chat' && <ChatView />}
+          {view === 'services' && <Services />}
           {view === 'brain' && <Brain />}
           {view === 'browser' && <BrowserView />}
           {view === 'sources' && <Sources />}

@@ -110,6 +110,16 @@ Verbindung eine Anmeldung, öffnet sich die Seite in Eddies Browser auf dem Serv
 `http://localhost:<port>/oauth/callback`, also ohne öffentliche Adresse. Verbindungen, die ein Programm starten,
 brauchen `npx` bzw. `uvx` auf dem Server.
 
+## Die Seite „Dienste“
+
+Kalender, Aufgaben, Post, Schule und Nachrichten stehen in beiden Apps an einem Ort.
+
+- **Website-MCP** (Dayloop, Schulmail, Vertretungsplan, Moodle, Navigium): am PC auf der Seite „Dienste“ die Adresse
+  eintragen und anmelden. Die Seiten rufen ihn direkt auf, das verbraucht kein Claude-Kontingent.
+- **Gmail und Stundenplan (Google Sheets)** laufen über die Verbindungen deines Claude-Kontos. Dafür muss Claude auf dem
+  Server mit diesen Rechten angemeldet sein (`claude`, dann `/login`). Jeder Abruf ist ein kurzer Claude-Lauf.
+- **Kalender vom Handy** und **Messenger** liefert die Handy-App, siehe [HANDY.md](HANDY.md).
+
 ## Messenger verbinden
 
 WhatsApp, Telegram und Discord laufen in Eddies Browser auf dem Server, so wie du sie auf einem zweiten Rechner öffnen

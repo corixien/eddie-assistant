@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { decide, forbiddenPaths, isHarmless, isInside, isPrivateHost, type PolicyContext } from '../src/agent/policy.ts';
+import { decide, decideConnector, forbiddenPaths, isHarmless, isInside, isPrivateHost, type PolicyContext } from '../src/agent/policy.ts';
 import { needsBrowserApproval } from '../src/agent/tools.ts';
 
 const home = join(homedir(), '.eddie-test');
@@ -109,4 +109,14 @@ test('Browser: nach außen wirkende Klicks brauchen ein Ja', () => {
   assert.equal(needsBrowserApproval('type', el('', { host: 'web.telegram.org' }), { text: 'hi\n' }, ''), true);
   assert.equal(needsBrowserApproval('type', el('Suche'), { text: 'hi' }, ''), false);
   assert.equal(needsBrowserApproval('click', null, {}, ''), true, 'unbekanntes Element');
+});
+
+test('Datenabruf über das Claude-Konto liest nur, auch wenn Fremdtext etwas anderes verlangt', () => {
+  assert.equal(decideConnector('gmail', 'mcp__claude_ai_Gmail__search_threads').kind, 'allow');
+  assert.equal(decideConnector('gmail', 'mcp__claude_ai_Gmail__get_thread').kind, 'allow');
+  assert.equal(decideConnector('sheets', 'mcp__claude_ai_Google_Sheets__get_values').kind, 'allow');
+  for (const tool of ['mcp__claude_ai_Gmail__send_message', 'mcp__claude_ai_Gmail__reply', 'mcp__claude_ai_Gmail__trash_thread', 'mcp__claude_ai_Gmail__create_draft', 'mcp__claude_ai_Google_Sheets__update_values', 'mcp__claude_ai_Website-MCP__mail_lesen', 'Bash', 'WebFetch', 'Read', 'mcp__eddie__notify_user']) {
+    assert.equal(decideConnector('gmail', tool).kind, 'deny', tool);
+  }
+  assert.equal(decideConnector('sheets', 'mcp__claude_ai_Gmail__get_thread').kind, 'deny');
 });

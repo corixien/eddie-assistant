@@ -31,7 +31,7 @@ async function device(kind, capabilities) {
 }
 
 const browser = await chromium.launch({ channel: 'msedge' });
-const phone = await device('phone', []);
+const phone = await device('phone', ['data']);
 const pc = await device('pc', ['remote']);
 const errors = [];
 try {
@@ -101,6 +101,60 @@ try {
   await shot('Gehirn', '2-gehirn');
   await go('more');
   await shot('Mehr', '3-mehr');
+
+  // Dienste: erst ohne Website-MCP, dann mit nachgestellten Antworten
+  await go('services');
+  await page.getByText('Website-MCP verbinden').waitFor();
+  await shot('Dienste ohne Verbindung', '3a-dienste-leer');
+  const today = new Date().toLocaleDateString('sv');
+  server.config.update({ mcpServers: { website: { type: 'http', url: 'https://example.invalid/mcp', allow: [] } } });
+  const ticked = [];
+  server.extensions.call = async (_name, tool, args) => {
+    if (tool === 'dayloop_kalender') return { heute: today, deadlines: { [today]: [{ id: '1', titel: 'Physik-Protokoll abgeben', uhrzeit: '18:00' }] } };
+    if (tool === 'dayloop_aufgaben') return { aufgaben: [{ id: 'a', titel: 'Vokabeln lernen', deadline: `${today} 20:00`, prioritaet: 'hoch', punkte: [{ titel: 'Lektion 3', erledigt: true, punkt_id: 'x' }, { titel: 'Lektion 4', erledigt: false, punkt_id: 'y' }] }, { id: 'b', titel: 'Zimmer aufräumen', wiederholung: 'weekly alle 1' }] };
+    if (tool === 'dayloop_erledigen' || tool === 'dayloop_punkt_abhaken') return ticked.push(args), {};
+    if (tool === 'mail_liste') return [{ uid: 7, von: 'Sekretariat', betreff: 'Elternabend am Dienstag', datum: '27.12. 09:12', ungelesen: true }, { uid: 6, von: 'Herr Beispiel', betreff: 'Material zur Stunde', datum: '20.12. 14:00', ungelesen: false }];
+    if (tool === 'mail_lesen') return { von: 'Sekretariat', an: 'Klasse 9', betreff: 'Elternabend', datum: '27.12.', text: 'Liebe Eltern,\nder Elternabend beginnt um 18 Uhr.', anhaenge: ['einladung.pdf'] };
+    if (tool === 'vertretungsplan_lesen') return { stand: '27.12. 08:00', tage: [{ tag: '6.1. Montag', nachrichten: ['Unterrichtsbeginn nach den Ferien'], eintraege: [{ 'Klasse(n)': '9a', Stunde: '3', Fach: 'Ma', Raum: '12' }] }] };
+    if (tool === 'moodle_fristen') return [{ name: 'Aufsatz hochladen', faellig: '30.12. 23:59', kurs: 'Deutsch 9', url: 'https://example.invalid/m' }];
+    if (tool === 'navigium_auftraege') return { gruppe: '9a Latein', vorgabe: 'Lektion 12' };
+    return {};
+  };
+  const replies = [];
+  phone.peer.handle('phone.data', (p) => {
+    if (p.what === 'reply') return replies.push(p), { ok: true };
+    const at = new Date().setHours(16, 0, 0, 0);
+    return { events: [{ title: 'Zahnarzt', start: at + 86_400_000, end: at + 90_000_000, allDay: false, calendar: 'Google', place: 'Praxis am Markt' }, { title: 'Ferien', start: Date.parse(`${today}T00:00:00Z`), end: Date.parse(`${today}T00:00:00Z`) + 3 * 86_400_000, allDay: true, calendar: 'Samsung' }] };
+  });
+  await phone.peer.request('messages.push', { app: 'whatsapp', who: 'Lena Beispiel', canReply: true, messages: [{ from: 'Lena', text: 'Kommst du morgen mit ins Kino?', at: Date.now() - 120_000, mine: false }] });
+  await phone.peer.request('messages.push', { app: 'discord', who: 'Lerngruppe', canReply: false, messages: [{ from: 'Tom', text: 'Hat jemand die Mathe-Lösungen?', at: Date.now() - 600_000, mine: false }] });
+
+  await page.getByRole('button', { name: 'Neu laden' }).tap();
+  await page.getByText('Zahnarzt').waitFor();
+  await page.getByText('Physik-Protokoll abgeben').waitFor();
+  await shot('Dienste Kalender', '3b-dienste-kalender');
+  await page.getByRole('tab', { name: 'Aufgaben' }).tap();
+  await page.getByText('Vokabeln lernen').waitFor();
+  await page.getByRole('checkbox', { name: 'Lektion 4' }).tap();
+  await page.getByRole('checkbox', { name: 'Vokabeln lernen abhaken' }).tap();
+  await page.waitForTimeout(300);
+  assert.deepEqual(ticked, [{ aufgabe_id: 'a', punkt: 'y', erledigt: true }, { aufgabe_id: 'a', erledigt: true }]);
+  await page.getByRole('button', { name: 'Termin' }).tap();
+  await shot('Dienste Aufgaben', '3c-dienste-aufgaben');
+  await page.getByRole('tab', { name: 'Post' }).tap();
+  await page.getByRole('button', { name: /Elternabend/ }).tap();
+  await page.getByText('der Elternabend beginnt').waitFor();
+  await shot('Dienste Post', '3d-dienste-post');
+  await page.getByRole('tab', { name: 'Schule' }).tap();
+  await page.getByText('Aufsatz hochladen').waitFor();
+  await shot('Dienste Schule', '3e-dienste-schule');
+  await page.getByRole('tab', { name: 'Nachrichten' }).tap();
+  await page.getByRole('button', { name: /Lena Beispiel/ }).tap();
+  await page.getByPlaceholder('Antwort an Lena Beispiel').fill('Ja, gern');
+  await page.getByRole('button', { name: 'Senden' }).tap();
+  await page.locator('.bubble-row.mine', { hasText: 'Ja, gern' }).waitFor();
+  assert.equal(replies[0].text, 'Ja, gern');
+  await shot('Dienste Nachrichten', '3f-dienste-nachrichten');
 
   await tile('Quellen', '4-quellen');
   await page.getByRole('button', { name: 'Quelle hinzufügen' }).tap();
