@@ -413,7 +413,7 @@ body[data-view="snip"] { overflow: hidden; user-select: none; background: #000; 
 dialog.ask p { white-space: pre-line; overflow-wrap: anywhere; max-height: 60vh; overflow: auto; }
 
 /* ---------- Dienste ---------- */
-.services-body { display: grid; gap: var(--ob-5); min-width: 0; }
+.services-body { display: grid; gap: var(--ob-6); min-width: 0; }
 .services-body > section { display: grid; gap: var(--ob-2); min-width: 0; }
 .services .seg.scroll { overflow-x: auto; scrollbar-width: none; }
 .services .seg.scroll button { flex: 1 0 auto; }
