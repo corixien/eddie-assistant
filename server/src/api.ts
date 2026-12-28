@@ -368,6 +368,13 @@ export class Api {
       },
       'mcp.test': (p) => app.extensions.test(String(p.name)),
       'mcp.login': (p) => app.extensions.login(String(p.name)),
+      // die Rückkehr von der Anmeldeseite, wenn sie auf dem Gerät mit dem Browser ankam statt beim Server
+      'mcp.callback': async (p) => {
+        const name = await app.extensions.callback(new URLSearchParams(String(p.query ?? '')));
+        db.addLog('einstellung', `Bei der Verbindung ${name} angemeldet`);
+        changed('settings');
+        return name;
+      },
       'mcp.logout': (p) => {
         const info = app.extensions.logout(String(p.name));
         db.addLog('einstellung', `${connection.name} meldete die Verbindung ${info.name} ab`);

@@ -229,6 +229,12 @@ final class EddieWeb implements EddieLink.Listener {
             case "openExternal":
                 open(params == null ? "" : params.optString("url"));
                 break;
+            case "signIn": {
+                String url = params == null ? "" : params.optString("url");
+                EddieSignIn.catchReturn(url);
+                open(url);
+                break;
+            }
             case "native.setup":
                 activity.startActivity(new Intent(activity, EddiePairActivity.class));
                 break;

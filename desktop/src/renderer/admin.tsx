@@ -77,7 +77,7 @@ const MODELS = [
   { value: 'claude-sonnet-5-6', label: 'Sonnet 5.6', hint: 'klüger' },
 ];
 
-export function Settings({ state, openBrowser }: { state: AppState; openBrowser(): void }) {
+export function Settings({ state }: { state: AppState }) {
   const [tab, setTab] = useState<SettingsTab>(() => (localStorage.getItem('eddie.settingsTab') as SettingsTab) || 'general');
   const settings = useServer<any>('settings.get', undefined, ['settings']);
   const [draft, setDraft] = useState<any>(null);
@@ -156,7 +156,7 @@ export function Settings({ state, openBrowser }: { state: AppState; openBrowser(
       {message && <p className="note danger">{message}</p>}
       {settings.error && <p className="note danger">{settings.error}</p>}
 
-      {tab === 'extensions' && <Extensions openBrowser={openBrowser} />}
+      {tab === 'extensions' && <Extensions />}
       {tab === 'devices' && (
         <>
           {!onPhone() && <ThisPc state={state} />}

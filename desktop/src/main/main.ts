@@ -13,6 +13,7 @@ import { maxWidth, screenInput, waitTime, type ScreenInput } from '../../../shar
 import { claudeExecutable, home, ServerHost, serverSettings } from './server-host.ts';
 import { Store, type DesktopSettings } from './store.ts';
 import { createVoiceo } from './voiceo.ts';
+import { catchReturn } from './signin.ts';
 
 const dist = dirname(fileURLToPath(import.meta.url));
 const assets = join(dist, '..', 'assets');
@@ -580,6 +581,12 @@ const actions: Record<string, Action> = {
     return shell.openPath(dir);
   },
   openExternal: (p) => (/^https?:\/\//i.test(String(p.url)) ? shell.openExternal(String(p.url)) : undefined),
+  signIn: async (p) => {
+    const url = String(p.url);
+    if (!/^https?:\/\//i.test(url)) return;
+    await catchReturn(url, (query) => connection!.call('mcp.callback', { query }, 60_000));
+    await shell.openExternal(url);
+  },
   quit: () => app.quit(),
 };
 

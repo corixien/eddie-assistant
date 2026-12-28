@@ -117,7 +117,5 @@ export interface PluginPreview {
 
 export interface LoginStart {
   done: boolean;
-  /** true = die Anmeldeseite ist in Eddies Browser offen */
-  inBrowser: boolean;
   url: string;
 }

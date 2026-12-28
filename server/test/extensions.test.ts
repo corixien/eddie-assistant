@@ -40,7 +40,7 @@ function fakeGitHub(repos: Record<string, Record<string, string>>): typeof fetch
   }) as typeof fetch;
 }
 
-const extensions = (config: Config, fetcher?: typeof fetch, openInBrowser: ((url: string) => Promise<void>) | null = null, port = () => 4517) => new Extensions({ config, port, openInBrowser, fetch: fetcher });
+const extensions = (config: Config, fetcher?: typeof fetch, port = () => 4517) => new Extensions({ config, port, fetch: fetcher });
 
 test('Kopfzeilen eines Skills, auch mehrzeilig', () => {
   assert.deepEqual(frontmatter('---\nname: a\ndescription: >-\n  Zeile eins\n  Zeile zwei\n---\nText').fields, { name: 'a', description: 'Zeile eins Zeile zwei' });
@@ -154,8 +154,7 @@ async function provider(t: TestContext): Promise<{ base: string; server: Server 
 test('Verbindung mit Anmeldung: Anmeldeseite, Rückkehr, Schlüssel nur im geschützten Ordner', async (t) => {
   const config = home(t);
   const { base } = await provider(t);
-  const opened: string[] = [];
-  const ext = extensions(config, undefined, async (url) => void opened.push(url));
+  const ext = extensions(config);
 
   const added = await ext.add({ name: 'Demo', url: `${base}/mcp` });
   assert.equal(added.name, 'demo');
@@ -163,8 +162,7 @@ test('Verbindung mit Anmeldung: Anmeldeseite, Rückkehr, Schlüssel nur im gesch
   assert.deepEqual(Object.keys(await ext.servers()), [], 'ohne Anmeldung nicht im Lauf');
 
   const started = await ext.login('demo');
-  assert.equal(started.inBrowser, true);
-  const page = new URL(opened[0]!);
+  const page = new URL(started.url);
   assert.equal(page.origin, base);
   assert.equal(page.searchParams.get('redirect_uri'), 'http://localhost:4517/oauth/callback');
   assert.equal(page.searchParams.get('code_challenge_method'), 'S256');

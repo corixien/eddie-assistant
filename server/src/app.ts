@@ -56,12 +56,6 @@ export function createApp(options: AppOptions = {}) {
   const extensions = new Extensions({
     config,
     port: () => listening,
-    openInBrowser: keeper
-      ? async (url) => {
-          await keeper.call('browser.newTab', {});
-          await keeper.call('browser.go', { url }, 60_000);
-        }
-      : null,
   });
   // die Quellen laufen über die Aufgabenplanung, die erst nach dem Chat entsteht
   const sources = new SourceBook({

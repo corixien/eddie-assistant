@@ -28,8 +28,6 @@ export interface ExtensionsDeps {
   config: Config;
   /** Der Port, unter dem dieser Server gerade läuft (für die Rückkehr nach der Anmeldung) */
   port(): number;
-  /** Eine Seite in Eddies Browser öffnen; null, wenn es keinen gibt */
-  openInBrowser: ((url: string) => Promise<void>) | null;
   fetch?: Fetch;
 }
 
@@ -374,14 +372,13 @@ export class Extensions {
     const result = await auth(store, { serverUrl: server.url, fetchFn: this.#fetchFor(name, server) });
     if (result === 'AUTHORIZED') {
       await this.test(name);
-      return { done: true, inBrowser: false, url: '' };
+      return { done: true, url: '' };
     }
     const url = store.authorizeUrl;
     if (!url || (url.protocol !== 'https:' && url.hostname !== 'localhost')) throw new Error('Die Anmeldeseite dieser Verbindung ist nicht sicher erreichbar');
     this.#status.set(name, { state: 'login', detail: '', tools: 0 });
-    if (!this.#deps.openInBrowser) return { done: false, inBrowser: false, url: url.href };
-    await this.#deps.openInBrowser(url.href);
-    return { done: false, inBrowser: true, url: url.href };
+    // die App öffnet die Seite im Standardbrowser; Eddies Browser bleibt für seine Arbeit
+    return { done: false, url: url.href };
   }
 
   /** Die Rückkehr von der Anmeldeseite; liefert den Namen der Verbindung. */

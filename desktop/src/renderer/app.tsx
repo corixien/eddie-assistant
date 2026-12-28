@@ -73,13 +73,13 @@ export function App() {
           {view === 'more' && <More open={setView} />}
           {view === 'today' && <TodayView goChat={() => (onPhone() ? void app('native.chat') : setView('chat'))} />}
           {view === 'chat' && <ChatView />}
-          {view === 'services' && <Services openBrowser={() => setView('browser')} />}
+          {view === 'services' && <Services />}
           {view === 'brain' && <Brain />}
           {view === 'browser' && <BrowserView />}
           {view === 'sources' && <Sources />}
           {view === 'logs' && <Logs />}
           {view === 'remote' && <RemoteView />}
-          {view === 'settings' && <Settings state={state} openBrowser={() => setView('browser')} />}
+          {view === 'settings' && <Settings state={state} />}
         </main>
       </div>
     </div>

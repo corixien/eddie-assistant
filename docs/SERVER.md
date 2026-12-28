@@ -106,8 +106,9 @@ lässt sich die Fernsteuerung unter Einstellungen → Geräte oder mit `"allowTe
 ## Erweiterungen
 
 Unter **Einstellungen → Erweiterungen** kommen Verbindungen (MCP-Server), Skills und Plugins dazu. Verlangt eine
-Verbindung eine Anmeldung, öffnet sich die Seite in Eddies Browser auf dem Server; die Rückkehr geht an
-`http://localhost:<port>/oauth/callback`, also ohne öffentliche Adresse. Verbindungen, die ein Programm starten,
+Verbindung eine Anmeldung, öffnet sich die Seite im Standardbrowser des Geräts, an dem du sitzt. Die Rückkehr geht an
+`http://localhost:<port>/oauth/callback`, also ohne öffentliche Adresse; läuft der Server woanders, fängt die App sie
+auf und reicht sie weiter. Verbindungen, die ein Programm starten,
 brauchen `npx` bzw. `uvx` auf dem Server.
 
 ### Eigener Connector

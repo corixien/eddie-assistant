@@ -14,7 +14,7 @@ const KINDS = [
 
 type Run = (what: string, action: () => Promise<unknown>) => Promise<void>;
 
-export function Extensions({ openBrowser }: { openBrowser(): void }) {
+export function Extensions() {
   const [kind, setKind] = useState<ExtensionKind>('mcp');
   const installed = useServer<Installed>('ext.installed', undefined, ['settings']);
   const [busy, setBusy] = useState<string | null>(null);
@@ -33,13 +33,12 @@ export function Extensions({ openBrowser }: { openBrowser(): void }) {
     void installed.reload();
   };
 
-  /** Öffnet die Anmeldeseite in Eddies Browser (dort landet auch die Rückkehr). */
+  /** Öffnet die Anmeldeseite im Standardbrowser. */
   const signIn = async (name: string) => {
     const started = await call<LoginStart>('mcp.login', { name });
     if (started.done) return;
     setLogin(name);
-    if (started.inBrowser) openBrowser();
-    else await app('openExternal', { url: started.url });
+    await app('signIn', { url: started.url });
   };
 
   // bis die Anmeldung zurück ist, nachsehen
@@ -60,7 +59,7 @@ export function Extensions({ openBrowser }: { openBrowser(): void }) {
         ))}
       </div>
       {(error || installed.error) && <p className="note danger">{error ?? installed.error}</p>}
-      {waiting && <p className="note">Melde dich für „{login}“ auf der geöffneten Seite an. Danach ist die Verbindung fertig.</p>}
+      {waiting && <p className="note">Melde dich für „{login}“ in deinem Browser an. Danach ist die Verbindung fertig.</p>}
 
       {kind === 'mcp' && (
         <>

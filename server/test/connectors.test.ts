@@ -17,10 +17,12 @@ function setup(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), 'eddie-con-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const config = new Config(paths(dir));
-  const opened: URL[] = [];
-  const ext = new Extensions({ config, port: () => 4517, openInBrowser: async (url) => void opened.push(new URL(url)) });
+  const ext = new Extensions({ config, port: () => 4517 });
   t.after(() => ext.close());
-  return { config, ext, opened };
+  // welche Anmeldeseiten die App öffnen würde
+  const opened: URL[] = [];
+  const signIn = async (name: string) => void opened.push(new URL((await ext.login(name)).url));
+  return { config, ext, opened, signIn };
 }
 
 interface Options {
@@ -141,12 +143,12 @@ test('Kopfzeilen werden geprüft, bevor etwas gespeichert wird', async (t) => {
 });
 
 test('eigener OAuth-Client: keine Registrierung, Client-ID und Secret gehen an den Anbieter', async (t) => {
-  const { ext, config, opened } = setup(t);
+  const { ext, config, opened, signIn } = setup(t);
   const { url, seen } = await provider(t);
 
   const added = await ext.add({ name: 'Eigen', url, auth: 'oauth', client: 'own', clientId: 'mein-client', clientSecret: 'mein-geheimnis' });
   assert.equal(added.state, 'login');
-  await ext.login(added.name);
+  await signIn(added.name);
   assert.equal(opened[0]!.searchParams.get('client_id'), 'mein-client');
   await ext.callback(new URLSearchParams({ state: opened[0]!.searchParams.get('state')!, code: 'code-1' }));
   const token = seen.find((r) => r.path === '/token')!;
@@ -159,20 +161,20 @@ test('eigener OAuth-Client: keine Registrierung, Client-ID und Secret gehen an d
   assert.deepEqual([ext.logout(info.name).state, ext.installed().servers[0]!.signedIn], ['login', false]);
   assert.deepEqual(Object.keys(await ext.servers()), [], 'abgemeldet nicht im Lauf');
   // die eingetragenen Daten bleiben für die nächste Anmeldung
-  await ext.login(info.name);
+  await signIn(info.name);
   assert.equal(opened.at(-1)!.searchParams.get('client_id'), 'mein-client');
 });
 
 test('veröffentlichte Kennung statt Registrierung, wenn der Anbieter das kann', async (t) => {
-  const { ext, opened } = setup(t);
+  const { ext, opened, signIn } = setup(t);
   const { url, seen } = await provider(t, { cimd: true });
   await ext.add({ name: 'Cimd', url, auth: 'oauth', client: 'cimd' });
-  await ext.login('cimd');
+  await signIn('cimd');
   assert.equal(opened[0]!.searchParams.get('client_id'), CLIENT_METADATA_URL);
   assert.equal(seen.some((r) => r.path === '/register'), false);
 
   await ext.add({ name: 'Dcr', url, auth: 'oauth', client: 'dcr' });
-  await ext.login('dcr');
+  await signIn('dcr');
   assert.equal(opened[1]!.searchParams.get('client_id'), 'registriert-1');
 
   const published = JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', 'oauth', 'client.json'), 'utf8'));

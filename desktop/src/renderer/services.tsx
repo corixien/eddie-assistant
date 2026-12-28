@@ -34,7 +34,7 @@ export function dayName(day: string, now = new Date()): string {
   return date.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
 }
 
-export function Services({ openBrowser }: { openBrowser(): void }) {
+export function Services() {
   const [tab, setTab] = useRemembered<Tab>('eddie.services', 'calendar');
   const [round, setRound] = useState(0);
   const state = useServer<ServicesState>('services.state', undefined, ['settings']);
@@ -54,7 +54,7 @@ export function Services({ openBrowser }: { openBrowser(): void }) {
         ))}
       </div>
       {state.error && <p className="note danger">{state.error}</p>}
-      {needsWebsite && <Connect state={state.data!} openBrowser={openBrowser} done={() => (void state.reload(), setRound((n) => n + 1))} />}
+      {needsWebsite && <Connect state={state.data!} done={() => (void state.reload(), setRound((n) => n + 1))} />}
       <div key={`${tab}-${round}`} className="services-body">
         {tab === 'calendar' && <Calendar />}
         {tab === 'tasks' && <Tasks />}
@@ -67,7 +67,7 @@ export function Services({ openBrowser }: { openBrowser(): void }) {
 }
 
 /** Den Website-MCP einmal verbinden: Adresse eintragen und anmelden. */
-function Connect({ state, done, openBrowser }: { state: ServicesState; done(): void; openBrowser(): void }) {
+function Connect({ state, done }: { state: ServicesState; done(): void }) {
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -88,8 +88,7 @@ function Connect({ state, done, openBrowser }: { state: ServicesState; done(): v
     const started = await call<LoginStart>('mcp.login', { name: server });
     if (started.done) return;
     setNote('Melde dich im Browser an und tippe danach oben auf „Neu laden“.');
-    if (started.inBrowser) openBrowser();
-    else await app('openExternal', { url: started.url });
+    await app('signIn', { url: started.url });
   };
 
   return (
