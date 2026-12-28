@@ -55,7 +55,7 @@ export function Services() {
       </div>
       {state.error && <p className="note danger">{state.error}</p>}
       {needsWebsite && <Connect state={state.data!} done={() => (void state.reload(), setRound((n) => n + 1))} />}
-      <div key={`${tab}-${round}`} className="services-body">
+      <div key={`${tab}-${round}-${state.data?.website.state}`} className="services-body">
         {tab === 'calendar' && <Calendar />}
         {tab === 'tasks' && <Tasks />}
         {tab === 'mail' && <MailPage fresh={round > 0} />}
@@ -93,7 +93,7 @@ function Connect({ state, done }: { state: ServicesState; done(): void }) {
 
   return (
     <section className="ob-card connect">
-      <strong>Website-MCP verbinden</strong>
+      <strong>{kind === 'missing' ? 'Website-MCP verbinden' : kind === 'login' ? 'Website-MCP: Anmeldung fehlt' : 'Website-MCP antwortet nicht'}</strong>
       <p className="ob-muted small">Darüber kommen Dayloop, Schulmail, Vertretungsplan, Moodle und Navigium.</p>
       {kind === 'missing' ? (
         <div className="row">

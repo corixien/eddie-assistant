@@ -233,21 +233,39 @@ export class Extensions {
   async test(name: string): Promise<McpInfo> {
     const server = this.#servers[name];
     if (!server) throw new Error(`Die Verbindung „${name}“ gibt es nicht`);
+    let result = await this.#check(name, server);
+    // Oft fehlt nur „/mcp“ hinter der Adresse: die Anmeldung klappt trotzdem, erst die Leitung sagt „Not Found“
+    if (result.missing && server.type === 'http' && server.transport !== 'sse' && new URL(server.url).pathname === '/') {
+      const moved = { ...server, url: new URL('/mcp', server.url).href };
+      const again = await this.#check(name, moved);
+      if (again.state === 'ready') {
+        this.#put(name, moved);
+        result = again;
+      }
+    }
+    this.#status.set(name, { state: result.state, detail: result.detail, tools: result.tools });
+    return this.#info(name);
+  }
+
+  async #check(name: string, server: McpServerSetting): Promise<{ state: McpState; detail: string; tools: number; missing?: boolean }> {
     const client = new Client({ name: 'eddie', version: '0.1.0' });
     try {
       const token = await this.#bearer(name, server);
       await client.connect(this.#transport(name, server, token), { timeout: 120_000 });
       const { tools } = await client.listTools(undefined, { timeout: 60_000 });
-      this.#status.set(name, { state: 'ready', detail: '', tools: tools.length });
+      return { state: 'ready', detail: '', tools: tools.length };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       const refused = server.type === 'http' && /\b401\b|unauthorized|invalid_token|missing authorization|authentication required/i.test(message);
-      const detail = !refused ? (/fetch failed|ECONNREFUSED|ENOTFOUND|ETIMEDOUT/.test(message) ? 'Der Server ist nicht erreichbar' : message.replace(/\s+/g, ' ').slice(0, 200)) : server.type === 'http' && server.auth === 'key' ? 'Der Server lehnt den Schlüssel ab' : 'Der Server verlangt eine Anmeldung';
-      this.#status.set(name, refused && signsIn(server) ? { state: 'login', detail: '', tools: 0 } : { state: 'error', detail, tools: 0 });
+      if (refused && signsIn(server)) return { state: 'login', detail: '', tools: 0 };
+      const detail = refused
+        ? server.type === 'http' && server.auth === 'key' ? 'Der Server lehnt den Schlüssel ab' : 'Der Server verlangt eine Anmeldung'
+        : /fetch failed|ECONNREFUSED|ENOTFOUND|ETIMEDOUT/.test(message) ? 'Der Server ist nicht erreichbar' : message.replace(/\s+/g, ' ').slice(0, 200);
+      // 404: unter dieser Adresse liegt kein MCP-Endpunkt
+      return { state: 'error', detail, tools: 0, missing: (error as { code?: unknown }).code === 404 };
     } finally {
       await client.close().catch(() => {});
     }
-    return this.#info(name);
   }
 
   /* ---------- Direkt aufrufen ---------- */
@@ -304,6 +322,8 @@ export class Extensions {
     } catch (error) {
       await client.close().catch(() => {});
       await this.test(name);
+      const now = this.#servers[name];
+      if (server.type === 'http' && now?.type === 'http' && now.url !== server.url) return this.#connected(name);
       if (this.#status.get(name)?.state === 'login') throw new Error('Diese Verbindung braucht eine Anmeldung');
       throw new Error(this.#status.get(name)?.detail || (error instanceof Error ? error.message : 'Nicht erreichbar'));
     }

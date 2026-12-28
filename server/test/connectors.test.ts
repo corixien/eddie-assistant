@@ -182,6 +182,14 @@ test('veröffentlichte Kennung statt Registrierung, wenn der Anbieter das kann',
   assert.ok(published.redirect_uris.includes(opened[0]!.searchParams.get('redirect_uri')));
 });
 
+test('fehlt nur das /mcp hinter der Adresse, wird es ergänzt', async (t) => {
+  const { ext, config } = setup(t);
+  const { base, url } = await provider(t, { open: true });
+  const added = await ext.add({ name: 'Kurz', url: `${base}/`, auth: 'none' });
+  assert.deepEqual([added.state, added.tools, added.target], ['ready', 1, url]);
+  assert.equal((config.value.mcpServers[added.name] as { url: string }).url, url);
+});
+
 test('bei Bedarf anmelden: erst ohne, und der alte SSE-Weg', async (t) => {
   const { ext } = setup(t);
   const open = await provider(t, { open: true, resource: true });
