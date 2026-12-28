@@ -1,7 +1,9 @@
 /**
- * Tresor: Zugänge, mit dem Tresor-Passwort verschlüsselt auf der Platte.
+ * Tresor: Zugänge, verschlüsselt auf der Platte. Er öffnet sich selbst: der Schlüssel liegt daneben, unter Windows
+ * an das Konto gebunden (DPAPI), sonst nur für den eigenen Benutzer des Wächters lesbar.
  * Passwörter verlassen diese Datei nur in Richtung Browserfeld.
  */
+import { execFileSync } from 'node:child_process';
 import { constants, createCipheriv, createDecipheriv, createPrivateKey, createPublicKey, generateKeyPairSync, privateDecrypt, randomBytes, randomUUID, scryptSync, timingSafeEqual, type KeyObject } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,6 +14,8 @@ export interface Entry {
   domain: string;
   username: string;
   password: string;
+  /** vor dem Einsetzen durch Eddie nachfragen (bei „nur bei markierten“) */
+  ask?: boolean;
 }
 
 export interface Sealed {
@@ -49,8 +53,19 @@ function decrypt(key: Buffer, box: { iv: string; tag: string; data: string }): s
   return Buffer.concat([decipher.update(Buffer.from(box.data, 'base64')), decipher.final()]).toString('utf8');
 }
 
+/** Den Tresorschlüssel an dieses Windows-Konto binden; anderswo schützen die Dateirechte. */
+function guardKey(mode: 'Protect' | 'Unprotect', data: Buffer): Buffer {
+  if (process.platform !== 'win32') return data;
+  const script = `$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Security; [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::${mode}([Convert]::FromBase64String([Console]::In.ReadLine()), $null, 'CurrentUser'))`;
+  // mit vollem Pfad: sonst könnte eine gleichnamige Datei im Arbeitsordner den Schlüssel abfangen
+  const powershell = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const out = execFileSync(powershell, ['-NoProfile', '-NonInteractive', '-Command', script], { input: `${data.toString('base64')}\n`, windowsHide: true, timeout: 30_000, stdio: ['pipe', 'pipe', 'ignore'] });
+  return Buffer.from(out.toString().trim(), 'base64');
+}
+
 export class Vault {
   #file: string;
+  #keyFile: string;
   #private: KeyObject;
   readonly publicKey: string;
   #key: Buffer | null = null;
@@ -62,6 +77,7 @@ export class Vault {
   constructor(dir: string) {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     this.#file = join(dir, 'vault.json');
+    this.#keyFile = join(dir, 'vault.key');
     const keyFile = join(dir, 'transport.pem');
     if (!existsSync(keyFile)) {
       const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 3072, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
@@ -69,6 +85,43 @@ export class Vault {
     }
     this.#private = createPrivateKey(readFileSync(keyFile));
     this.publicKey = createPublicKey(this.#private).export({ type: 'spki', format: 'der' }).toString('base64');
+    this.#reopen();
+  }
+
+  #reopen(): void {
+    if (!existsSync(this.#file) || !existsSync(this.#keyFile)) return;
+    try {
+      const key = guardKey('Unprotect', readFileSync(this.#keyFile));
+      const box = JSON.parse(readFileSync(this.#file, 'utf8'));
+      this.#entries = JSON.parse(decrypt(key, box));
+      this.#salt = Buffer.from(box.salt, 'base64');
+      this.#key = key;
+    } catch {
+      /* Schlüssel passt nicht (anderes Konto): dann einmal mit dem Tresor-Passwort öffnen */
+    }
+  }
+
+  #remember(): void {
+    writeFileSync(this.#keyFile, guardKey('Protect', this.#key!), { mode: 0o600 });
+  }
+
+  /** Gibt es noch keinen Tresor, wird einer mit Zufallsschlüssel angelegt: kein Passwort zum Merken. */
+  ensure(): void {
+    if (this.initialized) return this.#requireOpen();
+    this.#salt = randomBytes(16);
+    this.#key = randomBytes(32);
+    this.#entries = [];
+    this.#remember(); // zuerst: ohne gemerkten Schlüssel wäre alles nach dem Neustart verloren
+    this.#store();
+  }
+
+  /** Ab dem nächsten Start von selbst offen; klappt das nicht, bleibt es beim Entsperren von Hand. */
+  #tryRemember(): void {
+    try {
+      this.#remember();
+    } catch {
+      /* ohne gemerkten Schlüssel */
+    }
   }
 
   get initialized(): boolean {
@@ -116,6 +169,7 @@ export class Vault {
     this.#key = this.#derive(master, this.#salt);
     this.#entries = [];
     this.#store();
+    this.#tryRemember();
   }
 
   #throttle(now = Date.now()): void {
@@ -139,6 +193,7 @@ export class Vault {
     this.#salt = salt;
     this.#key = key;
     this.#entries = entries;
+    this.#tryRemember();
   }
 
   lock(): void {
@@ -147,7 +202,7 @@ export class Vault {
     this.#entries = [];
   }
 
-  /** Änderungen brauchen das Tresor-Passwort, auch wenn der Tresor offen ist. */
+  /** Wer ein Tresor-Passwort mitschickt, muss das richtige haben. */
   #confirm(master: string): void {
     this.#requireOpen();
     this.#throttle();
@@ -162,6 +217,7 @@ export class Vault {
   }
 
   list(): Omit<Entry, 'password'>[] {
+    if (!this.initialized) return [];
     this.#requireOpen();
     return this.#entries.map(({ password, ...rest }) => rest);
   }
@@ -173,16 +229,19 @@ export class Vault {
     return entry;
   }
 
-  save(master: string, input: { id?: string; name?: string; domain?: string; username?: string; password?: string }): string {
-    this.#confirm(master);
+  save(master: string | undefined, input: { id?: string; name?: string; domain?: string; username?: string; password?: string; ask?: boolean }): string {
+    if (master === undefined) this.ensure();
+    else this.#confirm(master);
     const old = input.id ? this.#entries.find((e) => e.id === input.id) : undefined;
     if (input.id && !old) throw new Error('Diesen Zugang gibt es nicht');
     const domain = normalizeDomain(String(input.domain ?? ''));
     if (MONEY.test(domain)) throw new Error('Bank-, Bezahl- und Handelskonten nimmt der Tresor nicht an');
-    const name = String(input.name ?? '').trim().slice(0, 100);
+    // Die Domain entscheidet, wohin das Passwort darf: wer sie ändert, muss es kennen
+    if (old && old.domain !== domain && !input.password) throw new Error('Für eine andere Domain gib das Passwort noch einmal ein');
+    const name = String(input.name ?? '').trim().slice(0, 100) || domain;
     const password = input.password ? String(input.password) : old?.password;
-    if (!name || !password) throw new Error('Name und Passwort gehören dazu');
-    const entry: Entry = { id: old?.id ?? randomUUID().slice(0, 8), name, domain, username: String(input.username ?? '').slice(0, 200), password: password.slice(0, 1000) };
+    if (!password) throw new Error('Das Passwort fehlt');
+    const entry: Entry = { id: old?.id ?? randomUUID().slice(0, 8), name, domain, username: String(input.username ?? '').slice(0, 200), password: password.slice(0, 1000), ask: input.ask ?? old?.ask ?? false };
     this.#entries = old ? this.#entries.map((e) => (e.id === old.id ? entry : e)) : [...this.#entries, entry];
     this.#store();
     return entry.id;
@@ -194,18 +253,19 @@ export class Vault {
 
   /**
    * Speichert, was der Mensch gerade selbst auf dieser Domain eingetippt hat (vom Wächter beobachtet).
-   * Ohne Tresor-Passwort, weil weder Domain noch Inhalt von außen kommen; der Tresor muss offen sein.
+   * Weder Domain noch Inhalt kommen von außen.
    */
   keep(domain: string, username: string, password: string): void {
-    this.#requireOpen();
+    this.ensure();
     const old = this.find(domain, username);
-    const entry: Entry = { id: old?.id ?? randomUUID().slice(0, 8), name: old?.name ?? domain, domain, username, password: password.slice(0, 1000) };
+    const entry: Entry = { id: old?.id ?? randomUUID().slice(0, 8), name: old?.name ?? domain, domain, username, password: password.slice(0, 1000), ask: old?.ask ?? false };
     this.#entries = old ? this.#entries.map((e) => (e.id === old.id ? entry : e)) : [...this.#entries, entry];
     this.#store();
   }
 
-  remove(master: string, id: string): void {
-    this.#confirm(master);
+  remove(master: string | undefined, id: string): void {
+    if (master === undefined) this.#requireOpen();
+    else this.#confirm(master);
     this.#entries = this.#entries.filter((e) => e.id !== id);
     this.#store();
   }

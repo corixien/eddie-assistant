@@ -54,6 +54,7 @@ export function keeperMethods(vault: Vault, browser: Browser): Record<string, (p
     'browser.userEdit': (p) => browser.userEdit(sealed<{ remove?: number; text?: string; pasted?: boolean }>(p)),
     'browser.site': (p) => browser.site(p.desktop === true),
     'browser.userKey': (p) => browser.userKey(String(p.key)),
+    'browser.userFill': (p) => browser.userFill(String(p.entry)),
     'browser.go': (p) => browser.go(p.url),
     'browser.nav': (p) => browser.nav(String(p.direction)),
     'browser.newTab': () => browser.newTab(),

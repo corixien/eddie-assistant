@@ -97,8 +97,8 @@ export function createApp(options: AppOptions = {}) {
   async function checkKeeper(): Promise<void> {
     if (!keeper) return;
     try {
-      const s = await keeper.call<{ locked: boolean }>('vault.status', {}, 5000);
-      keeperState = s.locked ? 'locked' : 'ready';
+      const s = await keeper.call<{ locked: boolean; initialized: boolean }>('vault.status', {}, 5000);
+      keeperState = s.locked && s.initialized ? 'locked' : 'ready';
     } catch {
       keeperState = 'unreachable';
     }

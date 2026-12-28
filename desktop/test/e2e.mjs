@@ -154,17 +154,30 @@ try {
   await main.screenshot({ path: join(out, '04a-anmeldung.png') });
   await main.keyboard.press('Enter');
   await main.getByText('Passwort speichern?').waitFor({ timeout: 30_000 });
-  await main.getByPlaceholder('Tresor-Passwort').fill('nur-fuer-den-test-1');
-  await main.getByPlaceholder('Noch einmal').fill('nur-fuer-den-test-1');
   await main.screenshot({ path: join(out, '04b-speichern.png') });
   await main.getByRole('button', { name: 'Speichern' }).click();
   await main.getByText('Passwort speichern?').waitFor({ state: 'detached' });
   await main.getByRole('button', { name: 'Gespeicherte Zugänge' }).click();
-  await main.getByText('localhost · testkonto').waitFor({ timeout: 15_000 });
+  await main.locator('.login', { hasText: 'testkonto' }).waitFor({ timeout: 15_000 });
   assert.ok(!(await main.content()).includes('beispiel-passwort'));
   await main.waitForTimeout(800);
   await main.screenshot({ path: join(out, '04-browser.png') });
   step('Im Browser angemeldet, Passwort gespeichert, nirgends lesbar');
+
+  // zurück zur Anmeldung: der gespeicherte Zugang lässt sich selbst einsetzen
+  await main.getByLabel('Adresse oder Suche').fill(`http://localhost:${site.address().port}/login`);
+  await main.getByLabel('Adresse oder Suche').press('Enter');
+  await main.getByText('Anmelden als').waitFor({ timeout: 30_000 });
+  await main.screenshot({ path: join(out, '04c-ausfuellen.png') });
+  await main.locator('.fillbar').getByRole('button', { name: 'testkonto' }).click();
+  await main.locator('.page .mask').waitFor({ timeout: 15_000 });
+  assert.ok(!(await main.content()).includes('beispiel-passwort'));
+  await main.waitForTimeout(800);
+  await main.screenshot({ path: join(out, '04d-ausgefuellt.png') });
+  await main.getByRole('button', { name: /ändern$/ }).first().click();
+  await main.screenshot({ path: join(out, '04e-zugang.png') });
+  await main.getByRole('button', { name: 'Zurück zur Liste' }).click();
+  step('Gespeicherten Zugang selbst eingesetzt');
 
   await nav('Einstellungen');
   await main.getByRole('tab', { name: 'Allgemein' }).click();
@@ -440,6 +453,8 @@ try {
 } finally {
   await app.close().catch(() => {});
   voiceo.close();
+  keyed.closeAllConnections();
+  keyed.close();
   site.closeAllConnections();
   site.close();
   try {

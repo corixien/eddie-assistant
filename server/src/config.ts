@@ -87,6 +87,8 @@ export const settingsSchema = z.object({
   /** ask = alles außer harmlosen Lesebefehlen fragt nach; free = nur Riskantes fragt nach */
   shell: z.enum(['ask', 'free']).default('ask'),
   allowTerminal: z.boolean().default(true),
+  /** Nachfragen, bevor Eddie ein gespeichertes Passwort einsetzt: nie, nur bei als wichtig markierten Zugängen, immer */
+  vault: z.object({ ask: z.enum(['never', 'marked', 'always']).default('never') }).prefault({}),
   /** Linux: welcher X-Bildschirm ferngesteuert wird, z. B. :99 */
   screen: z.object({ display: z.string().regex(/^[\w.-]*:\d+(\.\d+)?$/).nullable().default(null) }).prefault({}),
   keeper: z.object({ socket: z.string().nullable().default(null), headless: z.boolean().default(true), executable: z.string().nullable().default(null) }).prefault({}),

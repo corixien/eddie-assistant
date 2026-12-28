@@ -11,8 +11,8 @@ Du brauchst: den Rechner (64 Bit, ab 8 GB RAM), ein Netzwerkkabel, einen USB-Sti
 4. Im Installer:
    - Rechnername: `eddie`
    - Festplatte: „Geführt, gesamte Platte“. Mit Verschlüsselung (LUKS) ist alles geschützt, aber nach jedem Stromausfall
-     musst du das Passwort **am Rechner** tippen. Ohne Verschlüsselung startet er allein; der Tresor bleibt trotzdem
-     verschlüsselt, bis du ihn in der App entsperrst.
+     musst du das Passwort **am Rechner** tippen. Ohne Verschlüsselung startet er allein; wer dann die Platte hat,
+     kann auch den Tresor öffnen, denn sein Schlüssel liegt darauf.
    - Softwareauswahl: „SSH-Server“ und „Standard-Systemwerkzeuge“, dazu auf Wunsch „Xfce“.
 5. Im BIOS „Nach Stromausfall wieder einschalten“ (Restore on AC Power Loss) aktivieren.
 
@@ -79,8 +79,8 @@ eddie doctor --claude
 eddie pair
 ```
 
-Den QR-Code mit der Eddie-App am Handy scannen, oder Adresse und Code in der PC-App eingeben. Das Tresor-Passwort
-legst du fest, wenn der Browser zum ersten Mal fragt, ob er ein Passwort speichern soll.
+Den QR-Code mit der Eddie-App am Handy scannen, oder Adresse und Code in der PC-App eingeben. Der Passwort-Tresor braucht
+keine Einrichtung: Er legt sich beim ersten gespeicherten Zugang selbst an.
 
 ## Bildschirm fernsteuern
 

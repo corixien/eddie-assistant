@@ -61,26 +61,94 @@ export const SNAPSHOT_SCRIPT = `(() => {
 })()`;
 
 /**
- * Markiert Felder, in denen gerade ein Geheimnis steht (z. B. nach „Passwort anzeigen“),
- * und meldet, ob eines als gewöhnlicher Text auf der Seite steht.
+ * Läuft in jeder Seite von Anfang an: Passwortfelder werden nie sichtbar gezeichnet, auch nicht nach „Anzeigen“.
+ * Als fertiges Stylesheet, damit auch Seiten mit strenger CSP es nicht abweisen.
  */
-export const MARK_SECRETS_SCRIPT = `((secrets) => {
-  let shown = false;
-  const hit = (text) => !!text && secrets.some((s) => text.includes(s));
+export const HIDE_SCRIPT = `(() => {
+  const secret = ['input[type=password i]', 'input[data-eddie-hide]', '[data-eddie-secret]'];
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(secret.join(',') + '{-webkit-text-fill-color:transparent!important;color:transparent!important;caret-color:transparent!important;text-shadow:none!important;-webkit-text-stroke:0 transparent!important;text-decoration:none!important;transition:none!important}'
+    + secret.map((s) => s + '::selection').join(',') + '{background:transparent!important;color:transparent!important}'
+    + secret.map((s) => s + '::placeholder').join(',') + '{-webkit-text-fill-color:#8a8a90!important}');
+  const adopt = (root) => { if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]; };
+  const hide = (el) => { el.setAttribute('data-eddie-hide', ''); el.setAttribute('spellcheck', 'false'); };
+  const mark = (el) => { if (el.tagName === 'INPUT' && el.type === 'password' && !el.hasAttribute('data-eddie-hide')) hide(el); };
+  const scan = (node) => { if (node.nodeType !== 1) return; mark(node); node.querySelectorAll('input').forEach(mark); };
+  const watch = (root) => {
+    adopt(root);
+    new MutationObserver((changes) => {
+      adopt(root);
+      for (const c of changes) {
+        if (c.type !== 'attributes') { c.addedNodes.forEach(scan); continue; }
+        if (c.attributeName === 'type' && String(c.oldValue).toLowerCase() === 'password') hide(c.target);
+        else if (c.attributeName === 'data-eddie-hide' && c.oldValue !== null && !c.target.hasAttribute('data-eddie-hide')) hide(c.target);
+        else mark(c.target);
+      }
+    }).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['type', 'data-eddie-hide'], attributeOldValue: true });
+    root.querySelectorAll('input').forEach(mark);
+  };
+  watch(document);
+  const attach = Element.prototype.attachShadow;
+  Element.prototype.attachShadow = function (init) { const root = attach.call(this, init); watch(root); return root; };
+})()`;
+
+/**
+ * Liest, was auf der Seite steht: Texte, Feldinhalte, die Flächen gefüllter Geheimfelder. Verglichen wird erst im
+ * Wächter. Gespeicherte Passwörter werden NIE in eine Seite gereicht, denn die könnte sie dort abfangen.
+ */
+export const INSPECT_SCRIPT = `(() => {
+  const view = window.visualViewport || { scale: 1, offsetLeft: 0, offsetTop: 0 };
+  const texts = [], values = [], boxes = [];
+  let exposed = false, login = false;
   const walk = (root) => {
     for (const el of root.querySelectorAll('*')) {
       if (el.shadowRoot) walk(el.shadowRoot);
-      if ((el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && hit(el.value)) el.setAttribute('data-eddie-secret', '1');
+      if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') continue;
+      values.push(String(el.value));
+      const password = el.tagName === 'INPUT' && el.type === 'password';
+      const secret = password || el.hasAttribute('data-eddie-hide') || el.hasAttribute('data-eddie-secret');
+      const r = el.getBoundingClientRect();
+      const visible = r.width > 3 && r.height > 3;
+      if (visible && (password || (['text', 'email'].includes(el.type) && /user|login|e-?mail|benutzer|kennung/i.test(el.autocomplete + ' ' + el.name + ' ' + el.id)))) login = true;
+      if (!secret) continue;
+      if (!/^(transparent|rgba\\(.*,\\s*0\\))$/.test(getComputedStyle(el).webkitTextFillColor)) exposed = true;
+      if (visible && el.value) boxes.push([(r.left - view.offsetLeft) * view.scale, (r.top - view.offsetTop) * view.scale, r.width * view.scale, r.height * view.scale]);
     }
-    const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     let node;
-    while ((node = texts.nextNode())) {
+    while ((node = walker.nextNode())) {
       const parent = node.parentElement;
-      if (parent && !['SCRIPT', 'STYLE', 'TEMPLATE', 'NOSCRIPT'].includes(parent.tagName) && hit(node.textContent)) shown = true;
+      if (parent && !['SCRIPT', 'STYLE', 'TEMPLATE', 'NOSCRIPT'].includes(parent.tagName)) texts.push(node.textContent);
     }
   };
   if (document.body) walk(document.body);
-  return shown;
+  return { texts, values, boxes, exposed, login };
+})()`;
+
+/** Markiert die Felder mit den genannten Nummern (Reihenfolge wie in INSPECT_SCRIPT) als geheim. */
+export const MARK_SCRIPT = `((hits) => {
+  let i = 0, fresh = 0;
+  const walk = (root) => {
+    for (const el of root.querySelectorAll('*')) {
+      if (el.shadowRoot) walk(el.shadowRoot);
+      if ((el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') || !hits.includes(i++)) continue;
+      if (el.type !== 'password' && !el.hasAttribute('data-eddie-hide') && !el.hasAttribute('data-eddie-secret')) fresh++;
+      el.setAttribute('data-eddie-secret', '1');
+    }
+  };
+  if (document.body) walk(document.body);
+  return fresh;
+})`;
+
+/** Welchen Mauszeiger die Seite an dieser Stelle zeigen würde. */
+export const CURSOR_SCRIPT = `(([x, y]) => {
+  let el = document.elementFromPoint(x, y);
+  while (el && el.shadowRoot) { const inner = el.shadowRoot.elementFromPoint(x, y); if (!inner || inner === el) break; el = inner; }
+  if (!el) return 'default';
+  const set = getComputedStyle(el).cursor;
+  if (set !== 'auto') return set;
+  if (el.isContentEditable || el.matches('textarea,input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio])')) return 'text';
+  return el.closest('a[href]') ? 'pointer' : 'default';
 })`;
 
 /** Inhalt des fokussierten Passwortfelds, sonst null. */

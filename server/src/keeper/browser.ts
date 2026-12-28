@@ -3,14 +3,14 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { chromium, type BrowserContext, type CDPSession, type ElementHandle, type Page } from 'playwright-core';
-import { FIELDS_SCRIPT, LOGIN_SCRIPT, MARK_SECRETS_SCRIPT, PASSWORD_FIELD_SCRIPT, SNAPSHOT_SCRIPT, TYPING_SCRIPT, DIRTY_SCRIPT } from './page-script.ts';
+import { chromium, type BrowserContext, type CDPSession, type ElementHandle, type Frame, type Page } from 'playwright-core';
+import { CURSOR_SCRIPT, DIRTY_SCRIPT, FIELDS_SCRIPT, HIDE_SCRIPT, INSPECT_SCRIPT, LOGIN_SCRIPT, MARK_SCRIPT, PASSWORD_FIELD_SCRIPT, SNAPSHOT_SCRIPT, TYPING_SCRIPT } from './page-script.ts';
 import { hostMatches, MONEY, normalizeDomain, type Vault } from './vault.ts';
 
 export const VIEWPORT = { width: 1280, height: 800 };
 const KEYS = new Set(['Enter', 'Tab', 'Escape', 'Backspace', 'Delete', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', 'Space', 'Shift+Tab', 'Control+A']);
 const HIDDEN = '••••••';
-const SECRET_FIELDS = 'input[type=password], [data-eddie-secret]';
+const SECRET_FIELDS = 'input[type=password], [data-eddie-hide], [data-eddie-secret]';
 /** Diese Seiten gehen nur in der Desktop-Ansicht. */
 const DESKTOP_ONLY = /(^|\.)(web\.whatsapp\.com|web\.telegram\.org|discord\.com)$/;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -74,6 +74,31 @@ export function webUrl(input: string): URL {
   return url;
 }
 
+/** Was INSPECT_SCRIPT aus einem Rahmen der Seite liest. */
+interface Seen {
+  texts: string[];
+  values: string[];
+  boxes: number[][];
+  exposed: boolean;
+  login: boolean;
+}
+
+/** Der Videostrom der angezeigten Seite. */
+interface Cast {
+  page: Page;
+  key: string;
+  /** letztes Bild aus dem Strom und wann es kam */
+  frame: string | null;
+  changed: number;
+  /** scharfe Einzelaufnahme, solange sich nichts bewegt */
+  still: string | null;
+  stillAt: number;
+  /** so lange sind Bilder aus dem Strom nur das Echo der eigenen Aufnahme */
+  echo: number;
+  ack: (() => void) | null;
+  stop(): void;
+}
+
 /** Eine Anmeldung, die der Mensch gerade selbst eingetippt hat und speichern könnte. */
 interface Offer {
   domain: string;
@@ -116,7 +141,10 @@ export class Browser {
   #loadedAs = new WeakMap<Page, boolean>();
   #stale = new WeakSet<Page>();
   #loading = new WeakSet<Page>();
-  #titles = new WeakMap<Page, string>();
+  #titles = new WeakMap<Page, { title: string; at: number }>();
+  #cast: Cast | null = null;
+  #idle: NodeJS.Timeout | undefined;
+  #inputs: { page: Page; at: number; rects: number[][] } | null = null;
   #agent = '';
   #desktop: Set<string>;
   #desktopFile: string;
@@ -175,13 +203,15 @@ export class Browser {
         viewport: VIEWPORT,
         locale: 'de-DE',
         acceptDownloads: false,
-        args: ['--disable-features=PasswordManagerOnboarding,PasswordManager', '--no-first-run', '--no-default-browser-check'],
+        // Faktor 2 beim Start: nur so kommt der Videostrom auf scharfen Bildschirmen in voller Auflösung
+        args: ['--disable-features=PasswordManagerOnboarding,PasswordManager', '--no-first-run', '--no-default-browser-check', ...(this.#headless ? ['--force-device-scale-factor=2'] : [])],
       })
       .then(async (context) => {
         context.setDefaultTimeout(15_000);
         context.setDefaultNavigationTimeout(30_000);
         // Anmeldungen bemerken; der Name ist zufällig, und gespeichert wird nur, was der Mensch getippt hat
         const binding = `__eddie${randomBytes(12).toString('hex')}`;
+        await context.addInitScript(HIDE_SCRIPT);
         await context.exposeBinding(binding, (source, data: unknown) => this.#noticeLogin(source.frame.url(), data));
         await context.addInitScript(`${LOGIN_SCRIPT}(${JSON.stringify(binding)})`);
         const watch = (page: Page) => {
@@ -190,6 +220,8 @@ export class Browser {
           });
           const loaded = () => {
             this.#loading.delete(page);
+            this.#titles.delete(page);
+            if (this.#cast?.page === page) this.#cast.still = null;
             this.#poke();
           };
           page.on('domcontentloaded', loaded);
@@ -283,6 +315,8 @@ export class Browser {
   }
 
   async close(): Promise<void> {
+    clearTimeout(this.#idle);
+    this.#uncast();
     const context = this.#context;
     this.#context = null; // beim Schließen nichts mehr merken, sonst wären die Tabs weg
     await context?.close().catch(() => {});
@@ -313,13 +347,44 @@ export class Browser {
     }
   }
 
+  /** Wo ein Rahmen auf der Seite liegt. */
+  #offset(page: Page, frame: Frame): Promise<{ x: number; y: number } | null> {
+    if (frame === page.mainFrame()) return Promise.resolve({ x: 0, y: 0 });
+    return within((async () => (await (await frame.frameElement()).boundingBox()) ?? null)(), 300, null);
+  }
+
+  /**
+   * Was auf der Seite steht, gegen die Geheimnisse gehalten, und zwar hier: in die Seite geht keines.
+   * `shown`: eines steht als Text da. `exposed`: ein Geheimfeld war nicht verdeckt.
+   */
+  async #inspect(page: Page): Promise<{ shown: boolean; exposed: boolean; boxes: number[][]; login: boolean }> {
+    const secrets = this.#secrets();
+    const hit = (text: string) => secrets.some((secret) => text.includes(secret));
+    const out = { shown: false, exposed: false, boxes: [] as number[][], login: false };
+    for (const frame of page.frames()) {
+      const seen = await timed((frame.evaluate(INSPECT_SCRIPT) as Promise<Seen>).catch(() => null));
+      if (!seen) continue;
+      if (secrets.length) {
+        if (seen.texts.some(hit)) out.shown = true;
+        const found = seen.values.flatMap((value, i) => (hit(value) ? [i] : []));
+        // ein eben erst markiertes Feld kann noch im Bild sein
+        if (found.length && (await timed(frame.evaluate(`${MARK_SCRIPT}(${JSON.stringify(found)})`).catch(() => 0)))) out.exposed = true;
+      }
+      out.exposed ||= seen.exposed;
+      out.login ||= seen.login;
+      if (!seen.boxes.length) continue;
+      const offset = await this.#offset(page, frame);
+      if (offset) out.boxes.push(...seen.boxes.map(([x, y, w, h]) => [x! + offset.x, y! + offset.y, w!, h!]));
+    }
+    return out;
+  }
+
   async snapshot(of?: Page): Promise<string> {
     const page = of ?? (await this.#current());
-    const secrets = this.#secrets();
     let body = '';
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        if (secrets.length) await page.evaluate(`${MARK_SECRETS_SCRIPT}(${JSON.stringify(secrets)})`);
+        await this.#inspect(page); // markiert Felder, in denen ein Geheimnis steht
         body = String(await page.evaluate(SNAPSHOT_SCRIPT));
         break;
       } catch (error) {
@@ -371,7 +436,20 @@ export class Browser {
       if (element.secret) element.label = element.tag;
       element.label = this.redact(element.label);
     }
-    return { element, host: url.hostname, url: this.redact(page.url()) };
+    // eine gewöhnliche Anmeldung: genau ein Passwortfeld, von Eddie ausgefüllt; dazu die Beschriftung ihres Knopfs
+    const target = ref === null ? null : await this.#element(ref);
+    const login = await within(
+      page.evaluate((node: any) => {
+        const at: any = node ?? document.activeElement;
+        const form = at?.form ?? at?.closest?.('form');
+        if (!form || form.querySelectorAll('input[type=password]').length !== 1 || !form.querySelector('input[type=password][data-eddie-secret]')) return null;
+        const button = form.querySelector('button[type=submit], input[type=submit], button:not([type])');
+        return { button: String(button?.innerText || button?.value || '').trim().slice(0, 80) };
+      }, target),
+      500,
+      null,
+    );
+    return { element, host: url.hostname, url: this.redact(page.url()), login };
   }
 
   async click(ref: number): Promise<string> {
@@ -492,13 +570,7 @@ export class Browser {
   /** Bildschirmfoto mit übermalten Geheimnissen; steht eines als Text da, gibt es keines. */
   async screenshot(of?: Page): Promise<{ data: string }> {
     const page = of ?? (await this.#current());
-    const secrets = this.#secrets();
-    if (secrets.length) {
-      for (const frame of page.frames()) {
-        const shown = await frame.evaluate(`${MARK_SECRETS_SCRIPT}(${JSON.stringify(secrets)})`).catch(() => false);
-        if (shown) throw new Error('Auf der Seite steht gerade ein Geheimnis im Klartext. Kein Bildschirmfoto.');
-      }
-    }
+    if ((await this.#inspect(page)).shown) throw new Error('Auf der Seite steht gerade ein Geheimnis im Klartext. Kein Bildschirmfoto.');
     const mask = page.frames().map((f) => f.locator(SECRET_FIELDS));
     const buffer = await page.screenshot({ type: 'jpeg', quality: 60, mask, maskColor: '#3a3a40', scale: 'css' });
     this.#applied.delete(page); // Playwright stellt dabei die Geräte-Ansicht zurück
@@ -602,7 +674,7 @@ export class Browser {
     const id = String(viewer.id).slice(0, 80);
     const now = Date.now();
     if (this.#owner && this.#owner.id !== id && !viewer.claim && now - this.#owner.seen < 5000) return;
-    const width = fit(viewer.width, 320, 1600);
+    const width = fit(viewer.width, 320, 2560);
     const device = { width, height: fit(viewer.height, 360, 1800), mobile: viewer.mobile === true, scale: Math.min(Math.max(Number(viewer.scale) || 1, 1), viewer.mobile === true ? 2 : 1.5) };
     const changed = JSON.stringify(this.#owner?.device) !== JSON.stringify(device);
     this.#owner = { id, device, seen: now };
@@ -616,68 +688,129 @@ export class Browser {
 
   #touched(): void {
     this.#activity = Date.now();
+    // meldet der Videostrom nichts, wird gleich selbst nachgesehen
+    if (this.#cast) this.#cast.stillAt = Math.min(this.#cast.stillAt, Date.now() - 1350);
+    this.#inputs = null;
     this.#poke();
   }
 
+  #uncast(): void {
+    this.#cast?.stop();
+    this.#cast = null;
+  }
+
+  /** Chrome schickt ein Bild, sobald sich auf der Seite etwas ändert, bis zu einigen Dutzend je Sekunde. */
+  async #watch(page: Page, device: Device | null): Promise<Cast> {
+    const size = device ?? page.viewportSize() ?? VIEWPORT;
+    const scale = device?.scale ?? 1;
+    const key = `${size.width}x${size.height}@${scale}${device?.mobile ? 'm' : ''}`;
+    if (this.#cast?.page === page && this.#cast.key === key) return this.#cast;
+    this.#uncast();
+    const cdp = await timed(this.#session(page));
+    const cast: Cast = { page, key, frame: null, changed: 0, still: null, stillAt: 0, echo: 0, ack: null, stop: () => {} };
+    let last = '';
+    const frame = (event: { data: string; sessionId: number }) => {
+      cast.ack?.();
+      // bestätigt wird, wenn das Bild abgeholt ist, spätestens nach einem Zehntel: das bremst, wenn niemand mitkommt
+      const ack = () => {
+        clearTimeout(late);
+        cast.ack = null;
+        void cdp.send('Page.screencastFrameAck', { sessionId: event.sessionId }).catch(() => {});
+      };
+      const late = setTimeout(ack, 100);
+      cast.ack = ack;
+      if (event.data === last || Date.now() < cast.echo) return void (last = event.data);
+      last = event.data;
+      cast.frame = event.data;
+      cast.changed = Date.now();
+      cast.still = null;
+      this.#poke();
+    };
+    cdp.on('Page.screencastFrame', frame);
+    cast.stop = () => {
+      cdp.off('Page.screencastFrame', frame);
+      cast.ack?.();
+      void cdp.send('Page.stopScreencast').catch(() => {});
+    };
+    this.#cast = cast;
+    await timed(cdp.send('Page.startScreencast', { format: 'jpeg', quality: device?.mobile ? 70 : 90, maxWidth: Math.round(size.width * scale), maxHeight: Math.round(size.height * scale) })).catch((error) => {
+      this.#uncast(); // beim nächsten Bild noch einmal versuchen
+      throw error;
+    });
+    return cast;
+  }
+
+  /** Steht die Seite, wird sie scharf aufgenommen: am PC verlustfrei, solange das klein bleibt. */
+  async #still(cast: Cast, mobile: boolean): Promise<string> {
+    if (cast.still && Date.now() - cast.stillAt < 1500) return cast.still;
+    const cdp = await timed(this.#session(cast.page));
+    cast.echo = Infinity;
+    // die Sitzung bleibt auch nach einer verpassten Frist: an ihr hängt die Geräte-Ansicht
+    let shot = mobile ? null : await timed(cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, captureBeyondViewport: false }), 4000);
+    if (!shot || shot.data.length > 900_000) shot = await timed(cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 90, captureBeyondViewport: false }), 4000);
+    cast.echo = Date.now() + 120;
+    cast.still = shot.data;
+    cast.stillAt = Date.now();
+    return shot.data;
+  }
+
   /**
-   * Das Bild für die Apps. Geheime Felder werden für den Augenblick der Aufnahme unsichtbar geschaltet; steht ein
-   * Geheimnis als Text auf der Seite, gibt es kein Bild. Claude bekommt dieses Bild nie.
+   * Das Bild für die Apps. Geheimfelder sind in der Seite selbst unsichtbar (HIDE_SCRIPT); geprüft wird erst,
+   * nachdem das Bild da ist, und steht ein Geheimnis als Text da, gibt es keines. Claude bekommt es nie.
    */
-  async #picture(page: Page): Promise<{ data: string; masked: number[][] } | null> {
-    // Jeder Schritt hat eine Frist: lädt die Seite gerade um, bleibt eine Antwort sonst für immer aus
-    const secrets = this.#secrets();
-    if (secrets.length) {
-      for (const frame of page.frames()) {
-        if (await timed(frame.evaluate(`${MARK_SECRETS_SCRIPT}(${JSON.stringify(secrets)})`).catch(() => false))) return null;
-      }
+  async #picture(page: Page): Promise<{ data: string | null; masked: number[][]; login: boolean }> {
+    const device = this.#device(page);
+    const cast = await this.#watch(page, device);
+    // was sich gerade ändert, kommt sofort aus dem Strom; steht die Seite wieder, wird sie scharf nachgereicht
+    const moving = !!cast.frame && Date.now() - cast.changed < 250;
+    const data = moving ? cast.frame! : await this.#still(cast, !!device?.mobile);
+    cast.ack?.();
+    const seen = await this.#inspect(page);
+    if (seen.shown || seen.exposed) {
+      cast.still = null;
+      cast.frame = null;
+      return { data: null, masked: seen.boxes, login: seen.login };
     }
-    const hidden: { handle: ElementHandle; style: string | null }[] = [];
-    const masked: number[][] = [];
-    try {
-      for (const frame of page.frames()) {
-        for (const handle of await timed(frame.$$(SECRET_FIELDS))) {
-          const box = await timed(handle.boundingBox());
-          const style = await timed(
-            handle.evaluate((node: any) => {
-              const before = node.getAttribute('style');
-              node.style.setProperty('transition', 'none', 'important');
-              node.style.setProperty('opacity', '0', 'important'); // unsichtbar, aber der Cursor bleibt drin
-              return before;
-            }),
-          );
-          hidden.push({ handle, style });
-          if (!(await timed(handle.evaluate((node: any) => getComputedStyle(node).opacity === '0')))) return null;
-          if (box) masked.push([box.x, box.y, box.width, box.height]);
-        }
-      }
-      const cdp = await timed(this.#session(page));
-      const quality = Date.now() - this.#activity < 700 ? 45 : 68;
-      // die Sitzung bleibt auch nach einer verpassten Frist: an ihr hängt die Geräte-Ansicht
-      const shot = await timed(cdp.send('Page.captureScreenshot', { format: 'jpeg', quality, captureBeyondViewport: false }), 4000);
-      return { data: shot.data, masked };
-    } finally {
-      for (const { handle, style } of hidden) {
-        await timed(handle.evaluate((node: any, before) => (before === null ? node.removeAttribute('style') : node.setAttribute('style', before)), style)).catch(() => {});
-      }
-    }
+    return { data, masked: seen.boxes, login: seen.login };
   }
 
   async #title(page: Page): Promise<string> {
-    const title = await within(page.title(), 250, this.#titles.get(page) ?? '');
-    this.#titles.set(page, title);
+    const old = this.#titles.get(page);
+    if (old && Date.now() - old.at < 400) return old.title;
+    const title = await within(page.title(), 250, old?.title ?? '');
+    this.#titles.set(page, { title, at: Date.now() });
     return title;
   }
 
   /** Eingabefelder der Seite: damit die App beim Antippen sofort die Tastatur öffnen kann. */
   async #fields(page: Page): Promise<number[][]> {
+    const cached = this.#inputs;
+    if (cached?.page === page && Date.now() - cached.at < 200) return cached.rects;
     const out: number[][] = [];
     for (const frame of page.frames().slice(0, 8)) {
       const rects = await within(frame.evaluate(FIELDS_SCRIPT) as Promise<number[][]>, 300, []);
       if (!rects.length) continue;
-      const offset = frame === page.mainFrame() ? { x: 0, y: 0 } : await within((async () => (await (await frame.frameElement()).boundingBox()) ?? null)(), 300, null);
+      const offset = await this.#offset(page, frame);
       if (offset) out.push(...rects.map(([x, y, w, h]) => [x! + offset.x, y! + offset.y, w!, h!]));
     }
-    return out.slice(0, 60);
+    this.#inputs = { page, at: Date.now(), rects: out.slice(0, 60) };
+    return this.#inputs.rects;
+  }
+
+  /** Gespeicherte Zugänge, die zu dieser Seite passen und die der Mensch hier selbst einsetzen kann. */
+  #logins(page: Page): { id: string; name: string; username: string }[] {
+    if (this.#vault.locked) return [];
+    let url: URL;
+    try {
+      url = new URL(page.url());
+    } catch {
+      return [];
+    }
+    if (!secureUrl(url)) return [];
+    return this.#vault
+      .list()
+      .filter((e) => hostMatches(url.hostname, e.domain))
+      .map(({ id, name, username }) => ({ id, name: this.redact(name), username: this.redact(username) }));
   }
 
   /**
@@ -688,6 +821,10 @@ export class Browser {
     if (viewer) this.#claim(viewer);
     const deadline = Date.now() + Math.min(Math.max(Number(wait) || 0, 0), 15_000);
     const [knownImage, knownState] = String(known ?? '').split('.');
+    // schaut niemand mehr zu, hört der Videostrom auf
+    clearTimeout(this.#idle);
+    this.#idle = setTimeout(() => this.#uncast(), 20_000);
+    this.#idle.unref();
     for (;;) {
       const page = await this.#front();
       if (this.#owner && viewer && this.#owner.id === String(viewer.id).slice(0, 80)) this.#owner.seen = Date.now();
@@ -706,26 +843,27 @@ export class Browser {
         offer: this.#offer && { domain: this.#offer.domain, username: this.redact(this.#offer.username), update: this.#offer.update },
         fields: blank ? [] : await this.#fields(page).catch(() => []),
         masked: shot?.masked ?? [],
+        logins: shot?.login ? this.#logins(page) : [],
         loading: this.#loading.has(page) || failed,
         stale: this.#stale.has(page),
         desktop: this.#forced(page),
         owner: !viewer || this.#owner?.id === String(viewer.id).slice(0, 80),
       };
-      const image = shot ? createHash('sha1').update(shot.data).digest('hex') : failed ? (knownImage ?? '') : '';
+      const image = shot?.data ? createHash('sha1').update(shot.data).digest('hex') : failed ? (knownImage ?? '') : '';
       const meta = createHash('sha1').update(JSON.stringify(state)).digest('hex').slice(0, 16);
       // auch ohne Bild (leerer Tab, Geheimnis auf der Seite) wird gewartet, sonst fragt die App pausenlos nach
       const unchanged = image === knownImage && meta === knownState;
       if (!unchanged || Date.now() >= deadline) return { ...state, data: image && image === knownImage ? null : (shot?.data ?? null), same: !!image && image === knownImage, hash: `${image}.${meta}` };
-      const busy = Date.now() - this.#activity < 2500 || state.loading;
+      const busy = Date.now() - this.#activity < 2500 || state.loading || Date.now() - (this.#cast?.changed ?? 0) < 600;
       let wake!: () => void;
       const woken = new Promise<void>((done) => (wake = done));
       this.#waiting.add(wake);
-      await Promise.race([woken, pause(busy ? 40 : 350)]);
+      await Promise.race([woken, pause(busy ? 60 : 350)]);
       this.#waiting.delete(wake);
     }
   }
 
-  async pointer(input: Pointer): Promise<{ typing: boolean }> {
+  async pointer(input: Pointer): Promise<{ typing: boolean; cursor?: string }> {
     const page = await this.#front();
     const type = input.type ?? (typeof input.scroll === 'number' ? 'scroll' : 'click');
     const limit = (v: unknown) => Math.max(-3000, Math.min(3000, Number(v) || 0));
@@ -746,9 +884,48 @@ export class Browser {
         if (type === 'up') await page.mouse.up();
       }
     }
-    this.#touched();
+    // beim bloßen Überfahren meldet der Videostrom selbst, was sich ändert
+    if (type === 'move') this.#poke();
+    else this.#touched();
     const typing = type === 'click' || type === 'up' ? await within(page.evaluate(TYPING_SCRIPT) as Promise<boolean>, 400, false) : false;
-    return { typing };
+    const cursor = type === 'move' ? await within(page.evaluate(`${CURSOR_SCRIPT}(${JSON.stringify([x, y])})`) as Promise<string>, 150, 'default') : undefined;
+    return { typing, cursor };
+  }
+
+  /** Der Mensch setzt einen gespeicherten Zugang selbst ein, in die Seite, die er gerade ansieht. */
+  async userFill(entryId: string): Promise<boolean> {
+    const entry = this.#vault.get(String(entryId));
+    const page = await this.#front();
+    const fits = (address: string) => {
+      try {
+        const url = new URL(address);
+        return secureUrl(url) && hostMatches(url.hostname, entry.domain);
+      } catch {
+        return false;
+      }
+    };
+    if (!fits(page.url())) throw new Error(`Der Zugang „${entry.name}“ gehört zu ${entry.domain}, nicht zu dieser Seite.`);
+    for (const frame of page.frames()) {
+      if (!fits(frame.url())) continue;
+      const password = await frame.$('input[type=password]:visible');
+      // das Feld für den Namen steht vor dem Passwort; bei zweistufigen Anmeldungen steht es allein da
+      const user = password
+        ? (await password.evaluateHandle((field: any) => {
+            const inputs = [...(field.form ?? field.getRootNode()).querySelectorAll('input')];
+            return inputs.slice(0, inputs.indexOf(field)).filter((f: any) => ['text', 'email', 'tel'].includes(f.type) && !f.disabled && !f.readOnly && f.getClientRects().length).pop() ?? null;
+          })).asElement()
+        : await frame.$('input[autocomplete=username]:visible, input[type=email]:visible, input[type=text][name*=user i]:visible, input[type=text][name*=login i]:visible, input[type=text][id*=user i]:visible');
+      if (!password && !(user && entry.username)) continue;
+      if (user && entry.username) await (user as ElementHandle<Element>).fill(entry.username);
+      if (password) {
+        this.#typed.add(entry.password);
+        await password.evaluate((node: any) => node.setAttribute('data-eddie-secret', '1'));
+        await password.fill(entry.password);
+      }
+      this.#touched();
+      return true;
+    }
+    throw new Error('Auf dieser Seite ist gerade kein Anmeldefeld');
   }
 
   /** Was der Mensch auf seiner Tastatur ändert: erst so viele Zeichen löschen, dann Neues schreiben. */

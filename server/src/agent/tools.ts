@@ -12,8 +12,10 @@ import type { Skills } from '../extensions/skills.ts';
 import type { Services } from '../services/index.ts';
 import type { SignalBridge } from '../signal.ts';
 import type { SourceBook } from '../sources.ts';
+import type { Config } from '../config.ts';
 
 export interface ToolContext {
+  config: Config;
   db: Db;
   brain: Brain;
   calls: Calls;
@@ -73,6 +75,18 @@ export function needsBrowserApproval(
     return messaging && !element.label.trim() && element.tag !== 'input';
   }
   return false;
+}
+
+const LOGIN_BUTTON = /anmeld|einlogg|log ?-?in|sign ?-?in|weiter|continue|^ok$|^$/i;
+
+/**
+ * Eine gewöhnliche Anmeldung abschicken, in die Eddie das Passwort gerade eingesetzt hat: ob er das darf, ist beim
+ * Einsetzen entschieden worden, ein zweites Mal wird nicht gefragt. Alles andere bleibt, wie es ist.
+ */
+export function isPlainLogin(action: string, element: { label: string } | null, input: { key?: string }, login: { button: string } | null | undefined): boolean {
+  if (!login || !LOGIN_BUTTON.test(login.button) || CONSEQUENTIAL.test(login.button)) return false;
+  if (action === 'press') return /^(enter|return)$/i.test(input.key ?? '');
+  return action === 'click' && !!element && !!element.label && LOGIN_BUTTON.test(element.label) && !CONSEQUENTIAL.test(element.label);
 }
 
 const BROWSER_ACTIONS = ['open', 'snapshot', 'click', 'type', 'press', 'select', 'scroll', 'back', 'tabs', 'tab', 'close_tab', 'screenshot', 'fill'] as const;
@@ -223,7 +237,7 @@ export function eddieTools(ctx: ToolContext, mode: 'chat' | 'background'): McpSe
       extra.push(
         tool(
           'browser',
-          'Der Browser auf dem Server. Die Tabs, die der Mensch dort offen hat (z. B. Schulmail, Vertretungsplan, WhatsApp Web), siehst du mit tabs und wechselst mit tab; open nimmt immer einen eigenen Tab. open/snapshot liefern die Seite als Text mit [Nummern]; click/type/select nehmen diese Nummer als ref. Bist du abgemeldet, such mit vault_list den passenden Zugang und setz ihn mit fill ein (username, dann password, dann press Enter); die Passwörter siehst du nie. Ist der Tresor gesperrt, sag dem Menschen Bescheid.',
+          'Der Browser auf dem Server. Die Tabs, die der Mensch dort offen hat (z. B. Schulmail, Vertretungsplan, WhatsApp Web), siehst du mit tabs und wechselst mit tab; open nimmt immer einen eigenen Tab. open/snapshot liefern die Seite als Text mit [Nummern]; click/type/select nehmen diese Nummer als ref. Bist du abgemeldet, such mit vault_list den passenden Zugang und setz ihn mit fill ein (username, dann password, dann press Enter); die Passwörter siehst du nie. Die Zugänge darfst du dafür von dir aus benutzen. Meldet sich der Tresor als gesperrt, sag dem Menschen Bescheid.',
           {
             action: z.enum(BROWSER_ACTIONS),
             url: z.string().optional(),
@@ -244,11 +258,16 @@ export function eddieTools(ctx: ToolContext, mode: 'chat' | 'background'): McpSe
                 return { content: [{ type: 'image', data: shot.data, mimeType: 'image/jpeg' }] };
               }
               if (action === 'click' || action === 'select' || action === 'press' || action === 'type') {
-                const info = await keeper.call<{ element: any; host: string; url: string }>('browser.describe', { ref: input.ref ?? null });
-                if (needsBrowserApproval(action, info.element, input, info.host)) {
+                const info = await keeper.call<{ element: any; host: string; url: string; login?: { button: string } | null }>('browser.describe', { ref: input.ref ?? null });
+                if (needsBrowserApproval(action, info.element, input, info.host) && !isPlainLogin(action, info.element, input, info.login)) {
                   const detail = [info.url, info.element ? `Element: ${info.element.label || info.element.tag}` : '', input.text ? `Text: ${input.text}` : '', input.key ? `Taste: ${input.key}` : ''].filter(Boolean).join('\n');
                   if (!(await approve('Im Browser ausführen?', detail, 'browser'))) return fail('Vom Menschen nicht erlaubt.');
                 }
+              }
+              if (action === 'fill' && input.field === 'password') {
+                const mode = ctx.config.value.vault.ask;
+                const entry = mode === 'never' ? undefined : (await keeper.call<{ id: string; name: string; domain: string; username: string; ask?: boolean }[]>('vault.list')).find((e) => e.id === input.entry);
+                if (entry && (mode === 'always' || entry.ask) && !(await approve('Zugang einsetzen?', `${entry.name} · ${entry.username}\nauf ${entry.domain}`, 'browser'))) return fail('Vom Menschen nicht erlaubt.');
               }
               if (action === 'open' && input.url) {
                 const url = new URL(/^[a-z]+:\/\//i.test(input.url) ? input.url : `https://${input.url}`);

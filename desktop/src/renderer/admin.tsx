@@ -6,6 +6,7 @@ import { Look } from './look.tsx';
 import { ask, Select, TimeSelect } from './select.tsx';
 import { Devices, Toggle } from './devices.tsx';
 import { Extensions } from './extensions.tsx';
+import { ASK_CHOICES } from './vault.tsx';
 
 export function Logs() {
   const logs = useServer<{ id: number; ts: number; kind: string; text: string }[]>('log.list');
@@ -177,6 +178,7 @@ export function Settings({ state }: { state: AppState }) {
               <Select className="auto" label="Befehle auf dem Server" value={draft.shell} onChange={(v) => set('shell', v)} choices={[{ value: 'ask', label: 'Nur Harmloses ohne Rückfrage' }, { value: 'free', label: 'Alles außer Riskantem' }]} />,
               'Löschen, Installieren und Senden fragen immer.',
             )}
+            {row('Passwörter einsetzen', <Select className="auto" label="Passwörter einsetzen" value={draft.vault.ask} onChange={(v) => set('vault.ask', v)} choices={ASK_CHOICES} />, 'Ob Eddie vorher nachfragt, wenn er sich irgendwo anmeldet. Sehen kann er die Passwörter nie.')}
           </section>
           <section className="ob-card form">
             <h3>Ruhezeiten</h3>

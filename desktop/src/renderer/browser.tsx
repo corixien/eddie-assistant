@@ -27,6 +27,8 @@ interface View {
   /** Eingabefelder und übermalte Geheimnisse, in Pixeln der Seite */
   fields: [number, number, number, number][];
   masked: [number, number, number, number][];
+  /** gespeicherte Zugänge, die auf dieses Anmeldefeld passen */
+  logins: { id: string; name: string; username: string }[];
   loading: boolean;
   stale: boolean;
   desktop: boolean;
@@ -61,6 +63,9 @@ export function BrowserView() {
   const [vault, setVault] = useState(false);
   const [zoom, setZoom] = useState<Zoom>(NO_ZOOM);
   const [focusY, setFocusY] = useState(0);
+  const [cursor, setCursor] = useState('default');
+  const [hidden, setHidden] = useState('');
+  const bar = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
@@ -189,6 +194,20 @@ export function BrowserView() {
       else if (type === 'click') keyboard.hide();
     });
 
+  /** Überfahren: immer nur die neueste Stelle, und zurück kommt der passende Mauszeiger. */
+  const pointed = useRef<{ x: number; y: number } | null>(null);
+  const point = (where: { x: number; y: number }) => {
+    const waiting = !!pointed.current;
+    pointed.current = where;
+    if (waiting) return;
+    run(async () => {
+      const step = pointed.current!;
+      pointed.current = null;
+      const result = await call<{ cursor?: string }>('browser.pointer', { type: 'move', ...step });
+      if (result.cursor) setCursor(result.cursor);
+    });
+  };
+
   /* ---------- Finger und Maus ---------- */
 
   const fingers = useRef(new Map<number, Finger>());
@@ -227,9 +246,9 @@ export function BrowserView() {
     const last = fingers.current.get(e.pointerId);
     if (!last) {
       // die Maus nur so oft melden, wie Menüs es brauchen
-      if (e.pointerType === 'mouse' && Date.now() - hovered.current > 150) {
+      if (e.pointerType === 'mouse' && Date.now() - hovered.current > 40) {
         hovered.current = Date.now();
-        send('browser.pointer', { type: 'move', ...at(e.clientX, e.clientY) });
+        point(at(e.clientX, e.clientY));
       }
       return;
     }
@@ -284,13 +303,33 @@ export function BrowserView() {
     click('click', g.at, touch);
   };
 
+  /** Die gewohnten Tasten eines Browsers. */
+  const shortcut = (e: React.KeyboardEvent) => {
+    const key = e.key.toLowerCase();
+    const ctrl = (e.ctrlKey || e.metaKey) && !e.altKey;
+    const job =
+      ctrl && key === 't' ? () => send('browser.newTab')
+      : ctrl && key === 'w' ? () => send('browser.dismiss', { tab: view?.tabs.findIndex((t) => t.shown) ?? 0 })
+      : ctrl && key === 'l' ? () => bar.current?.focus()
+      : (ctrl && key === 'r') || e.key === 'F5' ? () => send('browser.nav', { direction: 'reload' })
+      : e.altKey && e.key === 'ArrowLeft' ? () => send('browser.nav', { direction: 'back' })
+      : e.altKey && e.key === 'ArrowRight' ? () => send('browser.nav', { direction: 'forward' })
+      : null;
+    if (!job) return;
+    e.preventDefault();
+    e.stopPropagation();
+    job();
+  };
+  const fill = (entry: string) => send('browser.userFill', { entry });
+  const logins = view?.logins ?? [];
+
   if (status.error) return <Empty title="Der Browser ist nicht erreichbar">{status.error}</Empty>;
   if (status.data && !status.data.browser) return <Empty title="Kein Browser auf dem Server">Auf dem Server wurde kein Chromium gefunden.</Empty>;
 
   const percent = ([x, y, w, h]: number[]) => ({ left: `${(x! / view!.width) * 100}%`, top: `${(y! / view!.height) * 100}%`, width: `${(w! / view!.width) * 100}%`, height: `${(h! / view!.height) * 100}%` });
 
   return (
-    <div className={`browser ${full.full ? 'full' : ''}`} ref={root}>
+    <div className={`browser ${full.full ? 'full' : ''}`} ref={root} onKeyDownCapture={shortcut}>
       {!(full.full && mobile) && (
         <div className="tabstrip" role="tablist" aria-label="Offene Tabs">
           {view?.tabs.map((tab, i) => (
@@ -324,16 +363,18 @@ export function BrowserView() {
           </button>
         )}
         <IconButton icon="refresh" label="Neu laden" onClick={() => send('browser.nav', { direction: 'reload' })} />
-        <input className="ob-input grow address" aria-label="Adresse oder Suche" placeholder="Adresse oder Suche" value={typed ?? view?.url ?? ''} onFocus={(e) => e.target.select()} onChange={(e) => setTyped(e.target.value)} onBlur={() => setTyped((t) => (t === view?.url ? null : t))} />
+        <input ref={bar} className="ob-input grow address" aria-label="Adresse oder Suche" placeholder="Adresse oder Suche" value={typed ?? view?.url ?? ''} onFocus={(e) => e.target.select()} onChange={(e) => setTyped(e.target.value)} onBlur={() => setTyped((t) => (t === view?.url ? null : t))} />
         {mobile && <IconButton icon="pen" label="Tastatur" pressed={keyboard.open} onClick={() => (keyboard.open ? keyboard.hide() : keyboard.show())} />}
         {mobile && <IconButton icon="monitor" label="Desktop-Ansicht" pressed={!!view?.desktop} onClick={() => send('browser.site', { desktop: !view?.desktop })} />}
         <IconButton icon={full.full ? 'shrink' : 'expand'} label={full.full ? 'Vollbild beenden' : 'Vollbild'} onClick={() => full.set(!full.full)} />
-        <IconButton icon="key" label="Gespeicherte Zugänge" pressed={vault} onClick={() => setVault(!vault)} />
+        <span className={logins.length ? 'keyed has' : 'keyed'}>
+          <IconButton icon="key" label="Gespeicherte Zugänge" pressed={vault} onClick={() => setVault(!vault)} />
+        </span>
       </form>
       {view?.offer && status.data && <SaveOffer offer={view.offer} status={status.data} blocked={!!key?.changed} onDone={() => void status.reload()} />}
       {status.data?.initialized && status.data.locked && !view?.offer && !vault && (
         <div className="banner">
-          Der Tresor ist gesperrt. Eddie kann sich gerade nirgends anmelden.
+          Einmal noch dein Tresor-Passwort, danach bleibt der Tresor offen.
           <button className="ob-btn" data-size="sm" onClick={() => setVault(true)}>
             Entsperren
           </button>
@@ -354,7 +395,7 @@ export function BrowserView() {
             <div
               className="page"
               ref={page}
-              style={{ width, height, transform: `translate(${zoom.x}px, ${zoom.y - shift}px) scale(${zoom.k})` }}
+              style={{ width, height, cursor, transform: `translate(${zoom.x}px, ${zoom.y - shift}px) scale(${zoom.k})` }}
               onPointerDown={down}
               onPointerMove={move}
               onPointerUp={up}
@@ -362,7 +403,7 @@ export function BrowserView() {
               onContextMenu={(e) => e.preventDefault()}
               onWheel={(e) => scroll(at(e.clientX, e.clientY), e.deltaX * (e.deltaMode === 1 ? 40 : 1), e.deltaY * (e.deltaMode === 1 ? 40 : 1))}
             >
-              <img src={`data:image/jpeg;base64,${view.data}`} alt={`Seite im Browser: ${view.url}`} draggable={false} />
+              <img src={`data:image/${view.data.startsWith('iVBOR') ? 'png' : 'jpeg'};base64,${view.data}`} alt={`Seite im Browser: ${view.url}`} draggable={false} />
               {view.masked.map((rect, i) => (
                 <span key={i} className="mask" style={percent(rect)} aria-label="Passwortfeld, verdeckt">
                   ••••
@@ -383,6 +424,18 @@ export function BrowserView() {
           ) : (
             <p className="ob-muted screen-wait">{view && !view.loading ? 'Kein Bild: auf der Seite steht gerade ein Geheimnis im Klartext.' : 'Die Seite wird geladen …'}</p>
           )}
+          {!!logins.length && !view?.masked.length && !view?.offer && hidden !== view?.url && (
+            <div className="fillbar">
+              <Icon name="key" />
+              <span>Anmelden als</span>
+              {logins.slice(0, 3).map((login) => (
+                <button key={login.id} className="ob-btn" data-size="sm" data-variant="primary" onClick={() => fill(login.id)}>
+                  {login.username || login.name}
+                </button>
+              ))}
+              <IconButton icon="close" label="Ausblenden" onClick={() => setHidden(view!.url)} />
+            </div>
+          )}
           {view && !view.owner && (
             <button className="ob-btn elsewhere" data-size="sm" onClick={claim}>
               Am anderen Gerät in Benutzung · Hier anpassen
@@ -397,7 +450,20 @@ export function BrowserView() {
         </div>
         {vault && status.data && (
           <aside className="drawer">
-            <VaultPanel status={status.data} reload={() => void status.reload()} />
+            <VaultPanel
+              status={status.data}
+              reload={() => void status.reload()}
+              page={view?.url ?? ''}
+              open={(url) => {
+                send('browser.go', { url });
+                if (mobile) setVault(false);
+              }}
+              fill={(id) => {
+                fill(id);
+                if (mobile) setVault(false);
+              }}
+              close={() => setVault(false)}
+            />
           </aside>
         )}
       </div>
@@ -407,17 +473,16 @@ export function BrowserView() {
 
 function SaveOffer({ offer, status, blocked, onDone }: { offer: NonNullable<View['offer']>; status: VaultStatus; blocked: boolean; onDone(): void }) {
   const [master, setMaster] = useState('');
-  const [again, setAgain] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const needs = !status.initialized ? 'new' : status.locked ? 'unlock' : null;
-  const ready = !blocked && (needs === null || (needs === 'unlock' ? !!master : master.length >= 10 && master === again));
+  // nur ein Tresor von früher will noch einmal sein Passwort
+  const needs = status.initialized && status.locked;
+  const ready = !blocked && (!needs || !!master);
 
   const answer = async (choice: 'save' | 'never' | 'no') => {
     try {
       const sealed = choice === 'save' && needs ? await seal(status.publicKey, { master }) : undefined;
       await call('browser.offer', { choice, sealed });
       setMaster('');
-      setAgain('');
       setError(null);
       onDone();
     } catch (e) {
@@ -440,13 +505,7 @@ function SaveOffer({ offer, status, blocked, onDone }: { offer: NonNullable<View
           {offer.domain}
           {offer.username && ` · ${offer.username}`}
         </div>
-        {needs === 'new' && <div className="small">Einmal ein Tresor-Passwort festlegen (mindestens 10 Zeichen), damit die Zugänge verschlüsselt sind.</div>}
-        {needs && (
-          <div className="row">
-            <input className="ob-input grow" type="password" placeholder="Tresor-Passwort" autoComplete={needs === 'new' ? 'new-password' : 'off'} value={master} onChange={(e) => setMaster(e.target.value)} />
-            {needs === 'new' && <input className="ob-input grow" type="password" placeholder="Noch einmal" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />}
-          </div>
-        )}
+        {needs && <input className="ob-input" type="password" placeholder="Tresor-Passwort, ein letztes Mal" autoComplete="off" value={master} onChange={(e) => setMaster(e.target.value)} />}
         {error && <div className="small danger-text">{error}</div>}
       </div>
       <button className="ob-btn" data-size="sm" data-variant="primary" disabled={!ready}>

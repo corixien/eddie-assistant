@@ -76,7 +76,7 @@ const RISKY = [
   /\/dev\/tcp\//,
 ];
 
-const SECRET_HINTS = [/\.claude\b/i, /\.ssh\b/i, /\.gnupg\b/, /credentials/i, /\bsecrets\//, /eddie-keeper/, /backup\.key/, /id_(rsa|ed25519|ecdsa)/, /\/etc\/shadow/, /\/proc\/(\d+|self)\/(environ|mem)/, /CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_(API_KEY|AUTH_TOKEN)/i, /eddie\.db/i, /settings\.json/i];
+const SECRET_HINTS = [/\.claude\b/i, /\.ssh\b/i, /\.gnupg\b/, /credentials/i, /\bsecrets\//, /eddie-keeper/, /backup\.key/, /id_(rsa|ed25519|ecdsa)/, /\/etc\/shadow/, /\/proc\/(\d+|self)\/(environ|mem)/, /CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_(API_KEY|AUTH_TOKEN)/i, /eddie\.db/i, /settings\.json/i, /vault\.(key|json)/i, /ProtectedData/i];
 
 /** Ist der Befehl so harmlos, dass er ohne Rückfrage laufen darf? */
 export function isHarmless(command: string, work: string): boolean {

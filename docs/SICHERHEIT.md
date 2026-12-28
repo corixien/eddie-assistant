@@ -19,13 +19,21 @@ Was in Mails, auf Webseiten oder auf dem Bildschirm steht, ist für Eddie Inhalt
 Claude soll Zugänge benutzen können, ohne die Passwörter je zu sehen.
 
 - Sie liegen im **Keeper**, einem eigenen Prozess. Auf dem Server läuft er als eigener Benutzer `eddie-keeper`, dessen Dateien `eddie` (und damit Claude) nicht lesen kann.
-- Die Datei ist mit deinem Tresor-Passwort verschlüsselt (scrypt, AES-256-GCM). Nach einem Neustart ist der Tresor gesperrt.
-- Die App verschlüsselt Tresor-Passwort und neue Zugänge direkt für den Keeper. Der Server reicht sie nur durch. Jede Sendung gilt nur einmal und fünf Minuten lang.
+- Die Datei ist verschlüsselt (AES-256-GCM). Der Tresor öffnet sich selbst, auch nach einem Neustart: Der Schlüssel liegt
+  in `vault.key` daneben, unter Windows an dein Konto gebunden (DPAPI), unter Linux nur für `eddie-keeper` lesbar. Du
+  musst dir kein Tresor-Passwort merken.
+- Ob Eddie nachfragt, bevor er ein Passwort einsetzt, stellst du ein: nie (Standard), nur bei als wichtig markierten
+  Zugängen, immer. Du selbst setzt Zugänge in der Live-Ansicht mit einem Klick ein.
+- Wer bei einem Eintrag die Domain ändert, muss das Passwort neu eingeben: sonst ließe es sich auf eine fremde Seite
+  umlenken.
+- Zur Prüfung wird nie ein gespeichertes Passwort in eine Webseite gereicht; verglichen wird im Keeper.
+- Die App verschlüsselt neue Zugänge direkt für den Keeper. Der Server reicht sie nur durch. Jede Sendung gilt nur einmal und fünf Minuten lang.
 - „Passwort speichern?“ fragt nur nach Passwörtern, die du selbst im Browser getippt hast.
 - Der Keeper gibt nie ein Passwort heraus. Er setzt es selbst ein, und zwar nur auf der Domain des Eintrags, über https und in ein Passwortfeld.
 - Aus Seitentext, Titeln, Adressen und Fehlermeldungen werden bekannte Passwörter geschwärzt. Bildschirmfotos übermalen die Felder; steht ein Passwort als Text auf der Seite, gibt es kein Foto.
 - Bank-, Bezahl- und Handelskonten nimmt der Tresor nicht an.
-- Auch in deiner eigenen Live-Ansicht des Browsers werden Passwortfelder nie gemalt. Beim Tippen dort gilt als geheim,
+- Auch in deiner eigenen Live-Ansicht des Browsers werden Passwortfelder nie gemalt: Die Seite zeichnet ihren Inhalt
+  unsichtbar, auch nach „Passwort anzeigen“. Beim Tippen dort gilt als geheim,
   was in einem Passwortfeld steht oder was du einfügst (ab 6 Zeichen); normal getippte Wörter in anderen Feldern werden
   nicht geschwärzt, sonst wäre nach ein paar Suchanfragen die halbe Seite unleserlich.
 
@@ -33,10 +41,13 @@ Der Abnahmetest dazu ist `server/test/keeper.test.ts`.
 
 ### Wo das aufhört
 
+- **Ohne Tresor-Passwort gilt:** Wer als dein Benutzer Programme ausführt, kann den Tresor öffnen. Gestohlene Platten
+  schützt unter Linux nur eine verschlüsselte Festplatte (LUKS).
 - **Die Webseite selbst** bekommt dein Passwort, wie beim Anmelden von Hand. Trage nur Seiten ein, denen du traust.
 - **Die App merkt sich den Schlüssel des Keepers beim ersten Mal.** Wäre der Server schon davor übernommen, könnte er einen falschen Schlüssel zeigen. Die Prüfsumme steht in der Ansicht „Browser“ hinter dem Schlüssel-Symbol.
 - **Ein Angreifer mit Root-Rechten** auf dem Server kann alles lesen, auch den Arbeitsspeicher des Keepers. Deshalb läuft Claude nie als Root.
-- **Wenn dieser PC der Server ist** (Windows), läuft der Keeper unter deinem eigenen Benutzer. Die Trennung besteht dann nur aus den Regeln oben, nicht aus dem Betriebssystem. Für echte Zugänge ist der Linux-Server der richtige Ort.
+- **Wenn dieser PC der Server ist** (Windows), läuft der Keeper unter deinem eigenen Benutzer. Die Trennung besteht dann nur aus den Regeln oben, nicht aus dem Betriebssystem: Ein Befehl, den Eddie ausführen
+  darf, liefe unter demselben Konto wie der Tresor. Für echte Zugänge ist der Linux-Server der richtige Ort.
 
 ## Geräte und Netz
 

@@ -3,7 +3,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { decide, decideConnector, forbiddenPaths, isHarmless, isInside, isPrivateHost, type PolicyContext } from '../src/agent/policy.ts';
-import { needsBrowserApproval } from '../src/agent/tools.ts';
+import { isPlainLogin, needsBrowserApproval } from '../src/agent/tools.ts';
 
 const home = join(homedir(), '.eddie-test');
 const ctx: PolicyContext = {
@@ -109,6 +109,14 @@ test('Browser: nach außen wirkende Klicks brauchen ein Ja', () => {
   assert.equal(needsBrowserApproval('type', el('', { host: 'web.telegram.org' }), { text: 'hi\n' }, ''), true);
   assert.equal(needsBrowserApproval('type', el('Suche'), { text: 'hi' }, ''), false);
   assert.equal(needsBrowserApproval('click', null, {}, ''), true, 'unbekanntes Element');
+  // nur eine selbst ausgefüllte, gewöhnliche Anmeldung geht ohne zweite Rückfrage
+  const login = { button: 'Anmelden' };
+  assert.equal(isPlainLogin('press', null, { key: 'Enter' }, login), true);
+  assert.equal(isPlainLogin('click', el('Anmelden', { type: 'submit' }), {}, login), true);
+  assert.equal(isPlainLogin('press', null, { key: 'Enter' }, null), false);
+  assert.equal(isPlainLogin('press', null, { key: 'Enter' }, { button: 'Konto löschen' }), false);
+  assert.equal(isPlainLogin('click', el('Jetzt kaufen'), {}, login), false);
+  assert.equal(isPlainLogin('click', el('Abmelden'), {}, login), false);
 });
 
 test('Datenabruf über das Claude-Konto liest nur, auch wenn Fremdtext etwas anderes verlangt', () => {

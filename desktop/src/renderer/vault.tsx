@@ -1,7 +1,8 @@
-/** Der Tresor: Zugänge, die Eddie einsetzen, aber nie lesen kann. */
+/** Die gespeicherten Zugänge: wie in einem Passwortmanager, nur dass niemand die Passwörter ansehen kann. */
 import { useEffect, useState, type FormEvent } from 'react';
 import { call, errorText, useServer } from './api.ts';
 import { fingerprint, seal } from './seal.ts';
+import { ask, Select } from './select.tsx';
 import { Icon, IconButton } from './ui.tsx';
 
 export interface VaultStatus {
@@ -15,7 +16,14 @@ interface Entry {
   name: string;
   domain: string;
   username: string;
+  ask?: boolean;
 }
+
+export const ASK_CHOICES = [
+  { value: 'never', label: 'Nie fragen' },
+  { value: 'marked', label: 'Nur bei wichtigen' },
+  { value: 'always', label: 'Immer fragen' },
+];
 
 /** Der erste gesehene Schlüssel wird gemerkt; ändert er sich, warnt die App. */
 export function usePinnedKey(key: string | undefined) {
@@ -31,11 +39,47 @@ export function usePinnedKey(key: string | undefined) {
   return print;
 }
 
-/** Die gespeicherten Zugänge: ansehen, von Hand ergänzen, löschen, sperren. */
-export function VaultPanel({ status: s, reload }: { status: VaultStatus; reload(): void }) {
+/** Gehört die angezeigte Seite zu dieser Domain? */
+function onDomain(page: string | undefined, domain: string): boolean {
+  try {
+    const host = new URL(page!).hostname;
+    return host === domain || host.endsWith(`.${domain}`);
+  } catch {
+    return false;
+  }
+}
+
+/** Ein Buchstabe in eigener Farbe statt eines fremden Logos. */
+function Mark({ entry }: { entry: Entry }) {
+  const parts = entry.domain.split('.');
+  const word = entry.name !== entry.domain ? entry.name : (parts.at(-2) ?? parts[0]!);
+  const colors = ['blue', 'green', 'orange', 'pink', 'sand'];
+  const color = colors[[...entry.domain].reduce((sum, c) => sum + c.charCodeAt(0), 0) % colors.length];
+  return (
+    <span className="login-mark" style={{ ['--mark' as string]: `var(--ob-pop-${color})` }} aria-hidden="true">
+      {word.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+interface Props {
+  status: VaultStatus;
+  reload(): void;
+  /** Adresse der angezeigten Seite */
+  page: string;
+  open(url: string): void;
+  fill(id: string): void;
+  close(): void;
+}
+
+export function VaultPanel({ status: s, reload, page, open, fill, close }: Props) {
   const entries = useServer<Entry[]>('vault.list', undefined, ['vault']);
+  const settings = useServer<{ vault: { ask: string } }>('settings.get', undefined, ['settings']);
   const key = usePinnedKey(s.publicKey);
   const [error, setError] = useState<string | null>(null);
+  const [form, setForm] = useState<Partial<Entry> | null>(null);
+  const [search, setSearch] = useState('');
+  const locked = s.initialized && s.locked;
 
   const done = () => (reload(), void entries.reload());
   const act = async (method: string, payload: Record<string, unknown>) => {
@@ -44,19 +88,21 @@ export function VaultPanel({ status: s, reload }: { status: VaultStatus; reload(
     await call(method, { sealed: await seal(s.publicKey, payload) });
     done();
   };
-  const guard = (task: Promise<unknown>) => task.catch((e) => setError(errorText(e)));
+  const fail = (e: unknown) => setError(errorText(e));
+
+  const all = entries.data ?? [];
+  const wanted = search.trim().toLowerCase();
+  // was zur Seite passt, steht oben
+  const shown = all.filter((e) => !wanted || `${e.name} ${e.domain} ${e.username}`.toLowerCase().includes(wanted)).sort((a, b) => Number(onDomain(page, b.domain)) - Number(onDomain(page, a.domain)) || a.name.localeCompare(b.name));
 
   return (
-    <div className="form">
-      <div className="view-head">
-        <h2>Gespeicherte Zugänge</h2>
-        {s.initialized && !s.locked && (
-          <button className="ob-btn" data-size="sm" onClick={() => void guard(call('vault.lock').then(done))}>
-            <Icon name="lock" />
-            Sperren
-          </button>
-        )}
-      </div>
+    <div className="vault">
+      <header className="vault-head">
+        {form && <IconButton icon="back" label="Zurück zur Liste" onClick={() => (setForm(null), setError(null))} />}
+        <h2>{form ? (form.id ? 'Zugang ändern' : 'Neuer Zugang') : 'Zugänge'}</h2>
+        {!form && !locked && <IconButton icon="plus" label="Zugang hinzufügen" onClick={() => setForm({})} />}
+        <IconButton icon="close" label="Schließen" onClick={close} />
+      </header>
       {key?.changed && (
         <p className="note danger">
           Der Schlüssel des Tresors ist ein anderer als beim ersten Mal ({key.value}). Wenn du den Server nicht neu eingerichtet hast, gib nichts ein.{' '}
@@ -66,40 +112,111 @@ export function VaultPanel({ status: s, reload }: { status: VaultStatus; reload(
         </p>
       )}
       {error && <p className="note danger">{error}</p>}
-      {!s.initialized ? (
-        <SetMaster onSubmit={(master) => guard(act('vault.init', { master }))} />
-      ) : s.locked ? (
-        <Unlock onSubmit={(master) => guard(act('vault.unlock', { master }))} />
+      {locked ? (
+        <Unlock onSubmit={(master) => void act('vault.unlock', { master }).catch(fail)} />
+      ) : form ? (
+        <EntryForm
+          key={form.id ?? 'new'}
+          entry={form}
+          save={(entry) => void act('vault.save', { entry }).then(() => setForm(null), fail)}
+          remove={async () => {
+            if (await ask(`„${form.name}“ endgültig löschen?`, 'Löschen')) await act('vault.remove', { id: form.id }).then(() => setForm(null), fail);
+          }}
+        />
       ) : (
-        <Entries entries={entries.data ?? []} act={act} onError={setError} />
+        <>
+          {all.length > 5 && <input className="ob-input" type="search" aria-label="Zugänge durchsuchen" placeholder="Suchen" value={search} onChange={(e) => setSearch(e.target.value)} />}
+          {!all.length && <p className="ob-muted">Noch keine Zugänge. Melde dich im Browser an, dann fragt Eddie, ob er sich das Passwort merken soll.</p>}
+          <ul>
+            {shown.map((entry) => {
+              const here = onDomain(page, entry.domain);
+              return (
+                <li key={entry.id} className="login">
+                  <button className="login-main" title={here ? 'Auf dieser Seite einsetzen' : `${entry.domain} öffnen`} onClick={() => (here ? fill(entry.id) : open(`https://${entry.domain}`))}>
+                    <Mark entry={entry} />
+                    <span className="login-text">
+                      <strong>{entry.name}</strong>
+                      <span>{entry.username || entry.domain}</span>
+                    </span>
+                    {here && <span className="chip">Einsetzen</span>}
+                  </button>
+                  <IconButton icon="pen" label={`${entry.name} ändern`} onClick={() => setForm(entry)} />
+                </li>
+              );
+            })}
+          </ul>
+          <footer className="vault-foot">
+            <label>
+              Bevor Eddie ein Passwort einsetzt
+              <Select label="Bevor Eddie ein Passwort einsetzt" value={settings.data?.vault.ask ?? 'never'} choices={ASK_CHOICES} onChange={(value) => void call('settings.set', { patch: { vault: { ask: value } } }).then(() => settings.reload(), fail)} />
+            </label>
+            <p className="ob-muted small">Die Passwörter kann niemand ansehen, auch Eddie nicht. Eingesetzt werden sie nur auf der passenden Seite. Keine Bank- oder Bezahlkonten.</p>
+            {key && (
+              <details className="ob-muted small">
+                <summary>Fingerabdruck des Tresors</summary>
+                {key.value}
+              </details>
+            )}
+          </footer>
+        </>
       )}
-      {key && <p className="ob-muted small">Fingerabdruck des Tresors: {key.value}</p>}
     </div>
   );
 }
 
-function SetMaster({ onSubmit }: { onSubmit(master: string): void }) {
-  const [a, setA] = useState('');
-  const [b, setB] = useState('');
+function EntryForm({ entry, save, remove }: { entry: Partial<Entry>; save(entry: Record<string, unknown>): void; remove(): void }) {
+  const [domain, setDomain] = useState(entry.domain ?? '');
+  const [username, setUsername] = useState(entry.username ?? '');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState(entry.name && entry.name !== entry.domain ? entry.name : '');
+  const [marked, setMarked] = useState(!!entry.ask);
+  const moved = !!entry.id && domain.trim().toLowerCase() !== entry.domain;
+
   return (
     <form
-      className="ob-card form"
-      onSubmit={(e) => {
+      className="form"
+      onSubmit={(e: FormEvent) => {
         e.preventDefault();
-        onSubmit(a);
+        save({ id: entry.id, domain, username, password, name, ask: marked });
       }}
     >
-      <h3>Tresor anlegen</h3>
-      <p className="ob-muted">Das Tresor-Passwort verschlüsselt alle Zugänge. Es wird nirgends gespeichert; vergisst du es, sind sie verloren.</p>
-      <input className="ob-input" type="password" autoComplete="new-password" placeholder="Tresor-Passwort (mindestens 10 Zeichen)" value={a} onChange={(e) => setA(e.target.value)} />
-      <input className="ob-input" type="password" autoComplete="new-password" placeholder="Noch einmal" value={b} onChange={(e) => setB(e.target.value)} />
-      <button className="ob-btn" data-variant="primary" disabled={a.length < 10 || a !== b}>
-        Anlegen
+      <label className="field">
+        Website
+        <input className="ob-input" placeholder="z. B. moodle.schule.de" value={domain} onChange={(e) => setDomain(e.target.value)} required autoFocus={!entry.id} />
+      </label>
+      <label className="field">
+        Benutzername
+        <input className="ob-input" autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} />
+      </label>
+      <label className="field">
+        Passwort
+        <input className="ob-input" type="password" autoComplete="new-password" placeholder={entry.id && !moved ? 'unverändert' : ''} value={password} onChange={(e) => setPassword(e.target.value)} required={!entry.id || moved} />
+      </label>
+      <label className="field">
+        Name (freiwillig)
+        <input className="ob-input" placeholder={domain} value={name} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={marked} onChange={(e) => setMarked(e.target.checked)} />
+        <span>
+          Wichtig
+          <span className="ob-muted small block">Bei „Nur bei wichtigen“ fragt Eddie vorher.</span>
+        </span>
+      </label>
+      <button className="ob-btn" data-variant="primary">
+        Speichern
       </button>
+      {entry.id && (
+        <button type="button" className="ob-btn" data-variant="ghost" onClick={remove}>
+          <Icon name="trash" />
+          Zugang löschen
+        </button>
+      )}
     </form>
   );
 }
 
+/** Nur für Tresore von früher: einmal das alte Tresor-Passwort, danach bleibt er offen. */
 function Unlock({ onSubmit }: { onSubmit(master: string): void }) {
   const [value, setValue] = useState('');
   return (
@@ -111,99 +228,12 @@ function Unlock({ onSubmit }: { onSubmit(master: string): void }) {
         setValue('');
       }}
     >
-      <h3>
-        <Icon name="lock" /> Tresor ist gesperrt
-      </h3>
-      <input className="ob-input" type="password" placeholder="Tresor-Passwort" value={value} onChange={(e) => setValue(e.target.value)} autoFocus />
+      <h3>Einmal noch entsperren</h3>
+      <p className="ob-muted">Gib dein bisheriges Tresor-Passwort ein. Danach bleibt der Tresor offen, auch nach einem Neustart.</p>
+      <input className="ob-input" type="password" aria-label="Tresor-Passwort" placeholder="Tresor-Passwort" value={value} onChange={(e) => setValue(e.target.value)} autoFocus />
       <button className="ob-btn" data-variant="primary" disabled={!value}>
         Entsperren
       </button>
     </form>
-  );
-}
-
-function Entries({ entries, act, onError }: { entries: Entry[]; act(method: string, payload: Record<string, unknown>): Promise<void>; onError(e: string): void }) {
-  const [form, setForm] = useState<Record<string, string> | null>(null);
-  const [remove, setRemove] = useState<Entry | null>(null);
-  const [master, setMaster] = useState('');
-  const set = (k: string) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    try {
-      await act('vault.save', { master: form!.master, entry: { id: form!.id, name: form!.name, domain: form!.domain, username: form!.username, password: form!.password } });
-      setForm(null);
-    } catch (failure) {
-      onError(errorText(failure));
-    }
-  };
-
-  return (
-    <section>
-      <p className="ob-muted small">Eddie kann diese Zugänge auf der passenden Seite einsetzen, die Passwörter aber nie lesen. Keine Bank- oder Bezahlkonten eintragen.</p>
-      <div className="list">
-        {!entries.length && <p className="ob-muted">Noch keine Zugänge.</p>}
-        {entries.map((entry) => (
-          <div key={entry.id} className="row-item">
-            <Icon name="key" />
-            <div className="grow">
-              <div>{entry.name}</div>
-              <div className="ob-muted small">
-                {entry.domain} · {entry.username}
-              </div>
-            </div>
-            <IconButton icon="pen" label="Ändern" onClick={() => setForm({ ...entry, password: '' })} />
-            <IconButton icon="trash" label="Löschen" onClick={() => setRemove(entry)} />
-          </div>
-        ))}
-      </div>
-      {!form && (
-        <button className="ob-btn" data-size="sm" onClick={() => setForm({})}>
-          <Icon name="plus" />
-          Zugang von Hand
-        </button>
-      )}
-      {form && (
-        <form className="ob-card form" onSubmit={(e) => void submit(e)}>
-          <h3>{form.id ? 'Zugang ändern' : 'Neuer Zugang'}</h3>
-          <input className="ob-input" placeholder="Name, z. B. Schulportal" value={form.name ?? ''} onChange={set('name')} required />
-          <input className="ob-input" placeholder="Domain, z. B. moodle.schule.de" value={form.domain ?? ''} onChange={set('domain')} required />
-          <input className="ob-input" placeholder="Benutzername" autoComplete="off" value={form.username ?? ''} onChange={set('username')} />
-          <input className="ob-input" type="password" autoComplete="new-password" placeholder={form.id ? 'Neues Passwort (leer = unverändert)' : 'Passwort'} value={form.password ?? ''} onChange={set('password')} required={!form.id} />
-          <input className="ob-input" type="password" placeholder="Tresor-Passwort zur Bestätigung" value={form.master ?? ''} onChange={set('master')} required />
-          <div className="row">
-            <button type="button" className="ob-btn" data-variant="ghost" onClick={() => setForm(null)}>
-              Abbrechen
-            </button>
-            <button className="ob-btn" data-variant="primary">
-              Speichern
-            </button>
-          </div>
-        </form>
-      )}
-      {remove && (
-        <form
-          className="ob-card form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void act('vault.remove', { master, id: remove.id }).then(
-              () => (setRemove(null), setMaster('')),
-              (f) => onError(errorText(f)),
-            );
-          }}
-        >
-          <h3>„{remove.name}“ endgültig löschen?</h3>
-          <input className="ob-input" type="password" placeholder="Tresor-Passwort zur Bestätigung" value={master} onChange={(e) => setMaster(e.target.value)} />
-          <div className="row">
-            <button type="button" className="ob-btn" data-variant="ghost" onClick={() => setRemove(null)}>
-              Abbrechen
-            </button>
-            <button className="ob-btn" data-variant="danger" disabled={!master}>
-              Löschen
-            </button>
-          </div>
-        </form>
-      )}
-    </section>
   );
 }
