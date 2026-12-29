@@ -370,7 +370,7 @@ export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Edd
               </button>
             )}
             {asking && (
-              <button className="round" aria-label="In Claude fragen" title="In Claude fragen (Strg+Enter): neuer Chat in deiner Claude-App" onClick={() => void askClaude()}>
+              <button className="round" aria-label="In Claude fragen" title="In Claude fragen (Strg+Enter): neuer Chat auf claude.ai" onClick={() => void askClaude()}>
                 <Icon name="external" />
               </button>
             )}
