@@ -62,7 +62,8 @@ body.dragging .liquid-shape path { cursor: grabbing; }
 .liquid .fan.shown { visibility: visible; opacity: 1; translate: 0; pointer-events: auto; transition: opacity var(--ob-normal) var(--ob-ease-out) 60ms, translate var(--ob-slow) var(--ob-ease-out) 60ms; }
 .fan-way { display: flex; align-items: center; justify-content: flex-end; gap: var(--ob-2); min-width: 0; padding: 0 var(--ob-1) 0 var(--ob-3); border: 0; border-radius: 24px; background: transparent; color: var(--ob-text); font-size: var(--ob-text-sm); font-weight: var(--ob-medium); white-space: nowrap; cursor: pointer; }
 .liquid.left .fan-way { flex-direction: row-reverse; padding: 0 var(--ob-3) 0 var(--ob-1); }
-@media (hover: hover) { .fan-way:hover { background: var(--ob-bg-surface); } }
+/* Die Figur liegt über dem Symbolplatz von „Eddie“: Auch dort soll die Zeile markiert sein. */
+@media (hover: hover) { .fan-way:hover, .liquid:has(.liquid-figure > button:hover) .fan.shown .fan-way.middle { background: var(--ob-bg-surface); } }
 .fan-way:active { transform: scale(0.97); }
 .fan-icon { display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 auto; border-radius: 50%; }
 .fan-icon .ico svg { width: 20px; height: 20px; }
@@ -93,12 +94,32 @@ body[data-view="approve"] { overflow: hidden; background: var(--ob-bg-canvas); }
 .local-bar { display: flex; align-items: center; gap: var(--ob-1); padding: var(--ob-1) var(--ob-2) 0; }
 .local-bar .grow { flex: 1; }
 .local-bar .ob-btn[data-size="icon"] { width: var(--ob-h-sm); height: var(--ob-h-sm); }
+.local-bar .ob-btn[data-size="sm"] { height: var(--ob-h-sm); }
 .code-mark { display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--ob-r-group); background: color-mix(in srgb, var(--ob-pop-orange) 18%, transparent); color: var(--ob-pop-orange); }
 .code-mark .ico svg { width: 28px; height: 28px; }
-.local-history { position: fixed; inset: auto; margin: 0; width: min(320px, calc(100vw - 24px)); max-height: 60vh; overflow: auto; }
-.local-entry { display: flex; align-items: center; gap: 2px; }
-.local-entry .ob-menu-item { flex: 1; min-width: 0; display: flex; gap: var(--ob-2); text-align: left; }
-.local-entry .ob-menu-item .grow { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* Schalter „PC bedienen“: Aus ist er leer und grau, an ist er orange wie Claude Code */
+.pc-switch { display: inline-flex; align-items: center; gap: 6px; height: var(--ob-h-sm); padding: 0 6px 0 var(--ob-2); border: 1px solid var(--ob-border-strong); border-radius: 999px; background: transparent; color: var(--ob-text-muted); font-size: var(--ob-text-sm); font-weight: var(--ob-medium); white-space: nowrap; cursor: pointer; }
+.pc-switch .ico svg { width: 15px; height: 15px; }
+.pc-switch i { position: relative; width: 28px; height: 16px; flex: 0 0 auto; margin-left: 2px; border-radius: 999px; background: var(--ob-bg-active); }
+.pc-switch i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--ob-text-muted); transition: translate var(--ob-fast) var(--ob-ease-out); }
+.pc-switch[aria-checked="true"] { border-color: color-mix(in srgb, var(--ob-pop-orange) 55%, transparent); background: color-mix(in srgb, var(--ob-pop-orange) 16%, transparent); color: var(--ob-text); }
+.pc-switch[aria-checked="true"] .ico { color: var(--ob-pop-orange); }
+.pc-switch[aria-checked="true"] i { background: var(--ob-pop-orange); }
+.pc-switch[aria-checked="true"] i::after { translate: 12px 0; background: #fff; }
+@media (hover: hover) { .pc-switch:not(:disabled):hover { color: var(--ob-text); border-color: color-mix(in srgb, var(--ob-text) 32%, transparent); } .pc-switch[aria-checked="true"]:not(:disabled):hover { border-color: var(--ob-pop-orange); } }
+.pc-switch:not(:disabled):active { transform: scale(0.97); }
+.pc-switch:disabled { opacity: 0.5; cursor: default; }
+/* Verlauf als eigene Seite */
+.history { display: flex; flex-direction: column; flex: 1; min-height: 0; animation: rise var(--ob-slow) var(--ob-ease-out); }
+.history h2 { margin: 0 0 0 var(--ob-1); font-size: var(--ob-text-md); font-weight: var(--ob-semibold); }
+.history-list { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: var(--ob-2) var(--ob-2) var(--ob-3); list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.history-entry { display: flex; align-items: center; gap: var(--ob-1); padding-right: var(--ob-1); border-radius: var(--ob-r-md); }
+.history-entry[data-current] { background: var(--ob-bg-surface); }
+@media (hover: hover) { .history-entry:hover { background: var(--ob-bg-surface); } }
+.history-open { flex: 1; min-width: 0; display: grid; gap: 2px; padding: var(--ob-2) var(--ob-3); border: 0; border-radius: var(--ob-r-md); background: transparent; color: var(--ob-text); font: inherit; font-size: var(--ob-text-sm); text-align: left; cursor: pointer; }
+.history-open:disabled { opacity: 0.5; cursor: default; }
+.history-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.history-none { margin: auto; }
 .chat-who { display: flex; justify-content: center; padding: var(--ob-2) 0 0; }
 @keyframes rise { from { opacity: 0; translate: 0 6px; filter: blur(2px); } }
 
@@ -153,14 +174,15 @@ body[data-view="approve"] { overflow: hidden; background: var(--ob-bg-canvas); }
 .step + .step { margin-top: -6px; }
 
 /* ---------- Fragen: die Kopfzeile über claude.ai ---------- */
-body[data-view="quick"] { overflow: hidden; background: var(--ob-bg-canvas); }
-.quick { display: flex; flex-direction: column; height: 100vh; }
-.quick-head { display: flex; align-items: center; gap: var(--ob-1); height: 48px; flex: 0 0 auto; padding: 0 var(--ob-2) 0 var(--ob-3); border-bottom: 1px solid var(--ob-border); }
-.quick-mark { display: grid; place-items: center; width: 28px; height: 28px; flex: 0 0 auto; border-radius: var(--ob-r-md); background: color-mix(in srgb, var(--ob-pop-blue) 18%, transparent); color: var(--ob-pop-blue); }
-.quick-title { min-width: 0; margin-left: var(--ob-1); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--ob-text-sm); }
-.quick-title.hint { color: var(--ob-pop-blue); font-weight: var(--ob-medium); }
-.quick-body { flex: 1; min-height: 0; display: grid; place-items: center; }
-.quick-body .examples { flex-direction: column; align-items: stretch; width: 240px; }
+/* ---------- „Fragen“: eine Leiste, darunter claude.ai ---------- */
+.fragen { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.fragen-title { min-width: 0; margin-left: var(--ob-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--ob-text-muted); font-size: var(--ob-text-sm); }
+.fragen-title.hint { color: var(--ob-pop-blue); font-weight: var(--ob-medium); }
+/* die Seite liegt genau in diesem Rahmen; ihr Radius ist um die Rahmenbreite kleiner */
+.fragen-frame { flex: 1; min-height: 0; display: flex; margin: var(--ob-1) var(--ob-2) var(--ob-2); border: 1px solid var(--ob-border); border-radius: 18px; }
+.fragen-page { flex: 1; min-width: 0; min-height: 0; display: grid; place-items: center; overflow: hidden; }
+.fragen-page .examples { flex-direction: column; align-items: stretch; width: 240px; }
+.chat-view.asking { max-width: none; }
 
 /* ---------- Große App ---------- */
 body[data-view="app"] { overflow: hidden; }

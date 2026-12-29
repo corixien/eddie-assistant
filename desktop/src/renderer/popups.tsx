@@ -2,26 +2,30 @@
 import { useEffect } from 'react';
 import { app, useApprovals, useAppState, useChat, useEvent } from './api.ts';
 import { LocalChat, useWho, WhoSwitch } from './local.tsx';
+import { QuickPane } from './quick.tsx';
 import { Approvals, Composer, Eddie, Empty, IconButton, Messages } from './ui.tsx';
 
-/** Der Chat im Dock; die Figur in der Kopfzeile zeichnet der Dock selbst. */
-export function ChatPanel() {
-  const [who, setWho] = useWho();
+/** Der Chat im Dock; die Figur in der Kopfzeile zeichnet der Dock selbst. `shown`: Er ist offen und steht still. */
+export function ChatPanel({ shown }: { shown: boolean }) {
+  const [chosen, setWho] = useWho();
   useEvent('attach', () => setWho('eddie'));
   const state = useAppState();
+  const who = chosen === 'quick' && state?.quickInApp ? 'eddie' : chosen;
   const chat = useChat();
   const approvals = useApprovals();
 
   return (
     <div className="panel">
       <header className="popup-head panel-head">
-        <WhoSwitch who={who} onChange={setWho} />
+        <WhoSwitch who={who} inApp={state?.quickInApp} onChange={setWho} />
         <span className="grow" />
         <IconButton icon="pin" label={state?.pinned ? 'Nicht mehr anheften' : 'Anheften'} pressed={state?.pinned} onClick={() => void app('set', { pinned: !state?.pinned })} />
         <IconButton icon="expand" label="Große App" onClick={() => void app('app.open', { view: 'chat' })} />
         <IconButton icon="close" label="Schließen" onClick={() => void app('chat.close')} />
       </header>
-      {who === 'eddie' ? (
+      {who === 'quick' ? (
+        <QuickPane shown={shown} />
+      ) : who === 'eddie' ? (
         <>
           {state?.mode === 'unset' && (
             <div className="banner">

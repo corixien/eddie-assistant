@@ -1,6 +1,5 @@
 package app.buddy.assistant;
 
-import android.app.Dialog;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.os.Bundle;
@@ -52,6 +51,10 @@ public final class EddieLocalActivity extends Screen implements ChatHub.Listener
     private Sessions.Session ses;
     private LinearLayout messages, approval, setup;
     private ScrollView scroll;
+    private LinearLayout root;
+    /** "Verlauf" is a page of its own; non-null while it is shown */
+    private View past;
+    private android.window.OnBackInvokedCallback backCall;
     private TextView status;
     private EddieFigure figure;
     private EddieComposer composer;
@@ -77,6 +80,7 @@ public final class EddieLocalActivity extends Screen implements ChatHub.Listener
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        closeHistory();
         if (intent.getStringExtra("id") != null) open(pick(intent));
         take(intent);
     }
@@ -137,7 +141,7 @@ public final class EddieLocalActivity extends Screen implements ChatHub.Listener
     }
 
     private void build() {
-        LinearLayout root = Ui.column(this);
+        root = Ui.column(this);
         root.setBackgroundColor(Ui.BG);
 
         LinearLayout head = Ui.row(this);
@@ -519,6 +523,7 @@ public final class EddieLocalActivity extends Screen implements ChatHub.Listener
         asked = ask;
         approval.removeAllViews();
         if (ask == null) return;
+        closeHistory(); // a question for you belongs to the chat: back there
         LinearLayout card = card();
         LinearLayout head = Ui.row(this);
         head.addView(Ui.icon(this, step != null ? R.drawable.ms_open_in_new : R.drawable.ms_shield_person, Ui.ACCENT_TEXT, 18));
@@ -662,49 +667,100 @@ public final class EddieLocalActivity extends Screen implements ChatHub.Listener
         composer.setText("");
     }
 
+    /** The earlier chats on a page of their own, the way back top left. */
     private void history() {
+        getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(root.getWindowToken(), 0);
+        LinearLayout page = Ui.column(this);
+        page.setBackgroundColor(Ui.BG);
+        LinearLayout head = Ui.row(this);
+        head.setPadding(Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8));
+        ImageButton leave = Ui.iconButton(this, R.drawable.ms_arrow_back, "Zurück zum Chat");
+        leave.setOnClickListener(v -> closeHistory());
+        head.addView(leave);
+        head.addView(Ui.single(Ui.title(this, "Verlauf", 17)), EddieViews.margins(this, Ui.weight1(), 10, 0, 8, 0));
+        page.addView(head, Ui.full());
+
         LinearLayout list = Ui.column(this);
-        ScrollView frame = new ScrollView(this);
-        frame.addView(list);
-        Dialog sheet = Ui.bottomSheet(this, frame);
+        list.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 14));
         int count = 0;
         for (Sessions.Session s : new ArrayList<>(hub.sessions.all)) {
             if (!s.parent.isEmpty() || s.archived || s.incognito || s.messages.isEmpty()) continue;
             if (++count > 40) break;
-            LinearLayout item = Ui.column(this);
-            item.setPadding(Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10));
-            if (s == ses) item.setBackground(Ui.rounded(this, Ui.CARD2, 12));
-            TextView title = Ui.title(this, s.title.isEmpty() ? "Chat" : s.title, 15);
-            title.setSingleLine(true);
-            title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            item.addView(title);
-            TextView last = Ui.text(this, s.messages.get(s.messages.size() - 1).preview(), 12, Ui.MUTED);
-            last.setSingleLine(true);
-            last.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            item.addView(last);
-            item.setOnClickListener(v -> {
-                sheet.dismiss();
-                open(s);
-            });
-            item.setOnLongClickListener(v -> {
-                sheet.dismiss();
-                Ui.confirmSheet(this, "Chat löschen?", s.title.isEmpty() ? "Dieser Chat" : s.title, "Löschen", true, () -> {
-                    hub.delete(s);
-                    replaceGone();
-                });
-                return true;
-            });
-            list.addView(item, Ui.full());
+            list.addView(entry(s), EddieViews.margins(this, Ui.full(), 0, 0, 0, 4));
         }
-        if (count == 0) list.addView(Ui.text(this, "Noch keine früheren Chats.", 14, Ui.MUTED));
-        else list.addView(Ui.text(this, "Lange drücken zum Löschen", 12, Ui.MUTED), EddieViews.margins(this, Ui.full(), 10, 8, 0, 0));
+        if (count == 0) {
+            TextView none = Ui.text(this, "Noch nichts im Verlauf.", 14, Ui.MUTED);
+            none.setGravity(Gravity.CENTER_HORIZONTAL);
+            list.addView(none, EddieViews.margins(this, Ui.full(), 0, 32, 0, 0));
+        }
         Button account = Ui.button(this, "Claude-Anmeldung", false);
         account.setOnClickListener(v -> {
-            sheet.dismiss();
+            closeHistory();
             signIn();
         });
-        list.addView(account, EddieViews.margins(this, Ui.full(), 0, 12, 0, 0));
-        sheet.show();
+        list.addView(account, EddieViews.margins(this, Ui.full(), 4, 16, 4, 0));
+        ScrollView frame = new ScrollView(this);
+        frame.addView(list);
+        page.addView(frame, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        page.setOnApplyWindowInsetsListener((v, insets) -> {
+            android.graphics.Insets edges = insets.getInsets(WindowInsets.Type.systemBars());
+            v.setPadding(edges.left, edges.top, edges.right, edges.bottom);
+            return insets;
+        });
+        past = page;
+        setContentView(page);
+        catchBack(true);
+    }
+
+    private View entry(Sessions.Session s) {
+        String name = s.title.isEmpty() ? "Chat" : s.title;
+        LinearLayout row = Ui.row(this);
+        row.setBackground(Ui.rounded(this, s == ses ? Ui.CARD2 : Ui.CARD, 16));
+        LinearLayout words = Ui.column(this);
+        words.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12));
+        words.addView(Ui.single(Ui.title(this, name, 15)));
+        words.addView(Ui.single(Ui.text(this, s.messages.get(s.messages.size() - 1).preview(), 12, Ui.MUTED)));
+        words.setOnClickListener(v -> {
+            closeHistory();
+            open(s);
+        });
+        row.addView(words, Ui.weight1());
+        ImageButton gone = Ui.iconButton(this, R.drawable.ms_delete, "Aus dem Verlauf löschen", Ui.MUTED);
+        gone.setOnClickListener(v -> Ui.confirmSheet(this, "Chat löschen?", name, "Löschen", true, () -> {
+            hub.delete(s);
+            replaceGone();
+            if (past != null) history();
+        }));
+        row.addView(gone, EddieViews.margins(this, Ui.wrap(), 0, 0, 6, 0));
+        return row;
+    }
+
+    private void closeHistory() {
+        if (past == null) return;
+        past = null;
+        setContentView(root);
+        root.requestApplyInsets();
+        catchBack(false);
+        if (following) toEnd();
+    }
+
+    /** While the page is shown, "back" leads to the chat and not out of the screen. */
+    private void catchBack(boolean on) {
+        if (android.os.Build.VERSION.SDK_INT < 33 || on == (backCall != null)) return;
+        if (on) {
+            backCall = this::closeHistory;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCall);
+        } else {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCall);
+            backCall = null;
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() { // Android 11 and 12
+        if (past != null) closeHistory();
+        else super.onBackPressed();
     }
 
     /* ----- what the input bar asks of this chat: files go into the engine's own store ----- */

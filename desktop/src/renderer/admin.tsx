@@ -255,7 +255,7 @@ function ThisPc({ state }: { state: AppState }) {
         </span>
         <Select className="auto" label="Modell für Claude Code" value={state.localModel} onChange={(v) => void app('set', { localModel: v })} choices={MODELS} />
       </div>
-      <Toggle label="„Fragen“ in der Claude-App öffnen" hint="Sonst geht claude.ai in einem eigenen kleinen Fenster auf." checked={state.quickInApp} onChange={(v) => void app('set', { quickInApp: v })} />
+      <Toggle label="„Fragen“ in der Claude-App öffnen" hint="Sonst läuft claude.ai direkt in Eddie, in der Randleiste und im Chat." checked={state.quickInApp} onChange={(v) => void app('set', { quickInApp: v })} />
       <Toggle label="Eddie darf diesen PC bedienen" hint="Jede Aktion wird vorher bestätigt." checked={state.allowControl} onChange={(v) => void app('set', { allowControl: v })} />
       <Toggle label="Fernsteuerung dieses PCs" hint="Du siehst und bedienst ihn vom Handy oder einem anderen PC." checked={state.allowRemote} onChange={(v) => void app('set', { allowRemote: v })} />
       {state.mode === 'remote' && <Toggle label="Täglich eine Sicherung auf diesen PC holen" hint={state.lastBackup ? `Zuletzt ${when(state.lastBackup)}` : undefined} checked={state.backupCopy} onChange={(v) => void app('set', { backupCopy: v })} />}

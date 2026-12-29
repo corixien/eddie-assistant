@@ -94,10 +94,14 @@ Claude Code am PC:
 
 Fragen:
 
-- Am PC ein eigenes Fenster mit claude.ai im Profil deines Browsers. Es gehört nicht zu Eddies Tabs, und claude.ai wird
-  nie automatisiert: Anmelden und Abschicken tust du selbst. Erlaubst du Eddie die PC-Bedienung, sieht er wie bei jedem
-  Programm, was auf dem Bildschirm steht.
-- Am Handy öffnet Eddie nur die Claude-App und übergibt deinen Text oder Ausschnitt.
+- Am PC ist claude.ai in die Leiste am Rand und in die große App eingebettet, im Profil deines Browsers. Die Seite
+  gehört nicht zu Eddies Tabs und hat kein Vorladeskript, und claude.ai wird nie automatisiert: Anmelden und
+  Abschicken tust du selbst. Erlaubst du Eddie die PC-Bedienung, sieht er wie bei jedem Programm, was auf dem
+  Bildschirm steht.
+- Am Handy öffnet Eddie die Claude-App und übergibt deinen Text oder Ausschnitt. Ist Eddies Bedienungshilfe an, liest
+  er dabei für höchstens 20 Sekunden das Eingabefeld der Claude-App und entfernt, was über deinen neuen Worten stand
+  (bei einem Ausschnitt ohne Frage: was beim Öffnen darin stand). Er drückt nichts und hält nichts davon fest; im
+  Protokoll stehen nur die Zeichenzahlen.
 
 ## Geräte und Netz
 

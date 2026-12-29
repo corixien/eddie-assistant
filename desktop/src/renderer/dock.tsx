@@ -128,6 +128,8 @@ export function Dock() {
   const [unread, setUnread] = useState(false);
   const [fan, setFan] = useState(false);
   const [who, setWho] = useWho();
+  // ganz offen und still: erst dann darf eine eingebettete Seite darüber
+  const [settled, setSettled] = useState(false);
   const planned = useRef<{ fan: boolean; timer: ReturnType<typeof setTimeout> } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -167,9 +169,9 @@ export function Dock() {
     target.current.fan = false;
     setFan(false);
   };
-  const choose = (way: Who | 'quick') => {
+  const choose = (way: Who) => {
     fold();
-    if (way === 'quick') return void app('quick.show');
+    if (way === 'quick' && state?.quickInApp) return void app('quick.show');
     setWho(way);
     void app('chat.open');
   };
@@ -178,6 +180,7 @@ export function Dock() {
   useEvent('dock', setLayout);
   useEvent('dock.open', (d) => {
     setOpen(d.open);
+    if (!d.open) setSettled(false);
     fold();
     if (d.open) setUnread(false);
   });
@@ -234,6 +237,7 @@ export function Dock() {
     if (clip.current) clip.current.style.clipPath = `path("${d}")`;
     if (panel.current) {
       const shown = clamp((p - 0.3) / 0.65, 0, 1);
+      if (open && shown === 1) setSettled(true);
       panel.current.style.opacity = String(shown);
       panel.current.style.visibility = shown > 0 ? 'visible' : 'hidden';
       panel.current.style.transform = `translateX(${(layout.edge === 'right' ? 1 : -1) * (1 - shown) * 28}px)`;
@@ -371,8 +375,8 @@ export function Dock() {
 
   useEffect(() => {
     const context = document.createElement('canvas').getContext('2d')!;
-    const move = (e: MouseEvent) => {
-      const hit = (d: string) => !!d && context.isPointInPath(new Path2D(d), e.clientX, e.clientY);
+    const move = (x: number, y: number) => {
+      const hit = (d: string) => !!d && context.isPointInPath(new Path2D(d), x, y);
       const inside = !!press.current || hit(current.current);
       pass(!inside);
       if (!press.current && !float.current && !target.current.open) plan(inside);
@@ -382,18 +386,24 @@ export function Dock() {
         paint();
       }
     };
-    const leave = () => {
+    const leave = (e?: MouseEvent) => {
       if (press.current) return;
+      // von hier in die eingebettete Seite ist der Zeiger noch in der Form
+      if (e && context.isPointInPath(new Path2D(current.current), e.clientX, e.clientY)) return;
       plan(false);
       hover.current = false;
       document.body.classList.remove('over');
       pass(true);
       paint();
     };
-    addEventListener('mousemove', move);
+    // solange das Fenster Klicks durchlässt, meldet der Hauptprozess den Zeiger
+    const polled = window.eddie.on((name, at) => name === 'pointer' && (at ? move(at.x, at.y) : leave()));
+    const moved = (e: MouseEvent) => move(e.clientX, e.clientY);
+    addEventListener('mousemove', moved);
     document.documentElement.addEventListener('mouseleave', leave);
     return () => {
-      removeEventListener('mousemove', move);
+      polled();
+      removeEventListener('mousemove', moved);
       document.documentElement.removeEventListener('mouseleave', leave);
     };
   }, []);
@@ -463,7 +473,7 @@ export function Dock() {
       </svg>
       <div className="liquid-clip" ref={clip}>
         <div className="liquid-panel" ref={panel} style={{ top: INSET, bottom: INSET, width: `calc(100% - ${INSET * 2}px)` }}>
-          <ChatPanel />
+          <ChatPanel shown={open && settled} />
         </div>
         <div className={`fan ${fan && !open ? 'shown' : ''}`} style={{ top: layout.tab - FAN_HEIGHT / 2, height: FAN_HEIGHT, width: FAN_DEPTH }} role="menu" aria-label="Womit?">
           <button type="button" role="menuitem" className="fan-way" title="Strg+Alt+C" onClick={() => choose('local')}>
@@ -472,7 +482,7 @@ export function Dock() {
               <Icon name="terminal" />
             </i>
           </button>
-          <button type="button" role="menuitem" className="fan-way" title="Strg+Alt+A" onClick={() => choose('eddie')}>
+          <button type="button" role="menuitem" className="fan-way middle" title="Strg+Alt+A" onClick={() => choose('eddie')}>
             <span>Eddie</span>
             <i className="fan-icon" />
           </button>

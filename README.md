@@ -14,7 +14,7 @@ Android (fork of [Buddy](https://github.com/ghorbelhamdi/buddy-android)) and a L
 | Ordner | Inhalt |
 | --- | --- |
 | `server/` | Eddie selbst: Chat, Gehirn, Erinnerungen, Wächter, Anrufe, Tresor und Browser |
-| `desktop/` | PC-App (Windows): Dock an der Bildschirmkante, große App, eigener Browser, Claude Code für diesen PC, ein Fenster „Fragen“; kann selbst Server sein |
+| `desktop/` | PC-App (Windows): Dock an der Bildschirmkante, große App, eigener Browser, Claude Code für diesen PC, claude.ai unter „Fragen“; kann selbst Server sein |
 | `android/` | Handy-App auf Basis von Buddy, siehe [docs/HANDY.md](docs/HANDY.md) |
 | `shared/` | Protokoll zwischen Server und Apps, Eddies Figur |
 | `install/` | Einrichtung eines Linux-Servers, Bau der Handy-App |
@@ -41,6 +41,8 @@ An Eddies Figur am Bildschirmrand wählst du, mit wem du gerade arbeitest, am PC
 | **Fragen** | kurze Fragen, die als normale Chats in deiner Liste auf claude.ai stehen | Strg+Alt+F | Figur → Fragen (öffnet die Claude-App) |
 
 Claude Code und Fragen sind nicht Eddie: Ihre Chats gehen nicht an seinen Server und nicht in sein Gedächtnis.
+Am PC stehen alle drei als Reiter in der Leiste am Bildschirmrand und im Chat der großen App; claude.ai läuft dabei
+direkt in Eddie, ohne eigenes Fenster.
 
 ## Der Browser
 

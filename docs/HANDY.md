@@ -10,7 +10,9 @@ auf arm64-Geräten und kennt drei Wege, oben im Chat als Umschalter:
   gibt den Chat als neuen an die Claude-App weiter. Buddys übrige Oberfläche ist nicht mehr erreichbar.
 - **Fragen**: ein neuer Chat in der Claude-App, er steht dort in deiner Liste. Eddie übergibt nur, was du geschrieben,
   gesprochen oder ausgeschnitten hast; abschicken tust du in der Claude-App. Beim ersten Mal fragt sie „Senden an“:
-  Mit „Immer in einen neuen Chat teilen“ fällt die Frage weg.
+  Mit „Immer in einen neuen Chat teilen“ fällt die Frage weg. Stand in Claudes Feld noch ein alter Entwurf, entfernt
+  ihn Eddies Bedienungshilfe, sodass nur deine neuen Worte dastehen. Ist sie aus, öffnet Eddie den Chat über einen
+  Link: Der ersetzt den Entwurf auch, Claude setzt dann aber eine Warnung darüber.
 
 Ein langer Druck auf das App-Symbol bietet Sprechen, Claude Code und Fragen direkt an.
 

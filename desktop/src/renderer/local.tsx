@@ -1,13 +1,16 @@
 /** „Claude Code“ auf diesem PC: prüfen und einstellen, ohne Eddies Gedächtnis. Dazu der Umschalter zwischen den drei Wegen. */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { app, errorText, useApprovals, useEvent, when } from './api.ts';
 import { Approvals, Composer, Empty, Icon, IconButton, Messages } from './ui.tsx';
 import type { LocalView } from '../main/local-claude.ts';
 
-export type Who = 'eddie' | 'local';
+export type Who = 'eddie' | 'local' | 'quick';
 
 const CHANGED = 'eddie:who';
-const chosen = (): Who => (localStorage.getItem('chat.who') === 'local' ? 'local' : 'eddie');
+const chosen = (): Who => {
+  const kept = localStorage.getItem('chat.who');
+  return kept === 'local' || kept === 'quick' ? kept : 'eddie';
+};
 
 /** Wer antwortet: die Wahl bleibt, im Dock wie in der großen App. */
 export function useWho(): [Who, (who: Who) => void] {
@@ -29,7 +32,8 @@ export function useWho(): [Who, (who: Who) => void] {
   return [who, choose];
 }
 
-export function WhoSwitch({ who, onChange }: { who: Who; onChange(who: Who): void }) {
+/** `inApp`: „Fragen“ soll in der Claude-App aufgehen, dann wechselt hier nichts. */
+export function WhoSwitch({ who, inApp, onChange }: { who: Who; inApp?: boolean; onChange(who: Who): void }) {
   return (
     <div className="seg" role="tablist" aria-label="Wer antwortet">
       <button role="tab" aria-selected={who === 'eddie'} onClick={() => onChange('eddie')}>
@@ -38,7 +42,7 @@ export function WhoSwitch({ who, onChange }: { who: Who; onChange(who: Who): voi
       <button role="tab" aria-selected={who === 'local'} onClick={() => onChange('local')}>
         Claude Code
       </button>
-      <button role="tab" aria-selected={false} title="claude.ai in einem eigenen Fenster (Strg+Alt+F)" onClick={() => void app('quick.show')}>
+      <button role="tab" aria-selected={who === 'quick'} title="claude.ai (Strg+Alt+F)" onClick={() => (inApp ? void app('quick.show') : onChange('quick'))}>
         Fragen
       </button>
     </div>
@@ -49,8 +53,8 @@ export function LocalChat() {
   const approvals = useApprovals();
   const [view, setView] = useState<LocalView | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
+  // der Verlauf ist eine eigene Seite an Stelle des Gesprächs
+  const [listing, setListing] = useState(false);
   const load = useCallback(() => void app<LocalView>('local.state').then(setView), []);
   useEffect(() => {
     load();
@@ -58,21 +62,26 @@ export function LocalChat() {
     addEventListener('focus', load);
     return () => removeEventListener('focus', load);
   }, [load]);
-  useEvent('dock.open', load);
+  useEvent('dock.open', () => {
+    setListing(false);
+    load();
+  });
   useEvent('local.view', setView);
+  const asking = approvals.length > 0;
+  // eine Rückfrage gehört zum Gespräch: dorthin zurück
+  useEffect(() => void (asking && setListing(false)), [asking]);
+  useEffect(() => {
+    if (!listing) return;
+    // Esc geht erst zurück, statt gleich den ganzen Chat zu schließen
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && (e.preventDefault(), setListing(false));
+    addEventListener('keydown', onKey, true);
+    return () => removeEventListener('keydown', onKey, true);
+  }, [listing]);
 
   const send = async (text: string) => {
     setNote(null);
     app('local.send', { text }).catch((e) => setNote(errorText(e)));
     return true;
-  };
-  const history = () => {
-    const el = menu.current!;
-    if (el.matches(':popover-open')) return el.hidePopover();
-    const r = button.current!.getBoundingClientRect();
-    el.style.left = `${Math.max(8, r.left)}px`;
-    el.style.top = `${r.bottom + 6}px`;
-    el.showPopover();
   };
   const toClaude = async () => {
     setNote('Wird an Claude übergeben …');
@@ -81,36 +90,54 @@ export function LocalChat() {
   };
 
   const chat = view?.chat ?? null;
-  return (
-    <>
-      <div className="local-bar">
-        <button ref={button} className="ob-btn" data-size="sm" data-variant="ghost" aria-haspopup="menu" disabled={!view?.history.length} onClick={history}>
-          <Icon name="clock" />
-          Verlauf
-        </button>
-        <div ref={menu} popover="auto" className="ob-menu local-history" role="menu">
+  if (listing)
+    return (
+      <div className="history">
+        <div className="local-bar">
+          <IconButton icon="back" label="Zurück zum Gespräch" onClick={() => setListing(false)} />
+          <h2>Verlauf</h2>
+        </div>
+        <ul className="history-list">
           {view?.history.map((entry) => (
-            <div key={entry.id} className="local-entry">
+            <li key={entry.id} className="history-entry" data-current={entry.id === chat?.id || undefined}>
               <button
                 type="button"
-                className="ob-menu-item"
-                role="menuitem"
+                className="history-open"
                 disabled={view.busy}
                 onClick={() => {
-                  menu.current!.hidePopover();
                   setNote(null);
+                  setListing(false);
                   void app('local.open', { id: entry.id });
                 }}
               >
-                <span className="grow">{entry.title}</span>
+                <span className="history-title">{entry.title}</span>
                 <span className="ob-muted small ob-num">{when(entry.updated)}</span>
               </button>
               <IconButton icon="trash" label="Aus dem Verlauf löschen" onClick={() => void app('local.remove', { id: entry.id })} />
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
+        {!view?.history.length && <p className="history-none ob-muted">Noch nichts im Verlauf.</p>}
+      </div>
+    );
+  return (
+    <>
+      <div className="local-bar">
+        <IconButton icon="clock" label="Verlauf" disabled={!view?.history.length} onClick={() => setListing(true)} />
+        <button
+          type="button"
+          role="switch"
+          className="pc-switch"
+          aria-checked={!!view?.pc}
+          title={view?.pc ? 'An: Claude Code darf Maus und Tastatur bedienen und fragt vor jeder Aktion' : 'Aus: Maus und Tastatur freigeben'}
+          disabled={view?.busy}
+          onClick={() => void app('local.pc', { on: !view?.pc })}
+        >
+          <Icon name={view?.pc ? 'trackpad' : 'monitor'} />
+          <span>PC bedienen</span>
+          <i aria-hidden="true" />
+        </button>
         <span className="grow" />
-        <IconButton icon="monitor" label={view?.pc ? 'PC bedienen ist an' : 'PC bedienen erlauben'} pressed={view?.pc} disabled={view?.busy} onClick={() => void app('local.pc', { on: !view?.pc })} />
         <IconButton
           icon="plus"
           label="Neue Frage"
@@ -144,7 +171,7 @@ export function LocalChat() {
           </Empty>
         }
       />
-      <Approvals list={approvals.filter((a) => a.local)} />
+      <Approvals list={approvals} />
       {note && <p className="note">{note}</p>}
       <Composer busy={!!view?.busy} placeholder="Auftrag für diesen PC" autoFocus claude onStop={() => void app('local.stop')} onSend={send} />
     </>

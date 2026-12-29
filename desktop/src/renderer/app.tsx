@@ -1,5 +1,5 @@
 /** Die große App: Seitenleiste und Ansichten; davor die Einrichtung. */
-import { Fragment, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { app, call, errorText, onPhone, useAppState, useApprovals, useChat, useEvent, useServer, when, type AppState } from './api.ts';
 import type { Status, Today } from '../../../shared/protocol.ts';
 import { Approvals, Composer, Eddie, Empty, Icon, IconButton, Messages } from './ui.tsx';
@@ -7,7 +7,8 @@ import { Brain } from './brain.tsx';
 import { BrowserView } from './browser.tsx';
 import { WebBrowser } from './web.tsx';
 import { Logs, Settings } from './admin.tsx';
-import { LocalChat, useWho, WhoSwitch } from './local.tsx';
+import { LocalChat, useWho, WhoSwitch, type Who } from './local.tsx';
+import { QuickPane } from './quick.tsx';
 import { Services } from './services.tsx';
 import { Sources } from './sources.tsx';
 import { RemoteView } from './screen.tsx';
@@ -46,6 +47,12 @@ export function App() {
   const [view, setView] = useState<View>(startView);
   const approvals = useApprovals();
   useEvent('navigate', setView);
+  // „In Claude fragen“ und Bildschirmausschnitte: der Chat mit „Fragen“
+  useEvent('way', ({ who }: { who: Who }) => {
+    localStorage.setItem('chat.who', who);
+    dispatchEvent(new Event('eddie:who'));
+    setView('chat');
+  });
   // auf dem PC, auf dem Eddie läuft, ist es ein echter Browser; sonst die Ansicht auf Eddies Tabs
   const native = !onPhone() && state?.mode === 'local';
   const browsing = view === 'web' || (view === 'browser' && native);
@@ -68,20 +75,11 @@ export function App() {
         {!onPhone() && (
           <nav className="nav" aria-label="Bereiche">
             {VIEWS.map(([id, icon, label]) => (
-              <Fragment key={id}>
-                <button className="nav-item" aria-current={view === id || (id === 'browser' && view === 'web') ? 'page' : undefined} onClick={() => setView(id)}>
-                  <Icon name={icon} />
-                  <span>{label}</span>
-                  {id === 'today' && approvals.length > 0 && <span className="ob-badge ob-num">{approvals.length}</span>}
-                </button>
-                {/* kein Bereich dieser App: claude.ai geht in einem eigenen Fenster auf */}
-                {id === 'chat' && (
-                  <button className="nav-item" title="claude.ai in einem eigenen Fenster (Strg+Alt+F)" onClick={() => void app('quick.show')}>
-                    <Icon name="ask" />
-                    <span>Fragen</span>
-                  </button>
-                )}
-              </Fragment>
+              <button key={id} className="nav-item" aria-current={view === id || (id === 'browser' && view === 'web') ? 'page' : undefined} onClick={() => setView(id)}>
+                <Icon name={icon} />
+                <span>{label}</span>
+                {id === 'today' && approvals.length > 0 && <span className="ob-badge ob-num">{approvals.length}</span>}
+              </button>
             ))}
           </nav>
         )}
@@ -348,16 +346,20 @@ function ChatView() {
   const approvals = useApprovals();
   const [who, setWho] = useWho();
   useEvent('attach', () => setWho('eddie'));
-  // Claude Code auf dem PC gibt es nur hier; am Handy hat die App ihre eigene Ansicht
+  const state = useAppState();
+  // Claude Code und „Fragen“ gibt es so nur am PC; am Handy hat die App eigene Wege
   const local = who === 'local' && !onPhone();
+  const asking = who === 'quick' && !onPhone() && !state?.quickInApp;
   return (
-    <div className="chat-view">
+    <div className={asking ? 'chat-view asking' : 'chat-view'}>
       {!onPhone() && (
         <div className="chat-who">
-          <WhoSwitch who={who} onChange={setWho} />
+          <WhoSwitch who={asking ? 'quick' : local ? 'local' : 'eddie'} inApp={state?.quickInApp} onChange={setWho} />
         </div>
       )}
-      {local ? (
+      {asking ? (
+        <QuickPane shown />
+      ) : local ? (
         <LocalChat />
       ) : (
         <>

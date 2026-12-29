@@ -4,7 +4,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { homedir, hostname } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { app, BrowserWindow, clipboard, ClipboardItem, desktopCapturer, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, Notification, powerMonitor, safeStorage, screen, session, shell, Tray, type IpcMainInvokeEvent, type Rectangle } from 'electron';
+import { app, BrowserWindow, clipboard, ClipboardItem, desktopCapturer, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, Notification, powerMonitor, safeStorage, screen, session, shell, Tray, type IpcMainInvokeEvent } from 'electron';
 import { normalizeAvatar } from '../../../shared/avatar.ts';
 import { Connection, normalizeUrl, pairDevice, parsePairLink, type ConnectionState } from './connection.ts';
 import { bitmapAvatar } from './icon.ts';
@@ -49,11 +49,12 @@ let dictating = false;
 let quitting = false;
 let local: import('./local-claude.ts').LocalClaude | null = null;
 let web: BrowserHost;
-let quick: Quick;
+/** „Fragen“ sitzt in der Randleiste und in der großen App, je mit eigener Seite und derselben Anmeldung */
+let quicks: { dock: Quick; main: Quick };
 const localApprovals = new Map<string, { title: string; detail: string; resolve: (ok: boolean) => void }>();
 let serverApprovals: { id: string; title: string; detail: string; canRemember: boolean }[] = [];
 
-const windows = () => [dock, main, approve, quick?.window].filter((w): w is BrowserWindow => !!w && !w.isDestroyed());
+const windows = () => [dock, main, approve].filter((w): w is BrowserWindow => !!w && !w.isDestroyed());
 const send = (name: string, data?: unknown) => {
   for (const w of windows()) w.webContents.send('eddie:event', name, data);
 };
@@ -151,12 +152,16 @@ function placeDock(): void {
 function createDock(): void {
   dock = createWindow('dock', { ...dockLayout().bounds, frame: false, transparent: true, resizable: false, movable: false, skipTaskbar: true, alwaysOnTop: true, hasShadow: false, maximizable: false, minimizable: false, fullscreenable: false, title: 'Eddie' });
   dock.setAlwaysOnTop(true, 'screen-saver');
-  // alles außerhalb der Form lässt Klicks durch; das Fenster meldet trotzdem die Mausbewegung
-  dock.setIgnoreMouseEvents(true, { forward: true });
-  dock.on('blur', () => {
-    // Beim Diktieren oder angeheftet bleibt der Chat offen
-    if (chatOpen && !store.value.pinned && !dictating) toggleChat(false);
-  });
+  // alles außerhalb der Form lässt Klicks durch; wo der Zeiger ist, sagt ihm watchPointer
+  passThrough(true);
+  dock.on('blur', () =>
+    // kurz warten: ein Dateidialog sperrt das Fenster, eine Anmeldung nimmt ihm nur den Fokus
+    setTimeout(() => {
+      if (!dock || dock.isDestroyed() || dock.isFocused() || !dock.isEnabled() || quicks?.dock.signingIn) return;
+      // Beim Diktieren oder angeheftet bleibt der Chat offen
+      if (chatOpen && !store.value.pinned && !dictating) toggleChat(false);
+    }, 120),
+  );
   dock.on('close', (event) => {
     if (!quitting) {
       event.preventDefault();
@@ -193,10 +198,10 @@ let snipFromQuick = false;
 let snipHidden: BrowserWindow[] = [];
 let attachments: string[] = [];
 
-async function startSnip(): Promise<void> {
+async function startSnip(fromQuick = false): Promise<void> {
   if (snip) return snip.focus();
   snipToMain = !!main && !main.isDestroyed() && main.isFocused();
-  snipFromQuick = !!quick.window?.isFocused();
+  snipFromQuick = fromQuick;
   const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
   // Eddie selbst soll nicht im Bild stehen
   snipHidden = windows().filter((w) => w.isVisible());
@@ -236,7 +241,7 @@ function finishSnip(p: Record<string, unknown>): void {
   const text = typeof p.text === 'string' ? p.text.slice(0, 4000) : '';
   snip?.close();
   if (!data) return;
-  if (p.quick) return void snipToQuick(data).catch((error: Error) => notify('Bildschirmfoto', error.message));
+  if (p.quick) return void snipToQuick(data, snipToMain).catch((error: Error) => notify('Bildschirmfoto', error.message));
   if (p.send) {
     if (!connection) return notify('Bildschirmfoto', 'Eddie ist nicht verbunden.');
     // nicht auf die Antwort warten: der Chat soll sie beim Entstehen zeigen
@@ -256,6 +261,40 @@ function finishSnip(p: Record<string, unknown>): void {
   }
 }
 
+/* ---------- Klicks durchlassen, wo nichts von Eddie ist ---------- */
+
+// Ohne `forward`: Electron hängt dafür unter Windows einen systemweiten Maus-Hook ein, und der Zeiger wartet dann bei
+// jeder Bewegung auf Eddie. Stattdessen fragt Eddie selbst, wo der Zeiger ist, und sagt es dem Randfenster.
+let passing = true;
+let pointed = '';
+let hovering = false;
+
+function passThrough(on: boolean): void {
+  passing = on;
+  pointed = '';
+  dock?.setIgnoreMouseEvents(on);
+}
+
+function watchPointer(): void {
+  let wait = 150;
+  if (dock && !dock.isDestroyed() && dock.isVisible() && !floating) {
+    const at = screen.getCursorScreenPoint();
+    const bounds = dock.getBounds();
+    const x = at.x - bounds.x;
+    const y = at.y - bounds.y;
+    const inside = x >= 0 && y >= 0 && x < bounds.width && y < bounds.height;
+    // in der Nähe öfter, weit weg selten
+    if (x > -160 && y > -160 && x < bounds.width + 160 && y < bounds.height + 160) wait = 30;
+    // nimmt das Fenster selbst Klicks an, hat es echte Mausereignisse; nur das Verlassen wird ihm nachgereicht
+    if (inside && passing && `${x},${y}` !== pointed) {
+      pointed = `${x},${y}`;
+      dock.webContents.send('eddie:event', 'pointer', { x, y });
+    } else if (!inside && hovering) dock.webContents.send('eddie:event', 'pointer', null);
+    hovering = inside;
+  }
+  setTimeout(watchPointer, wait);
+}
+
 /** Farben der Fensterknöpfe passend zum hellen oder dunklen Windows */
 const overlay = () => (nativeTheme.shouldUseDarkColors ? { color: '#040405', symbolColor: '#d2d2d5', height: 36 } : { color: '#ececee', symbolColor: '#2a2a2e', height: 36 });
 
@@ -265,7 +304,10 @@ function openMain(view?: string): void {
     main = createWindow(view ? `app&start=${view}` : 'app', { width: 1120, height: 740, minWidth: 760, minHeight: 520, title: 'Eddie', titleBarStyle: 'hidden', titleBarOverlay: overlay() });
     web.attach(main);
     main.once('ready-to-show', () => main?.show());
-    main.on('closed', () => (main = null));
+    main.on('closed', () => {
+      main = null;
+      quicks.main.dispose();
+    });
     return;
   }
   if (main.isMinimized()) main.restore();
@@ -501,45 +543,32 @@ function openOutside(url: string): void {
   void shell.openExternal(app_ && !app.getApplicationNameForProtocol('claude://') ? url.replace('claude://', 'https://') : url);
 }
 
-/** Neben dem Reiter, auf seiner Höhe. */
-function quickPlace(): Rectangle {
-  const area = screen.getPrimaryDisplay().workArea;
-  const { edge, tab, bounds } = dockLayout();
-  const width = Math.min(460, area.width - 32);
-  const height = Math.min(720, area.height - 32);
-  const x = edge === 'left' ? area.x + 72 : area.x + area.width - width - 72;
-  return { x: clamp(x, area.x, area.x + area.width - width), y: clamp(Math.round(bounds.y + tab - height / 2), area.y + 16, area.y + area.height - height - 16), width, height };
-}
-
-/** Die gemerkte Stelle, auf den Bildschirm zurückgeholt, falls sich der geändert hat. */
-function quickSaved(): Rectangle | null {
-  const kept = store.value.quickBounds;
-  if (!kept) return null;
-  const area = screen.getDisplayMatching(kept).workArea;
-  const width = Math.min(kept.width, area.width);
-  const height = Math.min(kept.height, area.height);
-  return { width, height, x: clamp(kept.x, area.x, area.x + area.width - width), y: clamp(kept.y, area.y, area.y + area.height - height) };
-}
-
-function showQuick(text = ''): void {
-  toggleChat(false);
+/** „Fragen“ öffnen: in der Randleiste, auf Wunsch in der Claude-App. Mit Text steht er dort schon im Feld. */
+function showQuick(text = '', toggle = false): void {
   if (store.value.quickInApp) return openOutside(appLink(newChat(CLAUDE, text)));
-  quick.show(text);
+  if (text) quicks.dock.ask(text);
+  openWay('quick', toggle);
 }
 
-async function snipToQuick(data: string): Promise<void> {
+async function snipToQuick(data: string, toMain: boolean): Promise<void> {
   const png = nativeImage.createFromBuffer(Buffer.from(data, 'base64')).toPNG();
   // Testläufe lassen die Zwischenablage in Ruhe
   if (TESTING) opened.push(`zwischenablage:${png.length}`);
   else await clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }) })]);
-  showQuick();
   const how = 'Bild kopiert: mit Strg+V einfügen';
-  if (store.value.quickInApp) notify('Fragen', how, () => {});
-  else quick.hint(how);
+  if (store.value.quickInApp) return (showQuick(), notify('Fragen', how, () => {}));
+  if (toMain) {
+    openMain('chat');
+    main?.webContents.send('eddie:event', 'way', { who: 'quick' });
+    quicks.main.hint(how);
+  } else {
+    showQuick();
+    quicks.dock.hint(how);
+  }
 }
 
 /** Kurzbefehl oder Menü: der Chat im Dock, gleich mit dem richtigen Gegenüber. */
-function openWay(who: 'eddie' | 'local', toggle = false): void {
+function openWay(who: 'eddie' | 'local' | 'quick', toggle = false): void {
   dock?.webContents.send('eddie:event', 'way', { who, toggle });
 }
 
@@ -551,6 +580,8 @@ let dictationOver: ReturnType<typeof setTimeout> | undefined;
 /* ---------- Befehle aus den Fenstern ---------- */
 
 type Action = (params: any, event: IpcMainInvokeEvent) => unknown;
+
+const quickFor = (event: IpcMainInvokeEvent) => (main && event.sender === main.webContents ? quicks.main : quicks.dock);
 
 const actions: Record<string, Action> = {
   state: () => publicState(),
@@ -597,13 +628,14 @@ const actions: Record<string, Action> = {
   'chat.toggle': () => toggleChat(),
   'chat.open': () => toggleChat(true),
   'quick.show': (p) => showQuick(String(p.text ?? '').slice(0, 6000)),
-  'quick.state': () => quick.state,
-  'quick.hide': () => quick.hide(),
-  'quick.new': () => quick.fresh(),
-  'quick.retry': () => quick.retry(),
-  'quick.pin': () => quick.pin(),
-  'quick.app': () => quick.toApp(),
-  'snip.start': () => void startSnip(),
+  // die Fenster halten die Fläche frei und sagen, wo sie ist
+  'quick.place': (p, event) => quickFor(event).place({ x: Number(p.x) || 0, y: Number(p.y) || 0, width: Number(p.width) || 0, height: Number(p.height) || 0, visible: p.visible === true }),
+  'quick.leave': (_p, event) => quickFor(event).hide(),
+  'quick.state': (_p, event) => quickFor(event).state,
+  'quick.new': (_p, event) => quickFor(event).fresh(),
+  'quick.retry': (_p, event) => quickFor(event).retry(),
+  'quick.app': (_p, event) => quickFor(event).toApp(),
+  'snip.start': (p) => void startSnip(p.quick === true),
   'snip.image': () => snipShot,
   'snip.target': () => (snipFromQuick ? 'quick' : 'chat'),
   'snip.close': () => snip?.close(),
@@ -614,13 +646,18 @@ const actions: Record<string, Action> = {
     return list;
   },
   'chat.close': () => toggleChat(false),
-  'app.open': (p) => openMain(p?.view),
+  'app.open': (p, event) => {
+    // vom Rand in die große App: das offene Gespräch von „Fragen“ kommt mit
+    const talk = p?.view === 'chat' && event.sender === dock?.webContents ? quicks.dock.talk : '';
+    openMain(p?.view);
+    quicks.main.take(talk);
+  },
   'approve.close': () => approve?.hide(),
   'dock.layout': () => {
     const { edge, tab } = dockLayout();
     return { edge, tab };
   },
-  'dock.ignore': (p) => dock?.setIgnoreMouseEvents(p.ignore === true, { forward: true }),
+  'dock.ignore': (p) => passThrough(p.ignore === true),
   // Versetzen: Solange er unterwegs ist, füllt das Fenster den Bildschirm; die Bewegung zeichnet es selbst.
   // Beim Umschalten ist es kurz durchsichtig, damit nichts springt.
   'dock.dragStart': () => {
@@ -683,9 +720,12 @@ const actions: Record<string, Action> = {
     spawn('powershell.exe', ['-NoExit', '-NoProfile', '-Command', line], { detached: true, stdio: 'ignore', env }).unref();
   },
   // „In Claude fragen“: der Text steht in „Fragen“ im Feld, abschicken muss der Mensch
-  'claude.ask': (p) => {
+  'claude.ask': (p, event) => {
     const text = String(p.text ?? '').trim().slice(0, 6000);
-    if (text) showQuick(text);
+    if (!text) return;
+    if (store.value.quickInApp || event.sender !== main?.webContents) return showQuick(text);
+    quicks.main.ask(text);
+    main.webContents.send('eddie:event', 'way', { who: 'quick' });
   },
   'local.claude': async () => {
     const chats = await localClaude();
@@ -781,22 +821,17 @@ void app.whenReady().then(async () => {
     link,
     testing: TESTING,
   });
-  quick = new Quick({
-    create: (bounds) => {
-      const win = createWindow('quick', { ...bounds, minWidth: 380, minHeight: 440, frame: false, title: 'Fragen' });
-      // sonst heißt es in der Taskleiste wie die Seite: „Eddie“
-      win.on('page-title-updated', (event) => event.preventDefault());
-      return win;
-    },
-    session: () => web.profile(),
-    base: quickBase,
-    place: quickPlace,
-    saved: quickSaved,
-    save: (bounds) => store.save({ quickBounds: bounds }),
-    open: openOutside,
-    push: (state) => quick.window?.webContents.send('eddie:event', 'quick.state', state),
-    quitting: () => quitting,
-  });
+  const embedded = (window: () => BrowserWindow | null, close: () => void) =>
+    new Quick({
+      host: window,
+      session: () => web.profile(),
+      base: quickBase,
+      open: openOutside,
+      push: (state) => window()?.webContents.send('eddie:event', 'quick.state', state),
+      close,
+    });
+  quicks = { dock: embedded(() => dock, () => toggleChat(false)), main: embedded(() => main, () => {}) };
+  if (TESTING) Object.assign(globalThis, { eddieQuicks: quicks });
   host.onKeeper = (child) => {
     link.attach(child);
     setImmediate(() => web.connected());
@@ -822,13 +857,14 @@ void app.whenReady().then(async () => {
   tray.on('click', () => openMain());
 
   createDock();
+  watchPointer();
   nativeTheme.on('updated', () => main?.setTitleBarOverlay(overlay()));
   screen.on('display-metrics-changed', placeDock);
   powerMonitor.on('unlock-screen', () => void connection?.call('presence').catch(() => {}));
   // Strg+Alt ist auf deutschen Tastaturen AltGr: nur Buchstaben ohne eigenes Zeichen darauf
   globalShortcut.register('Control+Alt+A', () => openWay('eddie', true));
   globalShortcut.register('Control+Alt+C', () => openWay('local', true));
-  globalShortcut.register('Control+Alt+F', () => (quick.window?.isFocused() ? quick.hide() : showQuick()));
+  globalShortcut.register('Control+Alt+F', () => showQuick('', true));
   globalShortcut.register('Alt+Shift+E', () => void startSnip());
 
   if (store.value.mode === 'local') {
