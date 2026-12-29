@@ -1,5 +1,5 @@
 /** Fenster, Taskleiste und Verknüpfungen tragen Eddie so, wie er gerade aussieht. */
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { app, shell, type BrowserWindow } from 'electron';
 import type { Avatar } from '../../../shared/avatar.ts';
@@ -25,28 +25,25 @@ export function iconFile(avatar: Avatar): string {
   return file;
 }
 
-/** Der Browser ist in der Taskleiste ein eigenes Programm: eigener Eintrag, angeheftet startet nur er. */
-export const BROWSER_ID = `${APP_ID}.browser`;
-
-export function brandWindow(window: BrowserWindow, file: string, browser = false): void {
+export function brandWindow(window: BrowserWindow, file: string): void {
   if (process.platform !== 'win32') return;
   window.setIcon(file);
   // die Taskleiste nimmt sonst das Symbol der Verknüpfung oder der EXE
   if (app.isPackaged)
-    window.setAppDetails({ appId: browser ? BROWSER_ID : APP_ID, appIconPath: file, appIconIndex: 0, relaunchCommand: `"${process.execPath}"${browser ? ' --browser' : ''}`, relaunchDisplayName: browser ? 'Eddie Browser' : 'Eddie' });
+    window.setAppDetails({ appId: APP_ID, appIconPath: file, appIconIndex: 0, relaunchCommand: `"${process.execPath}"`, relaunchDisplayName: 'Eddie' });
 }
 
 /** Startmenü, Desktop und an die Taskleiste Angeheftetes, soweit sie zu dieser App gehören. */
 export function brandShortcuts(file: string): void {
   if (process.platform !== 'win32' || !app.isPackaged || TESTING) return;
   const roaming = app.getPath('appData');
-  // „Eddie Browser“ im Startmenü; die Deinstallation räumt es wieder weg (installer.nsh)
-  const browser = join(roaming, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Eddie Browser.lnk');
-  if (installed()) {
+  // eine frühere Fassung hat den Browser als eigenen Eintrag angelegt; er ist jetzt Teil von Eddie
+  const old = join(roaming, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Eddie Browser.lnk');
+  if (installed() && existsSync(old)) {
     try {
-      shell.writeShortcutLink(browser, existsSync(browser) ? 'replace' : 'create', { target: process.execPath, args: '--browser', cwd: dirname(process.execPath), icon: file, iconIndex: 0, appUserModelId: BROWSER_ID, description: 'Eddies Browser' });
+      if (shell.readShortcutLink(old).target.toLowerCase() === process.execPath.toLowerCase()) rmSync(old);
     } catch (error) {
-      console.error(`Verknüpfung nicht angelegt: ${(error as Error).message}`);
+      console.error(`Alte Verknüpfung nicht entfernt: ${(error as Error).message}`);
     }
   }
   const places = [

@@ -147,9 +147,9 @@ try {
   await main.screenshot({ path: join(out, '03-gehirn.png') });
   step('Akte angelegt und gespeichert');
 
-  // „Browser“ öffnet das echte Browserfenster; der Wächter hängt über seine private Leitung daran
+  // „Browser“ zeigt den echten Browser im Hauptfenster; der Wächter hängt über seine private Leitung daran
   await nav('Browser');
-  const web = await view('web');
+  const web = main;
   const login = `http://localhost:${site.address().port}/login`;
   const inTab = (code) => app.evaluate(({ webContents }, c) => webContents.getAllWebContents().find((w) => w.getURL().startsWith('http://localhost:'))?.executeJavaScript(c, true), code);
   const onTab = (what, value) =>
@@ -167,10 +167,10 @@ try {
   await web.getByLabel('Im Netz suchen').press('Enter');
   await web.getByRole('button', { name: 'Privat', exact: true }).waitFor({ timeout: 45_000 });
   await web.getByRole('tab', { name: 'Testportal' }).waitFor();
-  await app.evaluate(({ app: electronApp, BrowserWindow }) => (electronApp.focus({ steal: true }), BrowserWindow.getAllWindows().find((w) => w.getTitle().endsWith('Eddie Browser'))?.focus()));
+  await app.evaluate(({ app: electronApp, BrowserWindow }) => (electronApp.focus({ steal: true }), BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=app'))?.focus()));
   await web.waitForTimeout(500);
   // tippen darf nur, wer das Fenster wirklich vor sich hat: sonst gäbe es keine Frage zum Speichern
-  assert.ok(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.getTitle().endsWith('Eddie Browser') && w.isFocused())), 'Browserfenster ohne Fokus (andere Fenster davor?)');
+  assert.ok(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.webContents.getURL().includes('view=app') && w.isFocused())), 'Hauptfenster ohne Fokus (andere Fenster davor?)');
   await inTab("document.querySelector('[name=u]').focus()");
   await onTab('text', 'testkonto');
   await inTab("document.querySelector('[name=p]').focus()");
@@ -313,7 +313,10 @@ try {
   await other.request('browser.go', { url: `http://localhost:${site.address().port}/vom-handy` }, 30_000);
   const after = await other.request('browser.view', { viewer }, 30_000);
   assert.ok(after.tabs.some((t) => t.url.endsWith('/vom-handy')), JSON.stringify(after.tabs));
-  await (await view('web')).locator('.tab.eddie-tab').first().waitFor({ timeout: 15_000 });
+  await nav('Browser');
+  await main.locator('.tab.eddie-tab').first().waitFor({ timeout: 15_000 });
+  await nav('Remote Control');
+  await main.getByRole('tab', { name: 'Bildschirm' }).click();
   step('Vom Handy aus einen Tab geöffnet, der eigene private bleibt verborgen');
 
   // die echte Aufnahme dieses PCs: nur die Maße ansehen, das Bild nirgends speichern

@@ -50,7 +50,7 @@ let web: BrowserHost;
 const localApprovals = new Map<string, { title: string; detail: string; resolve: (ok: boolean) => void }>();
 let serverApprovals: { id: string; title: string; detail: string; canRemember: boolean }[] = [];
 
-const windows = () => [dock, main, approve, web?.window].filter((w): w is BrowserWindow => !!w && !w.isDestroyed());
+const windows = () => [dock, main, approve].filter((w): w is BrowserWindow => !!w && !w.isDestroyed());
 const send = (name: string, data?: unknown) => {
   for (const w of windows()) w.webContents.send('eddie:event', name, data);
 };
@@ -254,14 +254,13 @@ const overlay = () => (nativeTheme.shouldUseDarkColors ? { color: '#040405', sym
 function openMain(view?: string): void {
   toggleChat(false);
   if (!main || main.isDestroyed()) {
-    main = createWindow('app', { width: 1120, height: 740, minWidth: 760, minHeight: 520, title: 'Eddie', titleBarStyle: 'hidden', titleBarOverlay: overlay() });
-    main.once('ready-to-show', () => {
-      main?.show();
-      if (view) main?.webContents.send('eddie:event', 'navigate', view);
-    });
+    main = createWindow(view ? `app&start=${view}` : 'app', { width: 1120, height: 740, minWidth: 760, minHeight: 520, title: 'Eddie', titleBarStyle: 'hidden', titleBarOverlay: overlay() });
+    web.attach(main);
+    main.once('ready-to-show', () => main?.show());
     main.on('closed', () => (main = null));
     return;
   }
+  if (main.isMinimized()) main.restore();
   main.show();
   main.focus();
   if (view) main.webContents.send('eddie:event', 'navigate', view);
@@ -272,8 +271,8 @@ function showApprovals(): void {
     approve?.hide();
     return;
   }
-  // wer gerade im Chat oder in der App ist, sieht die Rückfrage dort
-  if (chatOpen || main?.isFocused()) return;
+  // wer gerade im Chat oder in der App ist, sieht die Rückfrage dort; im Browser dagegen nicht
+  if (chatOpen || (main?.isFocused() && !web.shown)) return;
   if (!approve || approve.isDestroyed()) {
     const area = screen.getPrimaryDisplay().workArea;
     approve = createWindow('approve', { width: 400, height: 300, x: area.x + area.width - 416, y: area.y + area.height - 316, frame: false, resizable: false, skipTaskbar: true, alwaysOnTop: true, title: 'Eddie fragt' });
@@ -408,7 +407,7 @@ function onEvent(name: string, data: any): void {
     store.save({ avatar: normalizeAvatar(data) });
     tray?.setImage(figure(32));
     const icon = iconFile(store.value.avatar);
-    for (const w of windows()) brandWindow(w, icon, w === web.window);
+    for (const w of windows()) brandWindow(w, icon);
     brandShortcuts(icon);
     return pushState();
   }
@@ -627,10 +626,9 @@ ipcMain.handle('eddie:call', (event, method: string, params: unknown) => {
 });
 ipcMain.handle('eddie:app', (event, action: string, params: unknown) => {
   if (!ours(event)) throw new Error('nicht erlaubt');
-  // der Browser: öffnen geht von überall, seine Leiste steuert nur sein eigenes Fenster
-  if (action === 'web.open') return web.show((params as { url?: string } | undefined)?.url);
+  // den Browser steuert nur das Hauptfenster
   if (action.startsWith('web.')) {
-    if (event.sender !== web.window?.webContents) throw new Error('nicht erlaubt');
+    if (event.sender !== main?.webContents) throw new Error('nicht erlaubt');
     return web.action(action, params ?? {});
   }
   const fn = actions[action];
@@ -679,11 +677,10 @@ void app.whenReady().then(async () => {
   const link = new KeeperLink();
   web = new BrowserHost({
     dir: app.getPath('userData'),
-    page,
-    preload: join(dist, 'preload.cjs'),
     pagePreload: join(dist, 'page-preload.cjs'),
-    icon: () => figure(64),
-    brand: (window) => brandWindow(window, iconFile(store.value.avatar), true),
+    window: () => main,
+    // auf einem gekoppelten PC zeigt „Browser“ den Server; der eigene Browser dieses PCs heißt dort „web“
+    open: () => openMain(store.value.mode === 'local' ? 'browser' : 'web'),
     notify: (title, body) => notify(title, body, () => web.show()),
     link,
     testing: TESTING,
@@ -710,10 +707,7 @@ void app.whenReady().then(async () => {
   tray.on('click', () => openMain());
 
   createDock();
-  nativeTheme.on('updated', () => {
-    main?.setTitleBarOverlay(overlay());
-    web.themeChanged();
-  });
+  nativeTheme.on('updated', () => main?.setTitleBarOverlay(overlay()));
   screen.on('display-metrics-changed', placeDock);
   powerMonitor.on('unlock-screen', () => void connection?.call('presence').catch(() => {}));
   globalShortcut.register('Control+Alt+E', () => toggleChat());

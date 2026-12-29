@@ -5,6 +5,7 @@ import type { Status, Today } from '../../../shared/protocol.ts';
 import { Approvals, Composer, Eddie, Empty, Icon, IconButton, Messages } from './ui.tsx';
 import { Brain } from './brain.tsx';
 import { BrowserView } from './browser.tsx';
+import { WebBrowser } from './web.tsx';
 import { Logs, Settings } from './admin.tsx';
 import { LocalChat, useWho, WhoSwitch } from './local.tsx';
 import { Services } from './services.tsx';
@@ -23,8 +24,11 @@ const VIEWS = [
   ['remote', 'monitor', 'Remote Control'],
   ['settings', 'gear', 'Einstellungen'],
 ] as const;
-/** „Mehr“ ist am Handy die Übersicht über alles, was keinen eigenen Knopf in der Leiste hat. */
-type View = (typeof VIEWS)[number][0] | 'more';
+/**
+ * „Mehr“ ist am Handy die Übersicht über alles, was keinen eigenen Knopf in der Leiste hat. „web“ ist der Browser dieses
+ * PCs, wenn Eddie woanders läuft und „Browser“ deshalb den Server zeigt.
+ */
+type View = (typeof VIEWS)[number][0] | 'more' | 'web';
 
 const MORE = [
   ['browser', 'globe', 'Browser', 'Eddies Tabs und gespeicherte Konten'],
@@ -41,10 +45,10 @@ export function App() {
   const state = useAppState();
   const [view, setView] = useState<View>(startView);
   const approvals = useApprovals();
-  useEvent('navigate', (next: View) => open(next));
-  // auf dem PC, auf dem Eddie läuft, ist der Browser ein eigenes, echtes Browserfenster
+  useEvent('navigate', setView);
+  // auf dem PC, auf dem Eddie läuft, ist es ein echter Browser; sonst die Ansicht auf Eddies Tabs
   const native = !onPhone() && state?.mode === 'local';
-  const open = (next: View) => (next === 'browser' && native ? void app('web.open') : setView(next));
+  const browsing = view === 'web' || (view === 'browser' && native);
   // am Handy gehört die Leiste unten der App: sie muss wissen, wo die Seite gerade ist
   useEffect(() => {
     if (onPhone()) void app('native.view', { view });
@@ -64,7 +68,7 @@ export function App() {
         {!onPhone() && (
           <nav className="nav" aria-label="Bereiche">
             {VIEWS.map(([id, icon, label]) => (
-              <button key={id} className="nav-item" aria-current={view === id ? 'page' : undefined} onClick={() => open(id)}>
+              <button key={id} className="nav-item" aria-current={view === id || (id === 'browser' && view === 'web') ? 'page' : undefined} onClick={() => setView(id)}>
                 <Icon name={icon} />
                 <span>{label}</span>
                 {id === 'today' && approvals.length > 0 && <span className="ob-badge ob-num">{approvals.length}</span>}
@@ -72,13 +76,14 @@ export function App() {
             ))}
           </nav>
         )}
-        <main className="content" key={view}>
+        <main className={browsing ? 'content browsing' : 'content'} key={view}>
           {view === 'more' && <More open={setView} />}
           {view === 'today' && <TodayView goChat={() => (onPhone() ? void app('native.chat') : setView('chat'))} />}
           {view === 'chat' && <ChatView />}
           {view === 'services' && <Services />}
           {view === 'brain' && <Brain />}
-          {view === 'browser' && <BrowserView />}
+          {browsing && <WebBrowser />}
+          {view === 'browser' && !native && <BrowserView />}
           {view === 'sources' && <Sources />}
           {view === 'logs' && <Logs />}
           {view === 'remote' && <RemoteView />}

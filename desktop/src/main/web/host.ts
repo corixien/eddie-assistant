@@ -1,6 +1,6 @@
 /**
- * Der Browser der PC-App: echte Chromium-Tabs in einem eigenen Fenster, für den Menschen ein gewöhnlicher Browser.
- * Eddie sieht davon nur seine eigenen und die freigegebenen Tabs. Tabs, die er gerade nicht zeigt, aber braucht,
+ * Der Browser der PC-App: echte Chromium-Tabs in der Ansicht „Browser“ des Hauptfensters, für den Menschen ein
+ * gewöhnlicher Browser. Die Oberfläche zeichnet die Leiste, die Seiten liegen als eigene Ansichten darüber. Eddie sieht davon nur seine eigenen und die freigegebenen Tabs. Tabs, die er gerade nicht zeigt, aber braucht,
  * liegen auf einer „Werkbank“ außerhalb des Bildschirms: dort bleiben sie bedienbar, ohne zu stören.
  */
 import { existsSync } from 'node:fs';
@@ -25,12 +25,11 @@ const PERMISSIONS: Record<string, string> = { media: 'Kamera oder Mikrofon benut
 
 export interface BrowserDeps {
   dir: string;
-  /** Adresse der Oberfläche (index.html) */
-  page: string;
-  preload: string;
   pagePreload: string;
-  icon(): NativeImage;
-  brand(window: BrowserWindow): void;
+  /** das Hauptfenster, falls es gerade eines gibt */
+  window(): BrowserWindow | null;
+  /** Hauptfenster nach vorn holen, mit der Ansicht „Browser“ */
+  open(): void;
   notify(title: string, body: string): void;
   link: KeeperLink;
   testing: boolean;
@@ -98,7 +97,8 @@ function failure(code: number, description: string): string {
 }
 
 export class BrowserHost implements BridgeHost<Tab> {
-  window: BrowserWindow | null = null;
+  /** zeigt das Hauptfenster gerade den Browser? */
+  #shown = false;
   readonly data: WebData;
   readonly bridge: CdpBridge<Tab>;
   #deps: BrowserDeps;
@@ -205,7 +205,7 @@ export class BrowserHost implements BridgeHost<Tab> {
       download.state = state;
       download.received = item.getReceivedBytes();
       this.#items.delete(download.id);
-      if (state === 'completed' && !this.window?.isFocused()) this.#deps.notify('Heruntergeladen', download.name);
+      if (state === 'completed' && !(this.#shown && this.window?.isFocused())) this.#deps.notify('Heruntergeladen', download.name);
       this.#push();
     });
     this.#command('downloaded');
@@ -214,42 +214,35 @@ export class BrowserHost implements BridgeHost<Tab> {
 
   /* ---------- Fenster ---------- */
 
-  #overlay() {
-    return nativeTheme.shouldUseDarkColors ? { color: '#040405', symbolColor: '#d2d2d5', height: 40 } : { color: '#ececee', symbolColor: '#2a2a2e', height: 40 };
+  get window(): BrowserWindow | null {
+    const win = this.#deps.window();
+    return win && !win.isDestroyed() ? win : null;
   }
 
-  #createWindow(): BrowserWindow {
-    const saved = this.data.session.value as { bounds?: Electron.Rectangle; maximized?: boolean };
-    const win = new BrowserWindow({
-      width: 1280,
-      height: 860,
-      ...(saved.bounds ?? {}),
-      minWidth: 520,
-      minHeight: 400,
-      show: false,
-      title: 'Eddie Browser',
-      titleBarStyle: 'hidden',
-      titleBarOverlay: this.#overlay(),
-      backgroundColor: nativeTheme.shouldUseDarkColors ? '#0a0a0b' : '#f5f5f6',
-      icon: this.#deps.icon(),
-      webPreferences: { preload: this.#deps.preload, contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
-    });
-    if (saved.maximized) win.maximize();
-    this.window = win;
-    this.#deps.brand(win);
+  /** Sieht der Mensch den Browser gerade (oder hat ihn offen und nur das Fenster kurz weg)? */
+  get shown(): boolean {
+    return this.#shown;
+  }
+
+  /** Einmal für jedes neue Hauptfenster: es trägt die Seiten, und seine Tasten gelten im Browser auch für sie. */
+  attach(win: BrowserWindow): void {
+    const saved = this.data.session.value as { size?: [number, number]; maximized?: boolean };
+    if (saved.size) {
+      win.setSize(...saved.size);
+      win.center();
+    }
+    if (saved.maximized) win.once('ready-to-show', () => win.maximize());
     // sonst lädt Strg+R die Oberfläche neu und Strg+W schließt das Fenster
     win.removeMenu();
-    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    win.webContents.on('will-navigate', (event) => event.preventDefault());
-    win.webContents.on('before-input-event', (event, input) => this.#key(event, input));
-    void win.loadURL(`${this.#deps.page}?view=web`);
+    win.webContents.on('before-input-event', (event, input) => this.#shown && this.#key(event, input));
     const moved = () => this.#layout();
     for (const name of ['resize', 'show', 'hide', 'minimize', 'restore', 'maximize', 'unmaximize'] as const) win.on(name as 'resize', moved);
     win.on('focus', () => {
-      const tab = this.#current();
+      const tab = this.#shown ? this.#current() : undefined;
       if (tab) void this.#takeBack(tab);
     });
     win.on('app-command', (_e, command) => {
+      if (!this.#shown) return;
       if (command === 'browser-backward') this.#go('back');
       if (command === 'browser-forward') this.#go('forward');
     });
@@ -259,30 +252,44 @@ export class BrowserHost implements BridgeHost<Tab> {
       this.#push();
     });
     win.on('enter-full-screen', () => this.#push());
-    win.on('close', (event) => {
-      if (this.quitting) return;
-      event.preventDefault();
-      this.#hide();
-    });
-    win.on('closed', () => (this.window = null));
-    return win;
+    win.on('close', () => this.#detach(win));
   }
 
-  /** Zeigt das Browserfenster, auf Wunsch mit einer neuen Adresse. */
+  /** Öffnet den Browser, auf Wunsch mit einer neuen Adresse. */
   show(url?: string | null): void {
     this.#profile();
-    const win = this.window && !this.window.isDestroyed() ? this.window : this.#createWindow();
     this.#restore();
+    this.#deps.open();
     if (url) {
       const blank = this.#current();
       if (blank && !blank.url && blank.owner === 'user') this.#load(blank, url);
       else this.#newTab(url);
     } else if (!this.#tabs.length) this.#newTab();
     else if (!this.#current()) this.#activate(this.#tabs[0]!.id);
-    if (win.isMinimized()) win.restore();
-    win.show();
-    win.focus();
-    this.#activate(this.#active);
+    if (this.#shown) this.#activate(this.#active);
+  }
+
+  /** Die Oberfläche zeigt den Browser jetzt. */
+  #enter(): void {
+    this.#shown = true;
+    this.#profile();
+    this.#restore();
+    if (!this.#tabs.length) this.#newTab();
+    else this.#activate(this.#current()?.id ?? this.#tabs[0]!.id);
+    if (!this.#current()?.url) this.#command('address');
+  }
+
+  /** Eine andere Ansicht ist dran: die Tabs bleiben, wie sie sind, nur unsichtbar. */
+  #leave(): void {
+    if (!this.#shown) return;
+    const tab = this.#current();
+    if (tab?.fullscreen) this.window?.setFullScreen(false);
+    tab?.contents?.stopFindInPage('clearSelection');
+    this.#shown = false;
+    this.#offer = null;
+    this.#layout();
+    this.#save();
+    this.window?.setTitle('Eddie');
   }
 
   /** Beim ersten Öffnen die Tabs vom letzten Mal, geladen erst beim Ansehen. */
@@ -303,34 +310,41 @@ export class BrowserHost implements BridgeHost<Tab> {
 
   #save(): void {
     const own = this.#tabs.filter((t) => t.owner === 'user' && /^(https?|file):/.test(t.url));
-    const session = this.data.session.value as { tabs: { url: string; title: string }[]; active: number; bounds?: Electron.Rectangle; maximized?: boolean };
+    const session = this.data.session.value as { tabs: { url: string; title: string }[]; active: number; size?: [number, number]; maximized?: boolean };
     // ohne je geöffnet gewesen zu sein, bliebe sonst die Liste vom letzten Mal nicht erhalten
     if (this.#restored) {
       session.tabs = own.map((t) => ({ url: t.url, title: t.title }));
       session.active = Math.max(0, own.findIndex((t) => t.id === this.#active));
     }
-    if (this.window && !this.window.isDestroyed()) {
-      session.maximized = this.window.isMaximized();
-      if (!session.maximized && !this.window.isMinimized()) session.bounds = this.window.getNormalBounds();
+    const win = this.window;
+    if (win) {
+      const bounds = win.getNormalBounds();
+      session.maximized = win.isMaximized();
+      session.size = [bounds.width, bounds.height];
     }
     this.data.session.save();
   }
 
   /** Fenster zu: die Tabs sind gemerkt und kosten bis zum nächsten Mal nichts; Eddies laufen weiter. */
-  #hide(): void {
+  #detach(win: BrowserWindow): void {
+    if (this.quitting) return;
     this.#save();
-    this.window?.hide();
-    for (const tab of this.#tabs) if (tab.view && !this.bridge.isShared(tab)) this.#dropView(tab);
+    this.#shown = false;
+    for (const tab of this.#tabs) {
+      tab.fullscreen = false;
+      if (tab.view && !this.bridge.isShared(tab)) this.#dropView(tab);
+    }
     this.#layout();
+    // keine Ansicht darf am Fenster hängen bleiben, das gleich verschwindet
+    for (const tab of this.#tabs) if (tab.parent === win) tab.parent = null;
   }
 
   dispose(): void {
-    this.quitting = true;
     this.#save();
+    this.quitting = true;
     this.data.flush();
     for (const tab of this.#tabs) this.#dropView(tab);
     this.#stage?.destroy();
-    this.window?.destroy();
   }
 
   /* ---------- Tabs ---------- */
@@ -363,7 +377,7 @@ export class BrowserHost implements BridgeHost<Tab> {
     const view = tab.view;
     if (!view) return;
     this.bridge.unshare(tab);
-    tab.parent?.contentView.removeChildView(view);
+    if (tab.parent && !tab.parent.isDestroyed()) tab.parent.contentView.removeChildView(view);
     tab.parent = null;
     tab.view = null;
     tab.loading = false;
@@ -393,7 +407,7 @@ export class BrowserHost implements BridgeHost<Tab> {
     tab.error = '';
     void wc.loadURL(url).catch(() => {});
     this.#layout();
-    if (tab.id === this.#active && this.window?.isFocused()) wc.focus();
+    if (tab.id === this.#active && this.#shown && this.window?.isFocused()) wc.focus();
     this.#push();
   }
 
@@ -407,9 +421,9 @@ export class BrowserHost implements BridgeHost<Tab> {
       this.#offer = null;
     }
     this.#active = tab.id;
-    if (!tab.view && tab.url && this.window?.isVisible()) this.#load(tab, tab.url);
+    if (!tab.view && tab.url && this.#shown) this.#load(tab, tab.url);
     this.#layout();
-    if (this.window?.isFocused()) {
+    if (this.#shown && this.window?.isFocused()) {
       tab.contents?.focus();
       void this.#takeBack(tab);
     }
@@ -434,7 +448,7 @@ export class BrowserHost implements BridgeHost<Tab> {
       const next = this.#tabs[at] ?? this.#tabs[at - 1];
       this.#active = 0;
       if (next) this.#activate(next.id);
-      else if (this.window?.isVisible()) this.#hide();
+      else if (this.#shown) this.#newTab();
     }
     this.#layout();
     this.#save();
@@ -515,7 +529,8 @@ export class BrowserHost implements BridgeHost<Tab> {
       };
     });
     wc.on('context-menu', (_e, params) => this.#context(tab, params));
-    wc.on('before-input-event', (event, input) => this.#key(event, input));
+    // nur aus dem Tab, den der Mensch vor sich hat: Eddies Tastendrücke in seinem Tab bedienen nicht deinen Browser
+    wc.on('before-input-event', (event, input) => this.#shown && tab.id === this.#active && this.#key(event, input));
     wc.on('zoom-changed', (_e, direction) => this.#zoom(tab, direction === 'in' ? 0.5 : -0.5));
     wc.on('enter-html-full-screen', () => {
       tab.fullscreen = true;
@@ -581,7 +596,7 @@ export class BrowserHost implements BridgeHost<Tab> {
 
   #layout(): void {
     if (this.quitting) return;
-    const win = this.window && !this.window.isDestroyed() && this.window.isVisible() ? this.window : null;
+    const win = this.#shown && this.window?.isVisible() ? this.window : null;
     let parked = 0;
     for (const tab of this.#tabs) {
       if (!tab.view) continue;
@@ -656,7 +671,8 @@ export class BrowserHost implements BridgeHost<Tab> {
   }
 
   inUse(tab: Tab): boolean {
-    return tab.id === this.#active && !!this.window && this.window.isVisible() && this.window.isFocused();
+    const win = this.window;
+    return tab.id === this.#active && this.#shown && !!win && win.isVisible() && win.isFocused();
   }
 
   acting(tab: Tab): void {
@@ -744,7 +760,7 @@ export class BrowserHost implements BridgeHost<Tab> {
 
   #command(what: string): void {
     const win = this.window;
-    if (!win || win.isDestroyed()) return;
+    if (!win || !this.#shown) return;
     if (what === 'address' || what === 'find') win.webContents.focus();
     win.webContents.send('eddie:event', 'web.command', { what });
   }
@@ -982,18 +998,14 @@ export class BrowserHost implements BridgeHost<Tab> {
     this.#pushing ??= setTimeout(() => {
       this.#pushing = undefined;
       const win = this.window;
-      if (!win || win.isDestroyed()) return;
+      if (!win || !this.#shown) return;
       const state = this.state();
-      win.setTitle(`${state.tabs.find((t) => t.id === state.active)?.title ?? 'Neuer Tab'} – Eddie Browser`);
+      win.setTitle(`${state.tabs.find((t) => t.id === state.active)?.title ?? 'Neuer Tab'} – Eddie`);
       win.webContents.send('eddie:event', 'web.state', state);
     }, 30);
   }
 
-  themeChanged(): void {
-    if (this.window && !this.window.isDestroyed()) this.window.setTitleBarOverlay(this.#overlay());
-  }
-
-  /** Befehle aus der Leiste des Browserfensters. */
+  /** Befehle aus der Leiste des Browsers. */
   async action(name: string, p: any): Promise<unknown> {
     const tab = this.#tab(p.id) ?? this.#current();
     switch (name) {
@@ -1003,8 +1015,10 @@ export class BrowserHost implements BridgeHost<Tab> {
       case 'web.bounds': {
         const n = (v: unknown) => Math.max(0, Math.round(Number(v) || 0));
         this.#area = { x: n(p.x), y: n(p.y), width: n(p.width), height: n(p.height), visible: p.visible !== false };
-        return this.#layout();
+        return this.#shown ? this.#layout() : this.#enter();
       }
+      case 'web.leave':
+        return this.#leave();
       case 'web.new':
         return void this.#newTab(p.url ? String(p.url) : undefined, p.eddie === true ? { owner: 'eddie' } : {});
       case 'web.activate':

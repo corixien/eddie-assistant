@@ -96,7 +96,9 @@ const press = (key) =>
     if (k === 'Enter') wc.sendInputEvent({ type: 'char', keyCode: '\r' });
     wc.sendInputEvent({ type: 'keyUp', keyCode: k });
   }, key);
-/** Das ganze Browserfenster samt Seite, aus der Fensteraufnahme von Windows. */
+/** Ist gerade eine Seite über der Oberfläche zu sehen? */
+const pageVisible = () => app.evaluate(() => globalThis.harness.host.window.contentView.children.some((v) => v.getVisible() && v.getBounds().y > 0));
+/** Das ganze Fenster samt Seite, aus der Fensteraufnahme von Windows. */
 async function shot(name) {
   await sleep(500);
   const data = await app.evaluate(async ({ desktopCapturer }) => {
@@ -117,11 +119,11 @@ try {
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   });
   await app.evaluate(() => globalThis.harness.host.show());
-  const ui = await until('Browserfenster', () => app.windows().find((w) => w.url().includes('view=web')));
+  const ui = await until('Hauptfenster', () => app.windows().find((w) => w.url().includes('view=app')));
   ui.on('pageerror', (e) => errors.push(e.message));
   await ui.getByLabel('Im Netz suchen').waitFor({ timeout: 20_000 });
   await shot('01-neuer-tab');
-  step('Fenster offen, neuer Tab');
+  step('Hauptfenster offen, Browser mit neuem Tab');
 
   await ui.getByLabel('Im Netz suchen').fill(base);
   await ui.getByLabel('Im Netz suchen').press('Enter');
@@ -172,6 +174,15 @@ try {
   assert.equal(readFileSync(download.path, 'utf8'), 'Milch, Brot');
   step('Datei heruntergeladen');
   await shot('04-download');
+
+  /* ---------- Andere Ansicht und zurück ---------- */
+  await ui.getByRole('button', { name: 'Gehirn' }).click();
+  await until('Seite ausgeblendet', async () => !(await pageVisible()));
+  await ui.getByRole('button', { name: 'Browser', exact: true }).click();
+  await until('Seite wieder da', pageVisible);
+  assert.equal((await state()).tabs.length, 1);
+  await shot('05-zurueck-im-browser');
+  step('Ansicht gewechselt und zurück: die Seite liegt nur im Browser, der Tab bleibt');
 
   /* ---------- Privat ist privat ---------- */
   await inTab("document.title = 'Ganz privat'; history.replaceState(null, '', '/privat-geheim')");
@@ -307,8 +318,7 @@ try {
   await action('activate', { id: (await state()).tabs[0].id });
   const urls = (await state()).tabs.filter((t) => !t.eddie).map((t) => t.url);
   await app.evaluate(() => globalThis.harness.host.window.close());
-  await sleep(600);
-  assert.equal(await app.evaluate(() => globalThis.harness.host.window.isVisible()), false);
+  await until('Fenster zu', () => app.evaluate(() => !globalThis.harness.host.window));
   const hidden = await eddie('browser.open', { url: `${base}/zweite` });
   assert.match(hidden, /Zweite Seite/, 'Eddie arbeitet bei geschlossenem Fenster weiter');
   const hiddenShot = await eddie('browser.screenshot');

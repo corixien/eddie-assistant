@@ -82,6 +82,8 @@ function usePageArea(covered: boolean) {
       resize.disconnect();
       changes.disconnect();
       removeEventListener('resize', report);
+      // die Ansicht ist weg: die Seiten dürfen nicht über der nächsten liegen bleiben
+      void web('leave');
     };
   }, [report]);
   useEffect(report);
@@ -233,7 +235,7 @@ function Tabs({ tabs, active, act }: { tabs: Tab[]; active: number; act: Act }) 
     strip.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   }, [active, tabs.length]);
   return (
-    <div className="web-tabs drag" role="tablist" aria-label="Offene Tabs" ref={strip} onDoubleClick={(e) => e.target === e.currentTarget && act('new')}>
+    <div className="web-tabs" role="tablist" aria-label="Offene Tabs" ref={strip} onDoubleClick={(e) => e.target === e.currentTarget && act('new')}>
       {tabs.map((tab, i) => (
         <div
           key={tab.id}

@@ -514,11 +514,14 @@ body[data-platform="phone"] .connector .ob-btn { min-height: var(--ob-h-lg); }
 
 /* ---------- Browser auf dem PC: die Leiste über den echten Seiten ---------- */
 body[data-view="web"] { overflow: hidden; background: var(--ob-bg-frame); }
-.web { display: flex; flex-direction: column; height: 100vh; min-height: 0; }
+.web { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+/* der Browser nutzt den Platz bis zum Rand; die Seite ist eine eigene Ansicht und darf sich nicht mitbewegen */
+.frame:has(> .content.browsing) { padding: 0 0 0 var(--ob-2); }
+.content.browsing { overflow: hidden; border-width: 1px 0 0 1px; border-radius: var(--ob-r-group) 0 0 0; animation: none; }
 /* die Fensterknöpfe rechts gehören Windows */
-.web-tabs { display: flex; align-items: flex-end; gap: 2px; height: 40px; flex: none; padding: 0 var(--ob-2); padding-right: calc(100vw - env(titlebar-area-width, calc(100vw - 140px)) + 40px); overflow: hidden; }
-.web-tabs > .ob-btn { flex: none; align-self: center; -webkit-app-region: no-drag; }
-.web-tabs .tab { -webkit-app-region: no-drag; flex: 0 1 220px; min-width: 46px; max-width: 220px; height: 34px; border-radius: var(--ob-r-md) var(--ob-r-md) 0 0; animation: rise var(--ob-slow) var(--ob-ease-out); }
+.web-tabs { display: flex; align-items: flex-end; gap: 2px; height: 40px; flex: none; padding: 0 var(--ob-2); overflow: hidden; }
+.web-tabs > .ob-btn { flex: none; align-self: center; }
+.web-tabs .tab { flex: 0 1 220px; min-width: 46px; max-width: 220px; height: 34px; border-radius: var(--ob-r-md) var(--ob-r-md) 0 0; animation: rise var(--ob-slow) var(--ob-ease-out); }
 .web-tabs .tab-name { height: 34px; padding-left: var(--ob-2); }
 .web-tabs .tab-name > span:not(.ico):not(.web-spinner):not(.tab-mark) { flex: 1; text-align: left; }
 .web-tabs .tab[aria-selected="false"] .tab-close[aria-label="Tab schließen"] { display: none; }
@@ -533,6 +536,8 @@ body[data-view="web"] { overflow: hidden; background: var(--ob-bg-frame); }
 .web-bar { display: flex; align-items: center; gap: 2px; flex: none; padding: var(--ob-1) var(--ob-2); background: var(--ob-bg-surface); }
 .web-address { display: flex; align-items: center; gap: var(--ob-2); flex: 1; min-width: 0; height: var(--ob-h-md); margin: 0 var(--ob-1); padding: 0 2px 0 var(--ob-3); border: 1px solid var(--ob-border); border-radius: var(--ob-r-pill); background: var(--ob-bg-canvas); }
 .web-address:focus-within { border-color: var(--ob-accent); box-shadow: 0 0 0 1px var(--ob-accent); }
+/* den Rahmen trägt schon die Pille, das Feld darin braucht keinen zweiten */
+.web-address input:focus-visible { box-shadow: none; }
 .web-address > .ico { flex: none; color: var(--ob-text-muted); }
 .web-address > .ico svg { width: 14px; height: 14px; }
 .web-address input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--ob-text); font: inherit; font-size: var(--ob-text-sm); }

@@ -5,7 +5,7 @@
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { app, BrowserWindow, ipcMain, nativeImage } from 'electron';
+import { app, BrowserWindow, ipcMain } from 'electron';
 import { KeeperClient } from '../../server/src/keeper/client.ts';
 import { BrowserHost } from '../src/main/web/host.ts';
 import { KeeperLink } from '../src/main/web/link.ts';
@@ -17,13 +17,24 @@ app.on('window-all-closed', () => {});
 
 void app.whenReady().then(async () => {
   const link = new KeeperLink();
-  const host = new BrowserHost({
+  // das Hauptfenster der App, so weit der Browser es braucht
+  let main: BrowserWindow | null = null;
+  const open = () => {
+    if (!main) {
+      main = new BrowserWindow({ width: 1280, height: 860, show: false, title: 'Eddie', titleBarStyle: 'hidden', webPreferences: { preload: join(dist, 'preload.cjs'), contextIsolation: true, sandbox: true } });
+      host.attach(main);
+      main.once('ready-to-show', () => main?.show());
+      main.on('closed', () => (main = null));
+      void main.loadURL(`${pathToFileURL(join(dist, 'renderer', 'index.html')).href}?view=app&start=browser`);
+    }
+    main.show();
+    main.focus();
+  };
+  const host: BrowserHost = new BrowserHost({
     dir: app.getPath('userData'),
-    page: pathToFileURL(join(dist, 'renderer', 'index.html')).href,
-    preload: join(dist, 'preload.cjs'),
     pagePreload: join(dist, 'page-preload.cjs'),
-    icon: () => nativeImage.createEmpty(),
-    brand: () => {},
+    window: () => main,
+    open,
     notify: () => {},
     link,
     testing: true,
@@ -42,7 +53,8 @@ void app.whenReady().then(async () => {
   const call = (method: string, params?: unknown) => client.call(method, params ?? {}, 40_000);
 
   ipcMain.handle('eddie:app', (_event, action: string, params: unknown) => {
-    if (action === 'state') return { avatar: undefined };
+    if (action === 'state') return { mode: 'local', connection: 'online', avatar: undefined };
+    if (action === 'approvals') return [];
     if (action.startsWith('web.')) return host.action(action, params ?? {});
   });
   ipcMain.handle('eddie:call', (_event, method: string, params: unknown) => (method === 'settings.get' ? { vault: { ask: 'never' } } : call(method, params)));

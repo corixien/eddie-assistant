@@ -32,8 +32,8 @@ In der App „Diesen PC als Server verwenden“ wählen.
 
 ## Der Browser
 
-Die PC-App bringt einen Browser mit (Chromium, über Electron): Tabs, Verlauf, Lesezeichen, Downloads, PDF, Passwörter,
-als Standardbrowser einstellbar (Menü → „Als Standardbrowser festlegen“). Deine Tabs sind privat, Eddie sieht nur seine
+Die PC-App bringt unter „Browser“ einen richtigen Browser mit (Chromium, über Electron): Tabs, Verlauf, Lesezeichen,
+Downloads, PDF, Passwörter, als Standardbrowser einstellbar (Menü → „Als Standardbrowser festlegen“). Deine Tabs sind privat, Eddie sieht nur seine
 eigenen und die, die du ihm freigibst. Was nicht geht: Chrome-Erweiterungen und Videodienste mit Kopierschutz (Netflix,
 Disney+ und ähnliche).
 
