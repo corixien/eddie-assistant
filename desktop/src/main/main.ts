@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
@@ -14,6 +15,9 @@ import { claudeExecutable, home, ServerHost, serverSettings } from './server-hos
 import { Store, type DesktopSettings } from './store.ts';
 import { createVoiceo } from './voiceo.ts';
 import { catchReturn } from './signin.ts';
+import { urlFromArgs } from './web/data.ts';
+import { BrowserHost } from './web/host.ts';
+import { KeeperLink } from './web/link.ts';
 
 const dist = dirname(fileURLToPath(import.meta.url));
 const assets = join(dist, '..', 'assets');
@@ -24,6 +28,8 @@ if (process.env.EDDIE_DESKTOP_DATA) app.setPath('userData', process.env.EDDIE_DE
 app.setAppUserModelId(APP_ID);
 if (process.platform === 'win32') app.setToastActivatorCLSID(TOAST_CLSID);
 if (!app.requestSingleInstanceLock()) app.quit();
+// Eddies Tabs auf der Werkbank außerhalb des Bildschirms müssen weiterzeichnen, sonst kann er sie nicht bedienen
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 
 let store: Store;
 let connection: Connection | null = null;
@@ -40,10 +46,11 @@ let landing: ReturnType<typeof setTimeout> | undefined;
 let dictating = false;
 let quitting = false;
 let local: import('./local-claude.ts').LocalClaude | null = null;
+let web: BrowserHost;
 const localApprovals = new Map<string, { title: string; detail: string; resolve: (ok: boolean) => void }>();
 let serverApprovals: { id: string; title: string; detail: string; canRemember: boolean }[] = [];
 
-const windows = () => [dock, main, approve].filter((w): w is BrowserWindow => !!w && !w.isDestroyed());
+const windows = () => [dock, main, approve, web?.window].filter((w): w is BrowserWindow => !!w && !w.isDestroyed());
 const send = (name: string, data?: unknown) => {
   for (const w of windows()) w.webContents.send('eddie:event', name, data);
 };
@@ -401,7 +408,7 @@ function onEvent(name: string, data: any): void {
     store.save({ avatar: normalizeAvatar(data) });
     tray?.setImage(figure(32));
     const icon = iconFile(store.value.avatar);
-    for (const w of windows()) brandWindow(w, icon);
+    for (const w of windows()) brandWindow(w, icon, w === web.window);
     brandShortcuts(icon);
     return pushState();
   }
@@ -566,6 +573,25 @@ const actions: Record<string, Action> = {
   'local.open': (p) => local?.show(String(p.id)),
   'local.remove': (p) => local?.remove(String(p.id)),
   'local.pc': async (p) => (await localClaude()).setPc(p.on === true),
+  // Anmeldung und Zustimmung für „Eddie in der Claude-App“ kann nur der Mensch geben: in einem eigenen Fenster
+  'claudeApp.setup': () => {
+    const exe = claudeExecutable();
+    if (!exe || process.platform !== 'win32') throw new Error('Bitte den Befehl selbst in einem Terminal ausführen');
+    const folder = join(home(), 'claude-app');
+    mkdirSync(folder, { recursive: true });
+    const quoted = (text: string) => `'${text.replace(/'/g, "''")}'`;
+    const line = `Set-Location ${quoted(folder)}; & ${quoted(exe)} auth login; & ${quoted(exe)} remote-control --name Eddie`;
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDECODE|CLAUDE_|ANTHROPIC_)/.test(k) && k !== 'ELECTRON_RUN_AS_NODE'));
+    spawn('powershell.exe', ['-NoExit', '-NoProfile', '-Command', line], { detached: true, stdio: 'ignore', env }).unref();
+  },
+  // Schnelle Frage als neuer Chat bei Claude: in der Claude-App, sonst in Eddies Browser. Abschicken muss der Mensch.
+  'claude.ask': async (p) => {
+    const text = String(p.text ?? '').trim().slice(0, 6000);
+    if (!text || TESTING) return;
+    const address = `claude.ai/new?q=${encodeURIComponent(text)}`;
+    if (app.getApplicationNameForProtocol('claude://')) await shell.openExternal(`claude://${address}`);
+    else web.show(`https://${address}`);
+  },
   'local.claude': async () => {
     const chats = await localClaude();
     const text = chats.transcript();
@@ -601,6 +627,12 @@ ipcMain.handle('eddie:call', (event, method: string, params: unknown) => {
 });
 ipcMain.handle('eddie:app', (event, action: string, params: unknown) => {
   if (!ours(event)) throw new Error('nicht erlaubt');
+  // der Browser: öffnen geht von überall, seine Leiste steuert nur sein eigenes Fenster
+  if (action === 'web.open') return web.show((params as { url?: string } | undefined)?.url);
+  if (action.startsWith('web.')) {
+    if (event.sender !== web.window?.webContents) throw new Error('nicht erlaubt');
+    return web.action(action, params ?? {});
+  }
   const fn = actions[action];
   if (!fn) throw new Error(`Unbekannt: ${action}`);
   return fn(params ?? {}, event);
@@ -608,7 +640,15 @@ ipcMain.handle('eddie:app', (event, action: string, params: unknown) => {
 
 /* ---------- Start ---------- */
 
-app.on('second-instance', () => openMain());
+/** Mit einer Adresse (als Standardbrowser) oder über den Browser-Eintrag gestartet: dann nur der Browser. */
+function openFrom(argv: string[]): boolean {
+  const url = urlFromArgs(argv);
+  if (!url && !argv.includes('--browser')) return false;
+  web.show(url);
+  return true;
+}
+
+app.on('second-instance', (_event, argv) => void app.whenReady().then(() => openFrom(argv) || openMain()));
 app.on('window-all-closed', () => {
   /* Eddie bleibt im Infobereich */
 });
@@ -617,6 +657,7 @@ app.on('before-quit', (event) => {
   quitting = true;
   event.preventDefault();
   globalShortcut.unregisterAll();
+  web?.dispose();
   disconnect();
   pc?.stop();
   void host.stop().finally(() => app.quit());
@@ -635,6 +676,22 @@ void app.whenReady().then(async () => {
   });
   host = new ServerHost(dist);
   pc = new PcControl(join(dist, 'input.ps1'));
+  const link = new KeeperLink();
+  web = new BrowserHost({
+    dir: app.getPath('userData'),
+    page,
+    preload: join(dist, 'preload.cjs'),
+    pagePreload: join(dist, 'page-preload.cjs'),
+    icon: () => figure(64),
+    brand: (window) => brandWindow(window, iconFile(store.value.avatar), true),
+    notify: (title, body) => notify(title, body, () => web.show()),
+    link,
+    testing: TESTING,
+  });
+  host.onKeeper = (child) => {
+    link.attach(child);
+    setImmediate(() => web.connected());
+  };
 
   brandShortcuts(iconFile(store.value.avatar));
   tray = new Tray(figure(32));
@@ -644,6 +701,7 @@ void app.whenReady().then(async () => {
       { label: 'Chat öffnen', click: () => toggleChat(true) },
       { label: 'Bildschirmfoto an Eddie', accelerator: 'Alt+Shift+E', click: () => void startSnip() },
       { label: 'Eddie öffnen', click: () => openMain() },
+      { label: 'Browser öffnen', click: () => web.show() },
       { label: 'Figur zeigen', click: () => actions.set!({ dockVisible: true }, null as never) },
       { type: 'separator' },
       { label: 'Beenden', click: () => app.quit() },
@@ -652,7 +710,10 @@ void app.whenReady().then(async () => {
   tray.on('click', () => openMain());
 
   createDock();
-  nativeTheme.on('updated', () => main?.setTitleBarOverlay(overlay()));
+  nativeTheme.on('updated', () => {
+    main?.setTitleBarOverlay(overlay());
+    web.themeChanged();
+  });
   screen.on('display-metrics-changed', placeDock);
   powerMonitor.on('unlock-screen', () => void connection?.call('presence').catch(() => {}));
   globalShortcut.register('Control+Alt+E', () => toggleChat());
@@ -666,5 +727,6 @@ void app.whenReady().then(async () => {
     }
   }
   connect();
-  if (store.value.mode === 'unset' || !process.argv.includes('--hidden')) openMain();
+  if (store.value.mode === 'unset') openMain();
+  else if (!openFrom(process.argv) && !process.argv.includes('--hidden')) openMain();
 });

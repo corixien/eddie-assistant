@@ -7,6 +7,7 @@ import { ask, Select, TimeSelect } from './select.tsx';
 import { Devices, Toggle } from './devices.tsx';
 import { Extensions } from './extensions.tsx';
 import { ASK_CHOICES } from './vault.tsx';
+import { ClaudeApp } from './claude-app.tsx';
 
 export function Logs() {
   const logs = useServer<{ id: number; ts: number; kind: string; text: string }[]>('log.list');
@@ -180,6 +181,7 @@ export function Settings({ state }: { state: AppState }) {
             )}
             {row('Passwörter einsetzen', <Select className="auto" label="Passwörter einsetzen" value={draft.vault.ask} onChange={(v) => set('vault.ask', v)} choices={ASK_CHOICES} />, 'Ob Eddie vorher nachfragt, wenn er sich irgendwo anmeldet. Sehen kann er die Passwörter nie.')}
           </section>
+          <ClaudeApp enabled={draft.claudeApp} local={state.mode === 'local'} onChange={(on) => set('claudeApp', on)} />
           <section className="ob-card form">
             <h3>Ruhezeiten</h3>
             {row('Nacht von', <TimeSelect label="Nacht von" value={draft.quiet.nightFrom} onChange={(v) => set('quiet.nightFrom', v)} />)}

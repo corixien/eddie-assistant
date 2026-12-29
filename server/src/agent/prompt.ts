@@ -6,7 +6,8 @@ export interface PromptParts {
   sticky: string;
   index: string;
   skills?: { name: string; description: string }[];
-  now?: Date;
+  /** null: der Text bleibt länger liegen (Claude-App), die Zeit kommt zu jeder Nachricht */
+  now?: Date | null;
 }
 
 /** Die Uhrzeit steht in der Nachricht, nicht im Systemprompt: so bleibt dessen Zwischenspeicher gültig und spart Limit. */
@@ -54,11 +55,12 @@ ${skills.map((s) => `- ${s.name}: ${s.description.slice(0, 200)}`).join('\n')}
 }
 
 export function chatPrompt({ settings, sticky, index, skills, now = new Date() }: PromptParts): string {
+  const today = now ? `Heute ist der ${iso(now)}; die genaue Uhrzeit steht vor jeder Nachricht.` : 'Datum und Uhrzeit bekommst du zu jeder Nachricht.';
   const name = settings.ownerName || 'deinem Menschen';
   const language = settings.language === 'de' ? 'Du sprichst Deutsch.' : 'Answer in English.';
   return `Du bist Eddie, der persönliche Assistent von ${name}. Du läufst dauerhaft auf einem eigenen Rechner, erinnerst dich über Akten in deinem Gehirn und bist über Handy und PC erreichbar. ${language}
 
-Heute ist der ${iso(now)}; die genaue Uhrzeit steht vor jeder Nachricht.
+${today}
 
 ${RULES}
 

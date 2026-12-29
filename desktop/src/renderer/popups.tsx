@@ -35,7 +35,7 @@ export function ChatPanel() {
           <Messages {...chat} empty={<Empty title="Was steht an?" examples={['Was ist heute wichtig?', 'Erinnere mich um 18 Uhr an Latein', 'Merk dir etwas']} onExample={(t) => void chat.send(t)} />} />
           <Approvals list={approvals} />
           {chat.error && <p className="note danger">{chat.error}</p>}
-          <Composer onSend={chat.send} onStop={chat.stop} busy={chat.busy} autoFocus attach />
+          <Composer onSend={chat.send} onStop={chat.stop} busy={chat.busy} autoFocus attach claude />
         </>
       ) : (
         <LocalChat />

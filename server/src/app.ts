@@ -5,7 +5,10 @@ import { Api } from './api.ts';
 import { Approvals } from './approvals.ts';
 import { Brain } from './brain.ts';
 import { Calls } from './calls.ts';
-import { Chat } from './chat.ts';
+import { authorizer, Chat } from './chat.ts';
+import { chatPrompt, nowLine, situation } from './agent/prompt.ts';
+import { eddieTools } from './agent/tools.ts';
+import { ClaudeApp, type Launch } from './claude-app.ts';
 import { Config, paths } from './config.ts';
 import { Db } from './db.ts';
 import { Extensions } from './extensions/index.ts';
@@ -29,6 +32,8 @@ export interface AppOptions {
   runner?: Runner;
   /** Für Tests: Wächter ersetzen */
   watch?: (id: string) => Promise<Found[]>;
+  /** Für Tests: `claude remote-control` ersetzen */
+  launch?: Launch;
 }
 
 export function createApp(options: AppOptions = {}) {
@@ -50,7 +55,10 @@ export function createApp(options: AppOptions = {}) {
     hub.broadcast('notify', { title, text });
     db.addLog('meldung', text);
   };
-  const changed = (what: 'today' | 'brain') => hub.broadcast('changed', { what });
+  const changed = (what: 'today' | 'brain') => {
+    hub.broadcast('changed', { what });
+    if (what === 'brain') claudeApp.refresh();
+  };
 
   let listening = config.value.port;
   const extensions = new Extensions({
@@ -67,6 +75,19 @@ export function createApp(options: AppOptions = {}) {
   const services = new Services({ db, config, hub, extensions, connector: new Connector(runner, config), changed: (what) => hub.broadcast('changed', { what }) });
   const deps = { config, db, brain, calls, hub, approvals, keeper, signal, notify, changed, runner, extensions, services };
   const chat = new Chat({ ...deps, sources });
+  const claudeApp = new ClaudeApp({
+    home: config.paths.home,
+    tools: (abort) => eddieTools({ ...deps, sources, skills: extensions.skills, abort }, 'chat') as never,
+    authorize: authorizer({ config, db, approvals }),
+    instructions: () => `${chatPrompt({ settings: config.value, sticky: brain.sticky(), index: brain.index(), skills: extensions.skills.list(), now: null })}
+
+Dieses Gespräch läuft in der Claude-App oder auf claude.ai. Deine Werkzeuge heißen mcp__eddie__…; Dateien und Befehle auf dem Rechner stehen hier nicht zur Verfügung. Der Ordner, in dem du bist, ist nur der Einstieg: such darin nichts, antworte einfach.
+`,
+    now: () => nowLine(config.value.language, new Date(), situation(undefined, hub.phoneState)),
+    executable: claudePath,
+    log: (text) => db.addLog('claude-app', text),
+    launch: options.launch,
+  });
   const uploads = new Uploads(config.paths.work);
   const jobs = new Jobs({ ...deps, chat, watch: options.watch, uploads });
   const terminals = new Terminals();
@@ -117,6 +138,7 @@ export function createApp(options: AppOptions = {}) {
     signal,
     extensions,
     services,
+    claudeApp,
     terminals,
     screen,
     uploads,
@@ -144,6 +166,7 @@ export function createApp(options: AppOptions = {}) {
       const port = await app.api.listen(overrides.port ?? config.value.port, overrides.host ?? config.value.host);
       app.port = listening = port;
       await checkKeeper();
+      if (config.value.claudeApp) void claudeApp.apply(true);
       jobs.tick();
       let beat = 0;
       timer = setInterval(() => {
@@ -159,6 +182,7 @@ export function createApp(options: AppOptions = {}) {
       approvals.cancelAll();
       terminals.killAll();
       extensions.close();
+      await claudeApp.stop();
       await chat.idle();
       await jobs.settled();
       await app.api.close();

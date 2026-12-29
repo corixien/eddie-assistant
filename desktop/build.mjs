@@ -23,6 +23,7 @@ await Promise.all([
   build({ ...node, entryPoints: ['../server/src/main.ts'], outfile: 'dist/server.mjs' }),
   build({ ...node, entryPoints: ['../server/src/keeper/main.ts'], outfile: 'dist/keeper.mjs' }),
   build({ entryPoints: ['src/main/preload.ts'], outfile: 'dist/preload.cjs', bundle: true, platform: 'node', format: 'cjs', external: ['electron'], logLevel: 'warning' }),
+  build({ entryPoints: ['src/main/web/page-preload.ts'], outfile: 'dist/page-preload.cjs', bundle: true, platform: 'node', format: 'cjs', external: ['electron'], logLevel: 'warning' }),
   build({ entryPoints: ['src/renderer/index.tsx'], outfile: 'dist/renderer/index.js', bundle: true, format: 'esm', target: 'chrome140', jsx: 'automatic', minify: true, define: { 'process.env.NODE_ENV': '"production"' }, logLevel: 'warning' }),
 ]);
 

@@ -14,7 +14,7 @@ Android (fork of [Buddy](https://github.com/ghorbelhamdi/buddy-android)) and a L
 | Ordner | Inhalt |
 | --- | --- |
 | `server/` | Eddie selbst: Chat, Gehirn, Erinnerungen, Wächter, Anrufe, Tresor und Browser |
-| `desktop/` | PC-App (Windows): Dock an der Bildschirmkante, große App, schnelle Fragen mit „Lokal Claude“, PC-Bedienung; kann selbst Server sein |
+| `desktop/` | PC-App (Windows): Dock an der Bildschirmkante, große App, eigener Browser, schnelle Fragen mit „Lokal Claude“, PC-Bedienung; kann selbst Server sein |
 | `android/` | Handy-App auf Basis von Buddy, siehe [docs/HANDY.md](docs/HANDY.md) |
 | `shared/` | Protokoll zwischen Server und Apps, Eddies Figur |
 | `install/` | Einrichtung eines Linux-Servers, Bau der Handy-App |
@@ -29,6 +29,13 @@ npm run desktop
 ```
 
 In der App „Diesen PC als Server verwenden“ wählen.
+
+## Der Browser
+
+Die PC-App bringt einen Browser mit (Chromium, über Electron): Tabs, Verlauf, Lesezeichen, Downloads, PDF, Passwörter,
+als Standardbrowser einstellbar (Menü → „Als Standardbrowser festlegen“). Deine Tabs sind privat, Eddie sieht nur seine
+eigenen und die, die du ihm freigibst. Was nicht geht: Chrome-Erweiterungen und Videodienste mit Kopierschutz (Netflix,
+Disney+ und ähnliche).
 
 ## Eigener Server (Linux)
 

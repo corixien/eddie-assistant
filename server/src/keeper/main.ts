@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { RpcPeer } from '../../../shared/rpc.ts';
 import { Browser, findChromium } from './browser.ts';
+import { appChannel, type AppChannel } from './native.ts';
 import { lineSocket } from './client.ts';
 import { Vault, type Sealed } from './vault.ts';
 
@@ -96,9 +97,12 @@ export function keeperMethods(vault: Vault, browser: Browser): Record<string, (p
   );
 }
 
-export async function startKeeper(options: { socket: string; data: string; browser?: string; headless?: boolean }): Promise<{ close(): Promise<void>; server: Server }> {
+export async function startKeeper(options: { socket: string; data: string; browser?: string; headless?: boolean; app?: AppChannel | null }): Promise<{ close(): Promise<void>; server: Server }> {
   const vault = new Vault(options.data);
-  const browser = new Browser({ dir: options.data, vault, executable: findChromium(options.browser), headless: options.headless });
+  const app = options.app ?? null;
+  const browser = new Browser({ dir: options.data, vault, executable: findChromium(options.browser), headless: options.headless, native: app?.connect });
+  // was nur die App darf, kommt über ihre eigene Leitung und steht nie am Anschluss für den Server
+  app?.serve(browser, (error) => browser.redact(error.message));
   const methods = keeperMethods(vault, browser);
   let client: Socket | null = null;
   const open = new Set<Socket>();
@@ -136,7 +140,9 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
   const { values } = parseArgs({ args: argv, options: { socket: { type: 'string' }, data: { type: 'string' }, browser: { type: 'string' }, headed: { type: 'boolean' } } });
   const socket = values.socket ?? process.env.EDDIE_KEEPER_SOCKET;
   if (!socket) throw new Error('--socket fehlt');
-  const keeper = await startKeeper({ socket, data: resolve(values.data ?? join(homedir(), '.eddie-keeper')), browser: values.browser, headless: !values.headed });
+  // startet die PC-App den Wächter, bedient er ihre Tabs statt eines eigenen Browsers
+  const app = process.env.EDDIE_NATIVE_BROWSER === '1' && process.send ? appChannel(process) : null;
+  const keeper = await startKeeper({ socket, data: resolve(values.data ?? join(homedir(), '.eddie-keeper')), browser: values.browser, headless: !values.headed, app });
   const stop = () => void keeper.close().finally(() => process.exit(0));
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);

@@ -237,7 +237,7 @@ export function eddieTools(ctx: ToolContext, mode: 'chat' | 'background'): McpSe
       extra.push(
         tool(
           'browser',
-          'Der Browser auf dem Server. Die Tabs, die der Mensch dort offen hat (z. B. Schulmail, Vertretungsplan, WhatsApp Web), siehst du mit tabs und wechselst mit tab; open nimmt immer einen eigenen Tab. open/snapshot liefern die Seite als Text mit [Nummern]; click/type/select nehmen diese Nummer als ref. Bist du abgemeldet, such mit vault_list den passenden Zugang und setz ihn mit fill ein (username, dann password, dann press Enter); die Passwörter siehst du nie. Die Zugänge darfst du dafür von dir aus benutzen. Meldet sich der Tresor als gesperrt, sag dem Menschen Bescheid.',
+          'Der Browser auf dem Server. Die Tabs, die der Mensch dort offen hat (z. B. Schulmail, Vertretungsplan, WhatsApp Web), siehst du mit tabs und wechselst mit tab; open nimmt immer einen eigenen Tab. Läuft der Browser in der PC-App, siehst du nur deine eigenen Tabs und die, die er dir freigegeben hat: fehlt einer, bitte ihn, ihn oben im Browser freizugeben. Deine Tabs haben eigene Anmeldungen, nicht seine. open/snapshot liefern die Seite als Text mit [Nummern]; click/type/select nehmen diese Nummer als ref. Bist du abgemeldet, such mit vault_list den passenden Zugang und setz ihn mit fill ein (username, dann password, dann press Enter); die Passwörter siehst du nie. Die Zugänge darfst du dafür von dir aus benutzen. Meldet sich der Tresor als gesperrt, sag dem Menschen Bescheid.',
           {
             action: z.enum(BROWSER_ACTIONS),
             url: z.string().optional(),

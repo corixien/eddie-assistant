@@ -41,7 +41,10 @@ export function App() {
   const state = useAppState();
   const [view, setView] = useState<View>(startView);
   const approvals = useApprovals();
-  useEvent('navigate', setView);
+  useEvent('navigate', (next: View) => open(next));
+  // auf dem PC, auf dem Eddie läuft, ist der Browser ein eigenes, echtes Browserfenster
+  const native = !onPhone() && state?.mode === 'local';
+  const open = (next: View) => (next === 'browser' && native ? void app('web.open') : setView(next));
   // am Handy gehört die Leiste unten der App: sie muss wissen, wo die Seite gerade ist
   useEffect(() => {
     if (onPhone()) void app('native.view', { view });
@@ -61,7 +64,7 @@ export function App() {
         {!onPhone() && (
           <nav className="nav" aria-label="Bereiche">
             {VIEWS.map(([id, icon, label]) => (
-              <button key={id} className="nav-item" aria-current={view === id ? 'page' : undefined} onClick={() => setView(id)}>
+              <button key={id} className="nav-item" aria-current={view === id ? 'page' : undefined} onClick={() => open(id)}>
                 <Icon name={icon} />
                 <span>{label}</span>
                 {id === 'today' && approvals.length > 0 && <span className="ob-badge ob-num">{approvals.length}</span>}
@@ -347,7 +350,7 @@ function ChatView() {
           <Messages {...chat} empty={<Empty title="Was steht an?" examples={['Was ist heute wichtig?', 'Lerne mich kennen: stell mir Fragen', 'Was weißt du über mich?']} onExample={(t) => void chat.send(t)} />} />
           <Approvals list={approvals.filter((a) => !a.local)} />
           {chat.error && <p className="note danger">{chat.error}</p>}
-          <Composer onSend={chat.send} onStop={chat.stop} busy={chat.busy} autoFocus attach />
+          <Composer onSend={chat.send} onStop={chat.stop} busy={chat.busy} autoFocus attach claude />
         </>
       )}
     </div>

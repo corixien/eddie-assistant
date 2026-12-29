@@ -29,6 +29,8 @@ export function forbiddenPaths(home: string, extra: string[] = []): string[] {
     resolve(home, 'secrets'),
     resolve(home, 'settings.json'),
     resolve(home, 'eddie.db'),
+    // Einstellungen und Regeln für die Gespräche aus der Claude-App
+    resolve(home, 'claude-app'),
     resolve(user, '.claude'),
     resolve(user, '.claude.json'),
     resolve(user, '.ssh'),

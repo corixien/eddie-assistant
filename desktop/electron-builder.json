@@ -6,5 +6,5 @@
   "asar": false,
   "npmRebuild": false,
   "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "assets/icon.png" },
-  "nsis": { "oneClick": true, "perMachine": false, "shortcutName": "Eddie", "artifactName": "Eddie-Setup-${version}.exe", "deleteAppDataOnUninstall": false }
+  "nsis": { "oneClick": true, "perMachine": false, "shortcutName": "Eddie", "artifactName": "Eddie-Setup-${version}.exe", "deleteAppDataOnUninstall": false, "include": "installer.nsh" }
 }

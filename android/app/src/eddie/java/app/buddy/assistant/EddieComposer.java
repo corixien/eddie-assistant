@@ -115,7 +115,7 @@ final class EddieComposer {
     private final LinearLayout root, strip, row;
     private final HorizontalScrollView stripScroll;
     private final EditText input;
-    private final ImageButton mic, send;
+    private final ImageButton mic, send, claude;
     private final EddieVoice voice;
     private final List<Item> items = new ArrayList<>();
     private final ExecutorService work = Executors.newSingleThreadExecutor();
@@ -168,6 +168,11 @@ final class EddieComposer {
             }
         });
         row.addView(input, Ui.weight1());
+        // the question as a new chat in the Claude app, where it is on every device; sending it stays with the human
+        claude = Ui.iconButton(activity, R.drawable.ms_open_in_new, "In Claude fragen");
+        claude.setVisibility(View.GONE);
+        claude.setOnClickListener(v -> askClaude());
+        row.addView(claude);
         mic = Ui.iconButton(activity, R.drawable.ms_mic, "Diktieren");
         row.addView(mic);
         send = Ui.iconButton(activity, R.drawable.ms_arrow_upward, "Senden", Ui.ON_ACCENT);
@@ -249,6 +254,18 @@ final class EddieComposer {
         send.setContentDescription(stop ? "Abbrechen" : "Senden");
         send.setEnabled(ready);
         send.setAlpha(ready ? 1f : 0.4f);
+        claude.setVisibility(!text().trim().isEmpty() && items.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    private void askClaude() {
+        android.content.Intent share = new android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(android.content.Intent.EXTRA_TEXT, text().trim()).setPackage("com.anthropic.claude");
+        try {
+            activity.startActivity(share);
+            setText("");
+        } catch (android.content.ActivityNotFoundException e) {
+            toast("Die Claude-App ist nicht installiert");
+        }
     }
 
     private void send() {

@@ -129,6 +129,21 @@ du beim Dienst selbst angelegt hast (Client-ID, auf Wunsch mit Secret, Rückleit
 `http://localhost:<port>/oauth/callback`). Dazu gehen bis zu vier eigene Request-Header und für alte Server SSE.
 Die Anmeldeart lässt sich später nicht ändern: Verbindung entfernen und neu anlegen.
 
+## Eddie in der Claude-App
+
+Unter **Einstellungen → Allgemein → Eddie in der Claude-App** einschalten. Eddie startet dann auf dem Server
+[Claude Code Remote Control](https://code.claude.com/docs/en/remote-control), und du findest ihn in der Claude-App und
+auf claude.ai unter **Code**: diesen Rechner wählen und schreiben. Die Gespräche liegen auf allen Geräten; Eddie hat
+darin sein Gedächtnis, seine Erinnerungen und seine Werkzeuge. Dateien und Befehle des Rechners sind dort gesperrt.
+
+Einmal musst du selbst bestätigen; den passenden Befehl zeigt die App an (auf dem Linux-Server als Benutzer `eddie`):
+mit dem Claude-Konto anmelden, dem Ordner vertrauen, „Remote Control“ erlauben, dann mit Strg+C beenden und in der App
+**Erneut versuchen**.
+
+- Nötig ist ein Claude-Abo (Pro, Max, Team …). API-Schlüssel und `setup-token` reichen dafür nicht.
+- Der Server muss laufen und online sein.
+- Die Gespräche liegen, wie alle Claude-Code-Sitzungen mit Remote Control, bei Anthropic.
+
 ## Die Seite „Dienste“
 
 Kalender, Aufgaben, Post, Schule und Nachrichten stehen in beiden Apps an einem Ort.
@@ -145,7 +160,8 @@ WhatsApp, Telegram und Discord laufen in Eddies Browser auf dem Server, so wie d
 würdest:
 
 1. In der App **Browser** öffnen und `web.whatsapp.com` (oder `web.telegram.org`, `discord.com/login`) als Adresse
-   eingeben. Der Tab bleibt offen.
+   eingeben. Ist der PC selbst der Server, dort vorher im Menü „Neuer Tab für Eddie“ wählen: nur in seinen Tabs ist er
+   angemeldet. Der Tab bleibt offen.
 2. Den QR-Code mit der jeweiligen App am Handy scannen.
 3. Unter **Quellen** auf die Karte WhatsApp (Telegram, Discord) tippen und hinzufügen. Oder Eddie im Chat bitten; er
    richtet die Quelle ein und du bestätigst sie.

@@ -32,8 +32,8 @@ Claude soll Zugänge benutzen können, ohne die Passwörter je zu sehen.
 - Der Keeper gibt nie ein Passwort heraus. Er setzt es selbst ein, und zwar nur auf der Domain des Eintrags, über https und in ein Passwortfeld.
 - Aus Seitentext, Titeln, Adressen und Fehlermeldungen werden bekannte Passwörter geschwärzt. Bildschirmfotos übermalen die Felder; steht ein Passwort als Text auf der Seite, gibt es kein Foto.
 - Bank-, Bezahl- und Handelskonten nimmt der Tresor nicht an.
-- Auch in deiner eigenen Live-Ansicht des Browsers werden Passwortfelder nie gemalt: Die Seite zeichnet ihren Inhalt
-  unsichtbar, auch nach „Passwort anzeigen“. Beim Tippen dort gilt als geheim,
+- Auch in deiner eigenen Ansicht werden eingesetzte Passwörter nie lesbar gemalt: in der Live-Ansicht unsichtbar, im
+  Browser der PC-App als Punkte, auch nach „Passwort anzeigen“. Beim Tippen in der Live-Ansicht gilt als geheim,
   was in einem Passwortfeld steht oder was du einfügst (ab 6 Zeichen); normal getippte Wörter in anderen Feldern werden
   nicht geschwärzt, sonst wäre nach ein paar Suchanfragen die halbe Seite unleserlich.
 
@@ -48,6 +48,34 @@ Der Abnahmetest dazu ist `server/test/keeper.test.ts`.
 - **Ein Angreifer mit Root-Rechten** auf dem Server kann alles lesen, auch den Arbeitsspeicher des Keepers. Deshalb läuft Claude nie als Root.
 - **Wenn dieser PC der Server ist** (Windows), läuft der Keeper unter deinem eigenen Benutzer. Die Trennung besteht dann nur aus den Regeln oben, nicht aus dem Betriebssystem: Ein Befehl, den Eddie ausführen
   darf, liefe unter demselben Konto wie der Tresor. Für echte Zugänge ist der Linux-Server der richtige Ort.
+
+## Der Browser der PC-App
+
+Auf dem PC ist Eddies Browser ein richtiger Browser, den auch du benutzen kannst.
+
+- **Deine Tabs sind privat.** Eddie und das Handy sehen einen Tab erst, wenn du ihn freigibst (oder im Menü
+  „Alle Tabs“ wählst). Nicht freigegebene Tabs gibt es für den Keeper nicht.
+- **Getrennte Profile.** Eddies eigene Tabs haben eigene Cookies und Anmeldungen. Deine bekommt er nur über einen Tab,
+  den du ihm freigibst.
+- **Keine offene Schnittstelle.** Der Keeper steuert die Tabs über eine private Leitung zwischen App und Keeper, ohne
+  Netzwerk-Port. Der Server, und damit Claude, hat darauf keinen Zugriff. Cookies und Speicher des Profils kann der
+  Keeper darüber nicht auslesen.
+- **Bank- und Bezahlseiten** gibt die App nie frei.
+- Fragt eine Seite nach Kamera, Mikrofon, Standort oder will sie ein anderes Programm öffnen, entscheidest du. Arbeitet
+  Eddie in dem Tab, ist die Antwort Nein.
+- Grenze: Ein Befehl, den Eddie unter deinem Windows-Konto ausführen darf, könnte auch die Dateien des Browserprofils
+  lesen. Solche Befehle fragen dich vorher.
+
+## Eddie in der Claude-App
+
+Eingeschaltet (standardmäßig aus) kann jeder, der in dein Claude-Konto kommt, mit Eddie schreiben. Sichere das Konto
+entsprechend.
+
+- Jeder Werkzeugaufruf aus diesen Gesprächen läuft durch dieselbe Prüfung wie im Chat; Rückfragen erscheinen auf PC und
+  Handy.
+- Dateien, Befehle und Unteragenten sind dort ganz gesperrt.
+- Die Werkzeuge erreicht das Claude-Programm nur über eine Adresse auf dem Rechner selbst, mit einem Schlüssel, der bei
+  jedem Start neu ist und in keiner Datei steht.
 
 ## Geräte und Netz
 

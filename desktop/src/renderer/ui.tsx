@@ -222,7 +222,7 @@ function AddMenu({ onFiles }: { onFiles(files: File[]): void }) {
   );
 }
 
-export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Eddie', autoFocus, attach }: { onSend(text: string, via: Via, images?: string[], files?: Outgoing['files']): Promise<boolean>; onStop(): void; busy: boolean; placeholder?: string; autoFocus?: boolean; attach?: boolean }) {
+export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Eddie', autoFocus, attach, claude }: { onSend(text: string, via: Via, images?: string[], files?: Outgoing['files']): Promise<boolean>; onStop(): void; busy: boolean; placeholder?: string; autoFocus?: boolean; attach?: boolean; claude?: boolean }) {
   const [text, setText] = useState('');
   const attached = useAttachments();
   // Anhänge gibt es hier am PC; am Handy hat die App ihre eigene Eingabe
@@ -270,6 +270,13 @@ export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Edd
     const ok = await onSend(value || fallback, shots ? 'screen' : dictated.current ? 'voice' : 'text', sent.images.length ? sent.images : undefined, sent.files.length ? sent.files : undefined);
     dictated.current = false;
     if (!ok) (setText(value), attached.restore(items));
+  };
+
+  /** Die Frage als neuer Chat bei Claude: dort liegt sie auf allen Geräten. Am Handy hat die App ihren eigenen Knopf. */
+  const asking = !!claude && !onPhone() && !!text.trim() && !attached.items.length;
+  const askClaude = async () => {
+    await app('claude.ask', { text: text.trim() });
+    setText('');
   };
 
   /** Aus der Zwischenablage oder hineingezogen: hängt sich an. */
@@ -333,6 +340,7 @@ export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Edd
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               if (recording) void dictation.finish();
+              else if (e.ctrlKey && asking) void askClaude();
               else void submit();
             }
           }}
@@ -344,6 +352,11 @@ export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Edd
             {!onPhone() && (
               <button className="round" aria-label="Diktieren" title="Diktieren" onClick={() => void dictation.start()}>
                 <Icon name="mic" />
+              </button>
+            )}
+            {asking && (
+              <button className="round" aria-label="In Claude fragen" title="In Claude fragen (Strg+Enter): neuer Chat in deiner Claude-App" onClick={() => void askClaude()}>
+                <Icon name="external" />
               </button>
             )}
             {busy && !text.trim() && !attached.items.length ? (

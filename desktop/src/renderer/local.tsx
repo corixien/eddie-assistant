@@ -126,7 +126,7 @@ export function LocalChat() {
       />
       <Approvals list={approvals.filter((a) => a.local)} />
       {note && <p className="note">{note}</p>}
-      <Composer busy={!!view?.busy} placeholder={view?.pc ? 'Auftrag für diesen PC' : 'Schnelle Frage'} autoFocus onStop={() => void app('local.stop')} onSend={send} />
+      <Composer busy={!!view?.busy} placeholder={view?.pc ? 'Auftrag für diesen PC' : 'Schnelle Frage'} autoFocus claude onStop={() => void app('local.stop')} onSend={send} />
     </>
   );
 }

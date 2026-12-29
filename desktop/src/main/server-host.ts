@@ -35,6 +35,8 @@ export class ServerHost {
   #stopping = false;
   log: string[] = [];
   error: string | null = null;
+  /** bekommt den Wächter, sobald er läuft: mit ihm teilt die App ihre Browser-Tabs */
+  onKeeper: (child: ChildProcess) => void = () => {};
 
   constructor(dist: string) {
     this.#dist = dist;
@@ -57,8 +59,8 @@ export class ServerHost {
     };
   }
 
-  #launch(script: string, args: string[], env: Record<string, string>): ChildProcess {
-    const child = spawn(process.execPath, [join(this.#dist, script), ...args], { env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+  #launch(script: string, args: string[], env: Record<string, string>, channel = false): ChildProcess {
+    const child = spawn(process.execPath, [join(this.#dist, script), ...args], { env, stdio: channel ? ['pipe', 'pipe', 'pipe', 'ipc'] : ['pipe', 'pipe', 'pipe'], windowsHide: true });
     const note = (chunk: Buffer) => {
       this.log.push(...chunk.toString().split('\n').filter(Boolean));
       this.log.splice(0, Math.max(0, this.log.length - 200));
@@ -73,7 +75,9 @@ export class ServerHost {
     this.#stopping = false;
     this.error = null;
     const env = this.#env();
-    this.#keeper = this.#launch('keeper.mjs', ['--socket', env.EDDIE_KEEPER_SOCKET!, '--data', process.env.EDDIE_KEEPER_DATA ?? join(homedir(), '.eddie-keeper')], env);
+    // nur der Wächter bekommt den Kanal zum Browser der App, der Server (und damit Claude) nicht
+    this.#keeper = this.#launch('keeper.mjs', ['--socket', env.EDDIE_KEEPER_SOCKET!, '--data', process.env.EDDIE_KEEPER_DATA ?? join(homedir(), '.eddie-keeper')], { ...env, EDDIE_NATIVE_BROWSER: '1' }, true);
+    this.onKeeper(this.#keeper);
     this.#server = this.#launch('server.mjs', ['start'], env);
     this.#server.on('exit', (code) => {
       if (!this.#stopping) this.error = this.log.slice(-3).join(' ') || `Server beendet (${code})`;

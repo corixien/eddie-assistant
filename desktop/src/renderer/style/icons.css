@@ -193,6 +193,12 @@
   [data-icon="brain"] .fold { animation: i-draw 480ms cubic-bezier(.22,1,.36,1) 120ms backwards; }
   [data-icon="expand"] .ne { animation: i-ne 550ms cubic-bezier(.34,1.56,.64,1); }
   [data-icon="expand"] .sw { animation: i-sw 550ms cubic-bezier(.34,1.56,.64,1); }
+  [data-icon="external"] .out { animation: i-out 600ms cubic-bezier(.34,1.56,.64,1); }
+  [data-icon="eye"] .pupil { transform-origin: 12px 12px; animation: i-eye-look 700ms ease-in-out; }
+  [data-icon="eyeoff"] .slash { animation: i-draw 420ms cubic-bezier(.22,1,.36,1); }
+  [data-icon="sound"] .ring { transform-origin: 12px 12px; animation: i-appear 420ms cubic-bezier(.34,1.56,.64,1) backwards; }
+  [data-icon="sound"] .ring.b { animation-delay: 110ms; }
+  [data-icon="mute"] .cross { transform-origin: 18px 12px; animation: i-pulse 500ms cubic-bezier(.22,1,.36,1); }
   [data-icon="key"] .turn { transform-origin: 12px 12px; animation: i-keyturn 650ms cubic-bezier(.22,1,.36,1); }
   [data-icon="back"] .go { animation: i-back 550ms cubic-bezier(.34,1.56,.64,1); }
   [data-icon="pin"] .stick { transform-origin: 12px 12px; animation: i-pin 600ms cubic-bezier(.34,1.56,.64,1); }
@@ -246,3 +252,6 @@
 @keyframes i-nudge { 40% { translate: 1.8px 0; } }
 @keyframes i-level { 35% { scale: 1 .45; } 70% { scale: 1 1.15; } }
 @keyframes i-shutter { 45% { scale: .55; } }
+
+@keyframes i-eye-look { 30% { transform: translateX(-2px); } 65% { transform: translateX(2px); } }
+@keyframes i-out { 40% { transform: translate(2px, -2px); } }

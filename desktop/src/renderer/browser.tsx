@@ -471,7 +471,7 @@ export function BrowserView() {
   );
 }
 
-function SaveOffer({ offer, status, blocked, onDone }: { offer: NonNullable<View['offer']>; status: VaultStatus; blocked: boolean; onDone(): void }) {
+export function SaveOffer({ offer, status, blocked, onDone }: { offer: NonNullable<View['offer']>; status: VaultStatus; blocked: boolean; onDone(): void }) {
   const [master, setMaster] = useState('');
   const [error, setError] = useState<string | null>(null);
   // nur ein Tresor von früher will noch einmal sein Passwort

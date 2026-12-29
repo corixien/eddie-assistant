@@ -1,10 +1,14 @@
-/** Eddies Browser. Alles, was nach außen geht, wird vorher von Geheimnissen befreit. */
+/**
+ * Eddies Browser. Alles, was nach außen geht, wird vorher von Geheimnissen befreit.
+ * Zwei Arten: ein eigenes Chromium ohne Fenster (Server), oder die Tabs des Browsers der PC-App (`native`),
+ * den der Mensch selbst benutzt. Dort sind nur Eddies eigene und freigegebene Tabs zu sehen.
+ */
 import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, type BrowserContext, type CDPSession, type ElementHandle, type Frame, type Page } from 'playwright-core';
-import { CURSOR_SCRIPT, DIRTY_SCRIPT, FIELDS_SCRIPT, HIDE_SCRIPT, INSPECT_SCRIPT, LOGIN_SCRIPT, MARK_SCRIPT, PASSWORD_FIELD_SCRIPT, SNAPSHOT_SCRIPT, TYPING_SCRIPT } from './page-script.ts';
+import { CURSOR_SCRIPT, DIRTY_SCRIPT, FIELDS_SCRIPT, HIDE_DOTS_SCRIPT, HIDE_SCRIPT, INSPECT_DOTS_SCRIPT, INSPECT_SCRIPT, LOGIN_SCRIPT, MARK_SCRIPT, PASSWORD_FIELD_SCRIPT, SNAPSHOT_SCRIPT, TYPING_SCRIPT } from './page-script.ts';
 import { hostMatches, MONEY, normalizeDomain, type Vault } from './vault.ts';
 
 export const VIEWPORT = { width: 1280, height: 800 };
@@ -151,8 +155,15 @@ export class Browser {
   /** letzte Eingabe: danach wird schneller und gröber aufgenommen */
   #activity = 0;
   #waiting = new Set<() => void>();
+  /** verbindet mit den Tabs der PC-App */
+  #native: (() => Promise<BrowserContext>) | null;
+  /** Tabs, die die App nur kurz zum Ausfüllen ausleiht: Claude sieht sie nicht */
+  #lent = new Set<string>();
+  #borrowed = new WeakSet<Page>();
+  #targets = new WeakMap<Page, Promise<string>>();
 
-  constructor(options: { dir: string; vault: Vault; executable: string | null; headless?: boolean }) {
+  constructor(options: { dir: string; vault: Vault; executable: string | null; headless?: boolean; native?: () => Promise<BrowserContext> }) {
+    this.#native = options.native ?? null;
     this.#dir = join(options.dir, 'profile');
     this.#tabsFile = join(options.dir, 'tabs.json');
     this.#neverFile = join(options.dir, 'never.json');
@@ -168,7 +179,7 @@ export class Browser {
   }
 
   get available(): boolean {
-    return !!this.executable;
+    return !!this.executable || !!this.#native;
   }
 
   #secrets(): string[] {
@@ -192,10 +203,25 @@ export class Browser {
   async #start(): Promise<BrowserContext> {
     if (this.#context) return this.#context;
     if (this.#starting) return this.#starting;
+    this.#starting = (this.#native ? this.#attach(this.#native) : this.#launch()).finally(() => (this.#starting = null));
+    return this.#starting;
+  }
+
+  /** Die Tabs der PC-App: keine eigene Kennung, kein eigenes Merken, Anmeldungen meldet die App selbst. */
+  async #attach(connect: () => Promise<BrowserContext>): Promise<BrowserContext> {
+    const context = await connect();
+    context.setDefaultTimeout(15_000);
+    context.setDefaultNavigationTimeout(30_000);
+    await context.addInitScript(HIDE_DOTS_SCRIPT);
+    this.#follow(context);
+    return context;
+  }
+
+  async #launch(): Promise<BrowserContext> {
     if (!this.executable) throw new Error('Auf diesem Rechner wurde kein Chromium gefunden');
     mkdirSync(this.#dir, { recursive: true, mode: 0o700 });
-    this.#starting = chromium
-      .launchPersistentContext(this.#dir, {
+    try {
+      const context = await chromium.launchPersistentContext(this.#dir, {
         executablePath: this.executable,
         headless: this.#headless,
         // Die Sandbox schützt den Tresor vor bösartigen Seiten; nur in Testcontainern abschaltbar
@@ -205,91 +231,117 @@ export class Browser {
         acceptDownloads: false,
         // Faktor 2 beim Start: nur so kommt der Videostrom auf scharfen Bildschirmen in voller Auflösung
         args: ['--disable-features=PasswordManagerOnboarding,PasswordManager', '--no-first-run', '--no-default-browser-check', ...(this.#headless ? ['--force-device-scale-factor=2'] : [])],
-      })
-      .then(async (context) => {
-        context.setDefaultTimeout(15_000);
-        context.setDefaultNavigationTimeout(30_000);
-        // Anmeldungen bemerken; der Name ist zufällig, und gespeichert wird nur, was der Mensch getippt hat
-        const binding = `__eddie${randomBytes(12).toString('hex')}`;
-        await context.addInitScript(HIDE_SCRIPT);
-        await context.exposeBinding(binding, (source, data: unknown) => this.#noticeLogin(source.frame.url(), data));
-        await context.addInitScript(`${LOGIN_SCRIPT}(${JSON.stringify(binding)})`);
-        const watch = (page: Page) => {
-          page.on('request', (request) => {
-            if (request.isNavigationRequest() && request.frame() === page.mainFrame()) this.#loading.add(page);
-          });
-          const loaded = () => {
-            this.#loading.delete(page);
-            this.#titles.delete(page);
-            if (this.#cast?.page === page) this.#cast.still = null;
-            this.#poke();
-          };
-          page.on('domcontentloaded', loaded);
-          page.on('load', loaded);
-          page.on('requestfailed', (request) => request.isNavigationRequest() && request.frame() === page.mainFrame() && loaded());
-          page.on('dialog', (dialog) => {
-            this.#dialog = dialog.message().slice(0, 500);
-            void dialog.dismiss().catch(() => {});
-          });
-          page.on('framenavigated', (frame) => {
-            if (frame !== page.mainFrame()) return;
-            this.#loadedAs.set(page, this.#mobileNow(page));
-            this.#stale.delete(page);
-            this.#remember(context);
-            this.#poke();
-          });
-          page.on('close', () => {
-            if (this.#page === page) this.#page = null;
-            if (this.#shown === page) this.#shown = context.pages().at(-1) ?? null;
-            this.#remember(context);
-          });
-          // Fenster, die eine Seite selbst öffnet, gehören dem, der gerade dort ist
-          void page.opener().then((opener) => {
-            if (!opener) return;
-            if (opener === this.#shown) this.#shown = page;
-            if (opener === this.#page) this.#page = page;
-            if (this.#mine.has(opener)) this.#mine.add(page);
-          });
-        };
-        context.pages().forEach(watch);
-        context.on('page', (page) => {
-          watch(page);
-          void this.#disguise(page);
-        });
-        await Promise.all(context.pages().map((page) => this.#disguise(page)));
-        context.on('close', () => {
-          this.#context = null;
-          this.#page = null;
-          this.#shown = null;
-        });
-        this.#context = context;
-        await this.#restore(context);
-        return context;
-      })
-      .catch((error) => {
-        if (/sandbox/i.test(String(error.message))) throw new Error('Die Sandbox des Browsers startet nicht (fehlt ein AppArmor-Profil für dieses Chromium?). Siehe docs/SERVER.md.');
-        throw error;
-      })
-      .finally(() => (this.#starting = null));
-    return this.#starting;
+      });
+      context.setDefaultTimeout(15_000);
+      context.setDefaultNavigationTimeout(30_000);
+      // Anmeldungen bemerken; der Name ist zufällig, und gespeichert wird nur, was der Mensch getippt hat
+      const binding = `__eddie${randomBytes(12).toString('hex')}`;
+      await context.addInitScript(HIDE_SCRIPT);
+      await context.exposeBinding(binding, (source, data: unknown) => this.#noticeLogin(source.frame.url(), data));
+      await context.addInitScript(`${LOGIN_SCRIPT}(${JSON.stringify(binding)})`);
+      this.#follow(context);
+      await Promise.all(context.pages().map((page) => this.#disguise(page)));
+      await this.#restore(context);
+      return context;
+    } catch (error) {
+      if (/sandbox/i.test(String((error as Error).message))) throw new Error('Die Sandbox des Browsers startet nicht (fehlt ein AppArmor-Profil für dieses Chromium?). Siehe docs/SERVER.md.');
+      throw error;
+    }
+  }
+
+  #follow(context: BrowserContext): void {
+    this.#context = context;
+    context.pages().forEach((page) => void this.#watchPage(context, page));
+    context.on('page', (page) => {
+      void this.#watchPage(context, page);
+      if (!this.#native) void this.#disguise(page);
+    });
+    context.on('close', () => {
+      this.#context = null;
+      this.#page = null;
+      this.#shown = null;
+    });
+  }
+
+  async #watchPage(context: BrowserContext, page: Page): Promise<void> {
+    page.on('request', (request) => {
+      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) this.#loading.add(page);
+    });
+    const loaded = () => {
+      this.#loading.delete(page);
+      this.#titles.delete(page);
+      if (this.#cast?.page === page) this.#cast.still = null;
+      this.#poke();
+    };
+    page.on('domcontentloaded', loaded);
+    page.on('load', loaded);
+    page.on('requestfailed', (request) => request.isNavigationRequest() && request.frame() === page.mainFrame() && loaded());
+    page.on('dialog', (dialog) => {
+      this.#dialog = dialog.message().slice(0, 500);
+      void dialog.dismiss().catch(() => {});
+    });
+    page.on('framenavigated', (frame) => {
+      if (frame !== page.mainFrame()) return;
+      this.#loadedAs.set(page, this.#mobileNow(page));
+      this.#stale.delete(page);
+      this.#remember(context);
+      this.#poke();
+    });
+    page.on('close', () => {
+      if (this.#page === page) this.#page = null;
+      if (this.#shown === page) this.#shown = this.#pages(context).at(-1) ?? null;
+      this.#remember(context);
+      this.#poke();
+    });
+    // Fenster, die eine Seite selbst öffnet, gehören dem, der gerade dort ist
+    void page.opener().then((opener) => {
+      if (!opener) return;
+      if (opener === this.#shown) this.#shown = page;
+      if (opener === this.#page) this.#page = page;
+      if (this.#mine.has(opener)) this.#mine.add(page);
+    });
+    if (!this.#native) return;
+    // Gibt der Mensch einen Tab frei, ist das der, um den es gerade geht
+    const target = await this.#target(page).catch(() => '');
+    if (this.#lent.has(target)) return void this.#borrowed.add(page);
+    if (page.url() !== 'about:blank' && !page.isClosed()) {
+      this.#page = page;
+      this.#shown = page;
+      this.#poke();
+    }
+  }
+
+  /** Alle Tabs, die Claude und das Handy sehen dürfen. */
+  #pages(context: BrowserContext): Page[] {
+    return context.pages().filter((page) => !this.#borrowed.has(page));
+  }
+
+  #target(page: Page): Promise<string> {
+    let id = this.#targets.get(page);
+    if (!id) {
+      id = this.#session(page).then(async (cdp) => (await cdp.send('Target.getTargetInfo')).targetInfo.targetId);
+      this.#targets.set(page, id);
+      id.catch(() => this.#targets.delete(page));
+    }
+    return id;
   }
 
   /** Claudes Tab; ohne eigenen schaut er auf den, den der Mensch offen hat. */
   async #current(): Promise<Page> {
     const context = await this.#start();
-    if (!this.#page || this.#page.isClosed()) this.#page = this.#shown && !this.#shown.isClosed() ? this.#shown : (context.pages().at(-1) ?? (await this.#newPage(context)));
+    if (!this.#page || this.#page.isClosed()) this.#page = this.#shown && !this.#shown.isClosed() ? this.#shown : (this.#pages(context).at(-1) ?? (await this.#newPage(context)));
     return this.#page;
   }
 
   /** Der Tab, den der Mensch ansieht und bedient. */
   async #front(): Promise<Page> {
     const context = await this.#start();
-    if (!this.#shown || this.#shown.isClosed()) this.#shown = context.pages().at(-1) ?? (await this.#newPage(context));
+    if (!this.#shown || this.#shown.isClosed()) this.#shown = this.#pages(context).at(-1) ?? (await this.#newPage(context));
     return this.#shown;
   }
 
   #remember(context: BrowserContext): void {
-    if (this.#context !== context) return;
+    if (this.#context !== context || this.#native) return;
     const urls = context.pages().filter((p) => !this.#mine.has(p) && /^https?:/.test(p.url())).map((p) => p.url());
     try {
       writeFileSync(this.#tabsFile, JSON.stringify(urls), { mode: 0o600 });
@@ -319,7 +371,8 @@ export class Browser {
     this.#uncast();
     const context = this.#context;
     this.#context = null; // beim Schließen nichts mehr merken, sonst wären die Tabs weg
-    await context?.close().catch(() => {});
+    // die Tabs der App gehören der App: dort wird nichts geschlossen
+    if (!this.#native) await context?.close().catch(() => {});
     this.#page = null;
     this.#shown = null;
   }
@@ -362,7 +415,7 @@ export class Browser {
     const hit = (text: string) => secrets.some((secret) => text.includes(secret));
     const out = { shown: false, exposed: false, boxes: [] as number[][], login: false };
     for (const frame of page.frames()) {
-      const seen = await timed((frame.evaluate(INSPECT_SCRIPT) as Promise<Seen>).catch(() => null));
+      const seen = await timed((frame.evaluate(this.#native ? INSPECT_DOTS_SCRIPT : INSPECT_SCRIPT) as Promise<Seen>).catch(() => null));
       if (!seen) continue;
       if (secrets.length) {
         if (seen.texts.some(hit)) out.shown = true;
@@ -507,7 +560,7 @@ export class Browser {
   async tabList(): Promise<{ title: string; url: string; active: boolean; shown: boolean; mine: boolean }[]> {
     const context = await this.#start();
     return Promise.all(
-      context.pages().map(async (p) => ({
+      this.#pages(context).map(async (p) => ({
         title: this.redact(await p.title().catch(() => '')),
         url: this.redact(p.url()),
         active: p === this.#page,
@@ -523,7 +576,7 @@ export class Browser {
   }
 
   async #pageAt(index: number): Promise<Page> {
-    const page = (await this.#start()).pages()[index];
+    const page = this.#pages(await this.#start())[index];
     if (!page) throw new Error('Diesen Tab gibt es nicht');
     return page;
   }
@@ -581,7 +634,7 @@ export class Browser {
 
   async #newPage(context: BrowserContext): Promise<Page> {
     const page = await context.newPage();
-    await this.#disguise(page);
+    if (!this.#native) await this.#disguise(page);
     return page;
   }
 
@@ -798,11 +851,11 @@ export class Browser {
   }
 
   /** Gespeicherte Zugänge, die zu dieser Seite passen und die der Mensch hier selbst einsetzen kann. */
-  #logins(page: Page): { id: string; name: string; username: string }[] {
+  logins(address: string): { id: string; name: string; username: string }[] {
     if (this.#vault.locked) return [];
     let url: URL;
     try {
-      url = new URL(page.url());
+      url = new URL(address);
     } catch {
       return [];
     }
@@ -833,17 +886,17 @@ export class Browser {
       let failed = false; // die Seite lädt gerade um: das alte Bild bleibt stehen
       const shot = blank ? null : await this.#picture(page).catch(() => ((failed = true), null));
       const context = await this.#start();
-      const tabs = await Promise.all(context.pages().map(async (p) => ({ title: this.redact(await this.#title(p)), url: this.redact(p.url()), shown: p === this.#shown, mine: this.#mine.has(p) })));
-      const size = this.#device(page) ?? page.viewportSize() ?? VIEWPORT;
+      const tabs = await Promise.all(this.#pages(context).map(async (p) => ({ title: this.redact(await this.#title(p)), url: this.redact(p.url()), shown: p === this.#shown, mine: this.#mine.has(p) })));
+      const size = (this.#native ? await this.#windowSize(page) : null) ?? this.#device(page) ?? page.viewportSize() ?? VIEWPORT;
       const state = {
         width: size.width,
         height: size.height,
         url: blank ? '' : this.redact(page.url()),
         tabs,
-        offer: this.#offer && { domain: this.#offer.domain, username: this.redact(this.#offer.username), update: this.#offer.update },
+        offer: this.#question(),
         fields: blank ? [] : await this.#fields(page).catch(() => []),
         masked: shot?.masked ?? [],
-        logins: shot?.login ? this.#logins(page) : [],
+        logins: shot?.login ? this.logins(page.url()) : [],
         loading: this.#loading.has(page) || failed,
         stale: this.#stale.has(page),
         desktop: this.#forced(page),
@@ -861,6 +914,17 @@ export class Browser {
       await Promise.race([woken, pause(busy ? 60 : 350)]);
       this.#waiting.delete(wake);
     }
+  }
+
+  /**
+   * In der PC-App bestimmt das Fenster die Größe; die Handy-Ansicht greift nicht, solange der Mensch den Tab selbst
+   * vor sich hat. Dann gilt das Gemessene, sonst stimmten die Stellen nicht, auf die das Handy tippt.
+   */
+  async #windowSize(page: Page): Promise<{ width: number; height: number } | null> {
+    const real = await within(page.evaluate('({ width: innerWidth, height: innerHeight, shown: visualViewport.width * visualViewport.scale })') as Promise<{ width: number; height: number; shown: number } | null>, 300, null);
+    if (!real?.width) return null;
+    const device = this.#device(page);
+    return device && Math.abs(real.shown - device.width) < 40 ? device : { width: real.width, height: real.height };
   }
 
   async pointer(input: Pointer): Promise<{ typing: boolean; cursor?: string }> {
@@ -893,9 +957,9 @@ export class Browser {
   }
 
   /** Der Mensch setzt einen gespeicherten Zugang selbst ein, in die Seite, die er gerade ansieht. */
-  async userFill(entryId: string): Promise<boolean> {
+  async userFill(entryId: string, target?: string): Promise<boolean> {
     const entry = this.#vault.get(String(entryId));
-    const page = await this.#front();
+    const page = target ? await this.#byTarget(target) : await this.#front();
     const fits = (address: string) => {
       try {
         const url = new URL(address);
@@ -926,6 +990,32 @@ export class Browser {
       return true;
     }
     throw new Error('Auf dieser Seite ist gerade kein Anmeldefeld');
+  }
+
+  /** Ein bestimmter Tab der App; er kann gerade erst freigegeben worden sein. */
+  async #byTarget(target: string): Promise<Page> {
+    const context = await this.#start();
+    for (let attempt = 0; attempt < 30; attempt++) {
+      for (const page of context.pages()) {
+        if ((await this.#target(page).catch(() => '')) === target) return page;
+      }
+      await pause(100);
+    }
+    throw new Error('Den Tab gibt es nicht mehr');
+  }
+
+  /** Die App kündigt an, dass sie gleich einen Tab nur zum Ausfüllen ausleiht (oder gibt ihn zurück). */
+  lend(target: string, on: boolean): boolean {
+    if (on) this.#lent.add(target);
+    else this.#lent.delete(target);
+    return true;
+  }
+
+  /** Der Mensch macht am PC weiter: eine für das Handy eingestellte Ansicht gilt nicht mehr. */
+  release(): boolean {
+    this.#owner = null;
+    this.#applied = new WeakMap();
+    return true;
   }
 
   /** Was der Mensch auf seiner Tastatur ändert: erst so viele Zeichen löschen, dann Neues schreiben. */
@@ -1046,7 +1136,7 @@ export class Browser {
   async dismiss(index: number): Promise<boolean> {
     const context = await this.#start();
     const page = await this.#pageAt(index);
-    if (context.pages().length === 1) await this.#newPage(context);
+    if (!this.#native && context.pages().length === 1) await this.#newPage(context);
     await page.close();
     this.#remember(context);
     this.#touched();
@@ -1082,6 +1172,24 @@ export class Browser {
     const known = this.#vault.locked ? undefined : this.#vault.find(domain, username);
     if (known && known.password === password) return;
     this.#offer = { domain, username, password, update: !!known };
+  }
+
+  /**
+   * Aus dem Browser der App: der Mensch hat selbst eine Anmeldung abgeschickt. Zurück kommt nur, was die Frage
+   * „Passwort speichern?“ braucht, nie das Passwort.
+   */
+  notice(from: string, username: string, password: string): { domain: string; username: string; update: boolean } | null {
+    if (password.length < 3) return null;
+    this.#human.add(password);
+    this.#typed.add(password);
+    this.#offer = null;
+    this.#noticeLogin(from, { username, password });
+    return this.#question();
+  }
+
+  #question(): { domain: string; username: string; update: boolean } | null {
+    const offer = this.#offer as Offer | null;
+    return offer && { domain: offer.domain, username: this.redact(offer.username), update: offer.update };
   }
 
   /** Antwort auf „Passwort speichern?“. Gespeichert wird nur, was hier gemerkt ist. */

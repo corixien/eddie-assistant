@@ -29,6 +29,7 @@ export const SNAPSHOT_SCRIPT = `(() => {
     let out = '[' + ref + '] ' + kind + ' "' + labelOf(el) + '"';
     if (el.hasAttribute('data-eddie-secret')) out += ' (ausgefüllt, geheim)';
     else if (tag === 'input' && type === 'password') out += el.value ? ' (ausgefüllt)' : '';
+    else if (el.hasAttribute('data-eddie-hide')) out += el.value ? ' (ausgefüllt, geheim)' : '';
     else if (tag === 'input' && ['checkbox', 'radio'].includes(type)) out += el.checked ? ' (an)' : ' (aus)';
     else if ((tag === 'input' && !['submit', 'button', 'reset', 'file'].includes(type)) || tag === 'textarea') out += el.value ? ' Wert="' + clean(el.value).slice(0, 200) + '"' : '';
     else if (tag === 'select') out += ' Wert="' + clean(el.selectedOptions[0] && el.selectedOptions[0].text) + '" Auswahl: ' + [...el.options].slice(0, 20).map((o) => clean(o.text)).join(' | ');
@@ -64,12 +65,22 @@ export const SNAPSHOT_SCRIPT = `(() => {
  * Läuft in jeder Seite von Anfang an: Passwortfelder werden nie sichtbar gezeichnet, auch nicht nach „Anzeigen“.
  * Als fertiges Stylesheet, damit auch Seiten mit strenger CSP es nicht abweisen.
  */
-export const HIDE_SCRIPT = `(() => {
-  const secret = ['input[type=password i]', 'input[data-eddie-hide]', '[data-eddie-secret]'];
+const BLANK = `
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(secret.join(',') + '{-webkit-text-fill-color:transparent!important;color:transparent!important;caret-color:transparent!important;text-shadow:none!important;-webkit-text-stroke:0 transparent!important;text-decoration:none!important;transition:none!important}'
     + secret.map((s) => s + '::selection').join(',') + '{background:transparent!important;color:transparent!important}'
-    + secret.map((s) => s + '::placeholder').join(',') + '{-webkit-text-fill-color:#8a8a90!important}');
+    + secret.map((s) => s + '::placeholder').join(',') + '{-webkit-text-fill-color:#8a8a90!important}');`;
+
+/**
+ * Im Browser der PC-App sitzt der Mensch selbst davor: dort stehen in Geheimfeldern die gewohnten Punkte, auch wenn
+ * eine Seite das Passwort „anzeigen“ will. Klartext wird also auch dort nie gezeichnet.
+ */
+const DOTS = `
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(secret.join(',') + '{-webkit-text-security:disc!important;transition:none!important}');`;
+
+const hide = (style: string) => `(() => {
+  const secret = ['input[type=password i]', 'input[data-eddie-hide]', '[data-eddie-secret]'];${style}
   const adopt = (root) => { if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]; };
   const hide = (el) => { el.setAttribute('data-eddie-hide', ''); el.setAttribute('spellcheck', 'false'); };
   const mark = (el) => { if (el.tagName === 'INPUT' && el.type === 'password' && !el.hasAttribute('data-eddie-hide')) hide(el); };
@@ -92,11 +103,14 @@ export const HIDE_SCRIPT = `(() => {
   Element.prototype.attachShadow = function (init) { const root = attach.call(this, init); watch(root); return root; };
 })()`;
 
+export const HIDE_SCRIPT = hide(BLANK);
+export const HIDE_DOTS_SCRIPT = hide(DOTS);
+
 /**
  * Liest, was auf der Seite steht: Texte, Feldinhalte, die Flächen gefüllter Geheimfelder. Verglichen wird erst im
  * Wächter. Gespeicherte Passwörter werden NIE in eine Seite gereicht, denn die könnte sie dort abfangen.
  */
-export const INSPECT_SCRIPT = `(() => {
+const inspect = (dots: boolean) => `(() => {
   const view = window.visualViewport || { scale: 1, offsetLeft: 0, offsetTop: 0 };
   const texts = [], values = [], boxes = [];
   let exposed = false, login = false;
@@ -111,7 +125,8 @@ export const INSPECT_SCRIPT = `(() => {
       const visible = r.width > 3 && r.height > 3;
       if (visible && (password || (['text', 'email'].includes(el.type) && /user|login|e-?mail|benutzer|kennung/i.test(el.autocomplete + ' ' + el.name + ' ' + el.id)))) login = true;
       if (!secret) continue;
-      if (!/^(transparent|rgba\\(.*,\\s*0\\))$/.test(getComputedStyle(el).webkitTextFillColor)) exposed = true;
+      const drawn = getComputedStyle(el);
+      if (!(${dots} && drawn.webkitTextSecurity === 'disc') && !/^(transparent|rgba\\(.*,\\s*0\\))$/.test(drawn.webkitTextFillColor)) exposed = true;
       if (visible && el.value) boxes.push([(r.left - view.offsetLeft) * view.scale, (r.top - view.offsetTop) * view.scale, r.width * view.scale, r.height * view.scale]);
     }
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -124,6 +139,10 @@ export const INSPECT_SCRIPT = `(() => {
   if (document.body) walk(document.body);
   return { texts, values, boxes, exposed, login };
 })()`;
+
+export const INSPECT_SCRIPT = inspect(false);
+/** Für den Browser der PC-App: dort gelten auch die gewohnten Punkte als verdeckt. */
+export const INSPECT_DOTS_SCRIPT = inspect(true);
 
 /** Markiert die Felder mit den genannten Nummern (Reihenfolge wie in INSPECT_SCRIPT) als geheim. */
 export const MARK_SCRIPT = `((hits) => {

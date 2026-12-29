@@ -1,7 +1,7 @@
 // Startet die echte PC-App mit eigenen Testordnern und klickt sie durch.
 // Aufruf: node test/e2e.mjs <ordner-fuer-bilder> [--live] [--exe <Eddie.exe>]
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -67,6 +67,8 @@ Object.assign(env, {
   EDDIE_HOME: join(root, 'home'),
   EDDIE_VOICEO_URL: `http://127.0.0.1:${voiceo.address().port}`,
   EDDIE_KEEPER_DATA: join(root, 'keeper'),
+  // ohne --live ist Claude hier nie angemeldet: so startet der Test nie etwas auf dem echten Konto
+  ...(live ? {} : { CLAUDE_CONFIG_DIR: join(root, 'claude-config') }),
   EDDIE_KEEPER_SOCKET: process.platform === 'win32' ? `\\\\.\\pipe\\eddie-e2e-${randomUUID()}` : join(root, 'keeper.sock'),
 });
 
@@ -119,7 +121,12 @@ try {
   await nav('Chat');
   await main.getByRole('tab', { name: 'Lokal Claude' }).click();
   await main.getByText('Kurze Frage?').waitFor();
+  await main.getByLabel('Schnelle Frage').fill('Was heißt Kiebitz auf Latein?');
+  await main.getByRole('button', { name: 'In Claude fragen' }).waitFor();
   await main.screenshot({ path: join(out, '02b-lokal.png') });
+  // im Testlauf wird nichts geöffnet; das Feld ist danach frei
+  await main.getByLabel('Schnelle Frage').press('Control+Enter');
+  await main.getByRole('button', { name: 'In Claude fragen' }).waitFor({ state: 'detached' });
   await main.getByRole('tab', { name: 'Eddie' }).click();
   step('Chat in der App auf Lokal Claude umschaltbar');
 
@@ -140,44 +147,59 @@ try {
   await main.screenshot({ path: join(out, '03-gehirn.png') });
   step('Akte angelegt und gespeichert');
 
+  // „Browser“ öffnet das echte Browserfenster; der Wächter hängt über seine private Leitung daran
   await nav('Browser');
-  await main.getByText('Neuer Tab').first().waitFor({ timeout: 45_000 });
-  await main.getByLabel('Adresse oder Suche').fill(`localhost:${site.address().port}/login`.replace(/^/, 'http://'));
-  await main.getByLabel('Adresse oder Suche').press('Enter');
-  await main.locator('.screen img').waitFor({ timeout: 45_000 });
-  await main.waitForTimeout(1500);
-  await main.locator('.keys').focus();
-  await main.keyboard.type('testkonto');
-  await main.keyboard.press('Tab');
-  await main.keyboard.type('beispiel-passwort-7', { delay: 20 });
-  await main.waitForTimeout(800);
-  await main.screenshot({ path: join(out, '04a-anmeldung.png') });
-  await main.keyboard.press('Enter');
-  await main.getByText('Passwort speichern?').waitFor({ timeout: 30_000 });
-  await main.screenshot({ path: join(out, '04b-speichern.png') });
-  await main.getByRole('button', { name: 'Speichern' }).click();
-  await main.getByText('Passwort speichern?').waitFor({ state: 'detached' });
-  await main.getByRole('button', { name: 'Gespeicherte Zugänge' }).click();
-  await main.locator('.login', { hasText: 'testkonto' }).waitFor({ timeout: 15_000 });
-  assert.ok(!(await main.content()).includes('beispiel-passwort'));
-  await main.waitForTimeout(800);
-  await main.screenshot({ path: join(out, '04-browser.png') });
-  step('Im Browser angemeldet, Passwort gespeichert, nirgends lesbar');
+  const web = await view('web');
+  const login = `http://localhost:${site.address().port}/login`;
+  const inTab = (code) => app.evaluate(({ webContents }, c) => webContents.getAllWebContents().find((w) => w.getURL().startsWith('http://localhost:'))?.executeJavaScript(c, true), code);
+  const onTab = (what, value) =>
+    app.evaluate(
+      ({ webContents }, [w, v]) => {
+        const wc = webContents.getAllWebContents().find((c) => c.getURL().startsWith('http://localhost:'));
+        if (w === 'text') return wc.insertText(v);
+        wc.sendInputEvent({ type: 'keyDown', keyCode: v });
+        if (v === 'Enter') wc.sendInputEvent({ type: 'char', keyCode: '\r' });
+        wc.sendInputEvent({ type: 'keyUp', keyCode: v });
+      },
+      [what, value],
+    );
+  await web.getByLabel('Im Netz suchen').fill(login);
+  await web.getByLabel('Im Netz suchen').press('Enter');
+  await web.getByRole('button', { name: 'Privat', exact: true }).waitFor({ timeout: 45_000 });
+  await web.getByRole('tab', { name: 'Testportal' }).waitFor();
+  await app.evaluate(({ app: electronApp, BrowserWindow }) => (electronApp.focus({ steal: true }), BrowserWindow.getAllWindows().find((w) => w.getTitle().endsWith('Eddie Browser'))?.focus()));
+  await web.waitForTimeout(500);
+  // tippen darf nur, wer das Fenster wirklich vor sich hat: sonst gäbe es keine Frage zum Speichern
+  assert.ok(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.getTitle().endsWith('Eddie Browser') && w.isFocused())), 'Browserfenster ohne Fokus (andere Fenster davor?)');
+  await inTab("document.querySelector('[name=u]').focus()");
+  await onTab('text', 'testkonto');
+  await inTab("document.querySelector('[name=p]').focus()");
+  await onTab('text', 'beispiel-passwort-7');
+  await onTab('key', 'Enter');
+  await web.getByText('Passwort speichern?').waitFor({ timeout: 30_000 });
+  await web.screenshot({ path: join(out, '04b-speichern.png') });
+  await web.getByRole('button', { name: 'Speichern' }).click();
+  await web.getByText('Passwort speichern?').waitFor({ state: 'detached' });
+  await web.getByRole('button', { name: 'Gespeicherte Zugänge' }).click();
+  await web.locator('.login', { hasText: 'testkonto' }).waitFor({ timeout: 15_000 });
+  assert.ok(!(await web.content()).includes('beispiel-passwort'));
+  await web.screenshot({ path: join(out, '04-browser.png') });
+  await web.getByRole('button', { name: 'Gespeicherte Zugänge' }).click();
+  await web.getByLabel('Adresse oder Suche').fill(login);
+  await web.getByLabel('Adresse oder Suche').press('Enter');
+  await web.locator('.web-fill').waitFor({ timeout: 30_000 });
+  await web.waitForTimeout(500);
+  await web.locator('.web-fill').click();
+  for (let i = 0; i < 100 && (await inTab("document.querySelector('[name=p]').value")) !== 'beispiel-passwort-7'; i++) await web.waitForTimeout(100);
+  assert.equal(await inTab("document.querySelector('[name=p]').value"), 'beispiel-passwort-7');
+  step('Echter Browser: angemeldet, Passwort gespeichert und selbst wieder eingesetzt, in der Leiste nirgends lesbar');
 
-  // zurück zur Anmeldung: der gespeicherte Zugang lässt sich selbst einsetzen
-  await main.getByLabel('Adresse oder Suche').fill(`http://localhost:${site.address().port}/login`);
-  await main.getByLabel('Adresse oder Suche').press('Enter');
-  await main.getByText('Anmelden als').waitFor({ timeout: 30_000 });
-  await main.screenshot({ path: join(out, '04c-ausfuellen.png') });
-  await main.locator('.fillbar').getByRole('button', { name: 'testkonto' }).click();
-  await main.locator('.page .mask').waitFor({ timeout: 15_000 });
-  assert.ok(!(await main.content()).includes('beispiel-passwort'));
-  await main.waitForTimeout(800);
-  await main.screenshot({ path: join(out, '04d-ausgefuellt.png') });
-  await main.getByRole('button', { name: /ändern$/ }).first().click();
-  await main.screenshot({ path: join(out, '04e-zugang.png') });
-  await main.getByRole('button', { name: 'Zurück zur Liste' }).click();
-  step('Gespeicherten Zugang selbst eingesetzt');
+  // als Standardbrowser: Windows startet die App ein zweites Mal mit der Adresse, sie landet als Tab im Fenster
+  const outside = `http://localhost:${site.address().port}/von-aussen`;
+  const second = spawn(exe ?? require('electron'), [...(exe ? [] : [resolve(import.meta.dirname, '..')]), '--', outside], { env, stdio: 'ignore' });
+  await new Promise((done) => second.once('exit', done));
+  await web.waitForFunction((url) => document.querySelector('.tab[aria-selected="true"] .tab-name')?.title.includes(url), outside, { timeout: 20_000 });
+  step('Ein Link von außen öffnet sich als neuer Tab');
 
   await nav('Einstellungen');
   await main.getByRole('tab', { name: 'Allgemein' }).click();
@@ -196,6 +218,19 @@ try {
   await main.getByRole('option', { name: /Sonnet/ }).click();
   await main.screenshot({ path: join(out, '06-einstellungen.png') });
   step('Einstellungen gelten sofort, Auswahlfelder im eigenen Stil');
+
+  if (!live) {
+    const claudeApp = main.getByLabel('Eddie in der Claude-App');
+    await claudeApp.scrollIntoViewIfNeeded();
+    await claudeApp.check();
+    await main.getByText('Einmal einrichten').waitFor({ timeout: 45_000 });
+    await main.locator('pre.command', { hasText: 'remote-control --name Eddie' }).waitFor();
+    await main.getByRole('button', { name: 'Terminal öffnen' }).waitFor();
+    await main.screenshot({ path: join(out, '06b-claude-app.png') });
+    await claudeApp.uncheck();
+    await main.locator('pre.command').waitFor({ state: 'detached', timeout: 15_000 });
+    step('Eddie in der Claude-App: ohne Anmeldung steht da, was zu tun ist');
+  }
 
   await main.getByRole('tab', { name: 'Geräte' }).click();
   await main.getByRole('button', { name: 'Gerät koppeln' }).click();
@@ -269,6 +304,17 @@ try {
   const inputs = [];
   other.handle('pc.screen', () => ({ data: picture, same: false, hash: 'bild', width: 1100, height: 720, cursor: { fx: 0.5, fy: 0.5 } }));
   other.handle('pc.input', (input) => (inputs.push(input), true));
+
+  // Server → Wächter → App: das Handy sieht nur, was freigegeben ist, und kann selbst einen Tab öffnen
+  const viewer = { id: 'testhandy', width: 400, height: 800, mobile: true, claim: true };
+  const seenByPhone = await other.request('browser.view', { viewer }, 30_000);
+  assert.ok(seenByPhone.tabs.every((t) => !t.url.includes('/login')), `Der private Tab ist für das Handy sichtbar: ${JSON.stringify(seenByPhone.tabs)}`);
+  await other.request('browser.newTab', {}, 30_000);
+  await other.request('browser.go', { url: `http://localhost:${site.address().port}/vom-handy` }, 30_000);
+  const after = await other.request('browser.view', { viewer }, 30_000);
+  assert.ok(after.tabs.some((t) => t.url.endsWith('/vom-handy')), JSON.stringify(after.tabs));
+  await (await view('web')).locator('.tab.eddie-tab').first().waitFor({ timeout: 15_000 });
+  step('Vom Handy aus einen Tab geöffnet, der eigene private bleibt verborgen');
 
   // die echte Aufnahme dieses PCs: nur die Maße ansehen, das Bild nirgends speichern
   const targets = await other.request('screen.targets', {});

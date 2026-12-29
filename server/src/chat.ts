@@ -1,6 +1,8 @@
 import { EventEmitter } from 'node:events';
 import type { ChatMessage } from '../../shared/protocol.ts';
 import { decide, forbiddenPaths, type PolicyContext } from './agent/policy.ts';
+import type { Approvals } from './approvals.ts';
+import type { Db } from './db.ts';
 import { chatPrompt, nowLine, situation } from './agent/prompt.ts';
 import type { RunRequest, Runner, RunResult } from './agent/runner.ts';
 import { eddieTools, toolLabel, type ToolContext } from './agent/tools.ts';
@@ -58,6 +60,20 @@ export function policyContext(config: Config): PolicyContext {
     brain: config.paths.brain,
     forbidden: forbiddenPaths(config.paths.home, [s.keeper.socket, process.env.EDDIE_KEEPER_SOCKET].filter((p): p is string => !!p)),
     mcpAllow: Object.fromEntries(Object.entries(s.mcpServers).map(([name, server]) => [name, server.allow])),
+  };
+}
+
+/** Entscheidet über jeden Werkzeugaufruf, im Chat wie aus der Claude-App: erlaubt, verboten oder den Menschen fragen. */
+export function authorizer({ config, db, approvals }: { config: Config; db: Db; approvals: Approvals }): RunRequest['authorize'] {
+  return async (tool, input, signal) => {
+    const decision = decide(tool, input, policyContext(config));
+    if (decision.kind === 'allow') return { allow: true };
+    if (decision.kind === 'deny') {
+      db.addLog('gesperrt', `${tool}: ${decision.reason}`);
+      return { allow: false, reason: decision.reason };
+    }
+    const ok = await approvals.ask({ tool, title: decision.title, detail: decision.detail, remember: decision.remember }, signal);
+    return ok ? { allow: true } : { allow: false, reason: 'Der Mensch hat das nicht erlaubt (oder nicht geantwortet).' };
   };
 }
 
@@ -170,7 +186,6 @@ export class Chat extends EventEmitter {
     this.#running = controller;
     let streamed = '';
     const resume = this.#session();
-    const context = policyContext(config);
     const external = externalServers(await this.#deps.extensions.servers());
     const prefix = incoming.via === 'voice' ? '(diktiert) ' : incoming.via === 'share' ? '(vom Handy an dich geteilt) ' : incoming.via === 'screen' ? '(Bildschirmfoto vom Gerät angehängt) ' : '';
 
@@ -185,17 +200,7 @@ export class Chat extends EventEmitter {
       mcpServers: { ...external, eddie: eddieTools({ ...this.#deps, skills: this.#deps.extensions.skills, abort: controller.signal }, 'chat') },
       cwd: config.paths.work,
       signal: controller.signal,
-      authorize: async (tool, input, signal) => {
-        const decision = decide(tool, input, context);
-        if (decision.kind === 'allow') return { allow: true };
-        if (decision.kind === 'deny') {
-          db.addLog('gesperrt', `${tool}: ${decision.reason}`);
-          return { allow: false, reason: decision.reason };
-        }
-        const ok = await this.#deps.approvals.ask({ tool, title: decision.title, detail: decision.detail, remember: decision.remember }, signal);
-        if (ok && decision.remember) context.allowRules = config.value.allowRules;
-        return ok ? { allow: true } : { allow: false, reason: 'Der Mensch hat das nicht erlaubt (oder nicht geantwortet).' };
-      },
+      authorize: authorizer(this.#deps),
       onEvent: (event) => {
         if (event.type === 'delta') {
           streamed += event.text;
