@@ -14,7 +14,7 @@
     <string name="onboarding_stuck">Hängst du fest?</string>
 
     <!-- Guide, welcome screen. -->
-    <string name="onboarding_welcome_title">Lokal Claude</string>
+    <string name="onboarding_welcome_title">Claude Code</string>
     <string name="onboarding_welcome_text">Eine Chat-Bubble, die dein Smartphone für dich bedienen kann.</string>
     <string name="onboarding_welcome_ask_title">Frag ganz normal</string>
     <string name="onboarding_welcome_ask_text">„Antworte Sam, dass ich mich verspäte“, „leg Milch in meinen Warenkorb“.</string>
@@ -1327,7 +1327,7 @@
     <string name="hub_tool_cancel_scheduled">Entfernt eine geplante Nachricht</string>
     <string name="later_title">Nachricht des Agenten für %1$s</string>
     <string name="later_cancel">Nachricht abbrechen</string>
-    <string name="share_label">Lokal Claude</string>
+    <string name="share_label">Claude Code</string>
     <string name="share_title">Mit Eddie teilen</string>
     <string name="share_new_chat">Neuer Chat mit %1$s</string>
     <string name="usage_five">5 Std. %1$d%% · neu ab %2$s</string>

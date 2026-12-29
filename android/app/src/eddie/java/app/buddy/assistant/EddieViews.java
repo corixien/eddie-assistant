@@ -60,6 +60,59 @@ final class EddieViews {
         return card;
     }
 
+    /** A pill button: drawn {@code high} dp tall, as round as the fields, and tappable over a full 48 dp. */
+    static Button pill(Context c, String label, boolean primary, int high) {
+        Button b = Ui.button(c, label, primary);
+        int inset = Ui.dp(c, 48 - high) / 2;
+        b.setBackground(new android.graphics.drawable.InsetDrawable(
+                Ui.rounded(c, primary ? Ui.TEXT : Ui.CARD2, high / 2), 0, inset, 0, inset));
+        b.setMinHeight(Ui.dp(c, 48));
+        b.setMinimumHeight(Ui.dp(c, 48));
+        b.setPadding(Ui.dp(c, 16), 0, Ui.dp(c, 16), 0); // after the background, which brings its own
+        return b;
+    }
+
+    static final int EDDIE = 0, CODE = 1;
+
+    /**
+     * The switch at the top of both chats: Eddie, Claude Code on this phone, and Fragen, which opens a new chat in the
+     * Claude app. One pill with three equal parts, each a finger wide.
+     */
+    static View ways(android.app.Activity a, int here) {
+        LinearLayout pill = Ui.row(a);
+        pill.setBackground(Ui.rounded(a, Ui.CARD, 24));
+        pill.setPadding(Ui.dp(a, 4), 0, Ui.dp(a, 4), 0);
+        String[] names = {"Eddie", "Claude Code", "Fragen"};
+        for (int i = 0; i < names.length; i++) {
+            final int way = i;
+            TextView part = Ui.text(a, names[i], 14, i == here ? Ui.TEXT : Ui.MUTED);
+            part.setTypeface(Ui.sans(a, i == here ? 600 : 500));
+            part.setGravity(Gravity.CENTER);
+            part.setSingleLine(true);
+            part.setSelected(i == here);
+            // each part is tappable over the full height, its surface keeps 4 dp from the pill's edge
+            android.graphics.drawable.Drawable chosen = new android.graphics.drawable.InsetDrawable(
+                    Ui.rounded(a, i == here ? Ui.CARD2 : 0x00000000, 20), 0, Ui.dp(a, 4), 0, Ui.dp(a, 4));
+            android.graphics.drawable.Drawable shape = new android.graphics.drawable.InsetDrawable(
+                    Ui.rounded(a, 0xFFFFFFFF, 20), 0, Ui.dp(a, 4), 0, Ui.dp(a, 4));
+            part.setBackground(new android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(Theme.withAlpha(Ui.TEXT, 0x22)), chosen, shape));
+            part.setPadding(0, 0, 0, 0);
+            part.setOnClickListener(v -> {
+                if (way == here) return;
+                if (way == 2) {
+                    EddieClaude.ask(a, "");
+                    return;
+                }
+                a.startActivity(new android.content.Intent(a, way == EDDIE ? EddieChatActivity.class : EddieLocalActivity.class)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+                a.overridePendingTransition(0, 0);
+            });
+            pill.addView(part, new LinearLayout.LayoutParams(0, Ui.dp(a, 48), 1));
+        }
+        return pill;
+    }
+
     static LinearLayout.LayoutParams margins(Context c, ViewGroup.LayoutParams base, int left, int top, int right, int bottom) {
         LinearLayout.LayoutParams lp = base instanceof LinearLayout.LayoutParams ? (LinearLayout.LayoutParams) base
                 : new LinearLayout.LayoutParams(base);

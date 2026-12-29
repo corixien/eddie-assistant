@@ -1,17 +1,22 @@
 # Eddie auf dem Handy
 
 Die App ist eine umgebaute Fassung von [Buddy](https://github.com/ghorbelhamdi/buddy-android). Sie läuft ab Android 11
-auf arm64-Geräten und hat zwei Seiten:
+auf arm64-Geräten und kennt drei Wege, oben im Chat als Umschalter:
 
 - **Eddie** (der erste Bildschirm): der Chat mit deinem Server, seine Anrufe und Rückfragen.
-- **Lokal Claude**: Claude Code direkt auf dem Handy (in einem kleinen Linux in der App, auf Buddys Motor), als
-  schlichter Chat: Nachrichten und Schritte, Rückfragen zum Erlauben, Stoppen, Verlauf und „Neu“. Beim ersten Mal
+- **Claude Code**: Claude Code direkt auf dem Handy (in einem kleinen Linux in der App, auf Buddys Motor), als
+  schlichter Chat: Nachrichten und Schritte, Rückfragen zum Erlauben, Stoppen, Verlauf und neuer Chat. Beim ersten Mal
   führt eine Karte durch Einrichten (etwa 230 MB) und Anmelden. Er weiß nichts von Eddies Gedächtnis. Der Knopf oben
   gibt den Chat als neuen an die Claude-App weiter. Buddys übrige Oberfläche ist nicht mehr erreichbar.
+- **Fragen**: ein neuer Chat in der Claude-App, er steht dort in deiner Liste. Eddie übergibt nur, was du geschrieben,
+  gesprochen oder ausgeschnitten hast; abschicken tust du in der Claude-App. Beim ersten Mal fragt sie „Senden an“:
+  Mit „Immer in einen neuen Chat teilen“ fällt die Frage weg.
+
+Ein langer Druck auf das App-Symbol bietet Sprechen, Claude Code und Fragen direkt an.
 
 Alles, was die PC-App kann, steht in der Leiste unten: **Chat, Heute, Gehirn, Remote** (Remote Control: Bildschirm und
 Befehlszeile) und **Mehr** (Browser, Quellen, Einstellungen mit Geräten und Erweiterungen, Protokoll, Dieses Handy,
-Lokal Claude).
+Claude Code).
 
 ## Bauen und installieren
 
@@ -63,11 +68,12 @@ Antwort aus der App läuft über das Antwortfeld der Benachrichtigung. Alte Verl
 
 Eddie klebt am Rand und schaut halb daraus hervor.
 
-- **Antippen:** Er kommt heraus, rund um ihn steht der innere Ring: **Eddie, Lokal Claude, Schließen**. Ein Tipp auf
-  Eddie oder Lokal Claude öffnet außen einen zweiten Ring mit **Sprechen, Chat, Ausschnitt**. Noch einmal auf die
-  Figur in der Mitte tippen öffnet direkt Eddies Chat.
-- **Herausziehen und kurz still halten:** Die Ringe erscheinen; den Finger über Eddie oder Lokal Claude nach außen auf
-  eine Aktion ziehen und loslassen.
+- **Antippen:** Er kommt heraus, rund um ihn steht der innere Ring: **Eddie, Claude Code, Fragen, Schließen**. Ein
+  Tipp auf einen der drei Wege öffnet außen einen zweiten Ring mit **Sprechen, Chat, Ausschnitt**; bei Claude Code
+  zusätzlich **Am PC**, eine neue Claude-Code-Sitzung auf deinem Rechner in der Claude-App. Noch einmal auf die Figur
+  in der Mitte tippen öffnet direkt Eddies Chat.
+- **Herausziehen und kurz still halten:** Die Ringe erscheinen; den Finger über einen Weg nach außen auf eine Aktion
+  ziehen und loslassen.
 - **Weiter ziehen:** Er reißt als Tropfen ab, hängt unter dem Finger und lässt sich an jeden Rand werfen oder höher
   und tiefer absetzen. Dort saugt er sich wieder an; im Flug kann man ihn auch wieder fangen.
 - Fängt eine andere App Wischgesten am Rand ab (zum Beispiel Samsungs „One Hand Operation+“), erst einen Moment auf

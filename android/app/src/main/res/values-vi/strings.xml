@@ -20,7 +20,7 @@
     <string name="onboarding_stuck">Gặp khó khăn?</string>
 
     <!-- Guide, welcome screen. -->
-    <string name="onboarding_welcome_title">Lokal Claude</string>
+    <string name="onboarding_welcome_title">Claude Code</string>
     <string name="onboarding_welcome_text">Một bong bóng trò chuyện có thể dùng điện thoại thay bạn.</string>
     <string name="onboarding_welcome_ask_title">Cứ nói bằng lời bình thường</string>
     <!-- Two example requests a user could type. Translate them naturally and use your language's quotation marks. -->
@@ -1799,7 +1799,7 @@
     <string name="hub_tool_cancel_scheduled">Đang hủy một tin nhắn đã lên lịch</string>
     <string name="later_title">Tin nhắn của agent lúc %1$s</string>
     <string name="later_cancel">Hủy tin nhắn</string>
-    <string name="share_label">Lokal Claude</string>
+    <string name="share_label">Claude Code</string>
     <string name="share_title">Chia sẻ với Eddie</string>
     <string name="share_new_chat">Trò chuyện mới với %1$s</string>
     <string name="usage_five">5 giờ %1$d%% · đặt lại lúc %2$s</string>

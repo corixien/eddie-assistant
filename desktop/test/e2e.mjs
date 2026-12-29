@@ -46,6 +46,27 @@ const site = createServer((request, response) => {
 });
 await new Promise((done) => site.listen(0, 'localhost', done));
 
+// Ein nachgestelltes claude.ai für „Fragen“, damit nie die echte Seite geladen wird
+const claude = createServer((request, response) => {
+  const asked = new URL(request.url, 'http://x').searchParams.get('q') ?? '';
+  const safe = asked.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+  response.end(`<!doctype html><meta name="color-scheme" content="dark light"><title>Claude (Test)</title><body style="margin:0;height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px;font-family:sans-serif"><h2 style="margin:0">Nachgestelltes claude.ai</h2><textarea id="frage" style="width:80%;height:90px;padding:12px;border-radius:14px">${safe}</textarea><a href="https://example.org/hilfe" target="_blank">Ein Link nach draußen</a></body>`);
+});
+await new Promise((done) => claude.listen(0, '127.0.0.1', done));
+const claudePort = claude.address().port;
+
+// Ein fertiges Gespräch mit Claude Code, damit Schritte und Antworten zu sehen sind, ohne Claude zu fragen
+mkdirSync(join(root, 'desktop'), { recursive: true });
+const said = (id, role, text, kind) => ({ id, role, text, ts: Date.now(), ...(kind ? { kind } : {}) });
+writeFileSync(join(root, 'desktop', 'lokale-chats.json'), JSON.stringify([{ id: 'muster', session: null, title: 'Wie voll sind meine Laufwerke?', updated: Date.now(), messages: [
+  said(1, 'user', 'Wie voll sind meine Laufwerke? Und stell die Zeitzone auf UTC.'),
+  said(2, 'step', 'Get-Volume | Sort-Object DriveLetter | Format-Table DriveLetter, FileSystemLabel, SizeRemaining, Size', 'terminal'),
+  said(3, 'step', 'Liest C:\\Windows\\System32\\drivers\\etc\\hosts', 'file'),
+  said(4, 'step', 'Set-TimeZone -Id UTC · nicht erlaubt', 'terminal'),
+  said(5, 'eddie', '**C:** hat noch 38,9 GB von 473 GB frei.\n\n- Die Zeitzone ist unverändert.\n- Zurück ginge es mit `Set-TimeZone`.'),
+] }]));
+
 // Ein MCP-Server, der nur mit seinem Schlüssel antwortet, für „Eigenen Connector hinzufügen“
 const keyed = createServer(async (request, response) => {
   if (request.url !== '/mcp') return void response.writeHead(404).end();
@@ -66,6 +87,7 @@ Object.assign(env, {
   EDDIE_DESKTOP_DATA: join(root, 'desktop'),
   EDDIE_HOME: join(root, 'home'),
   EDDIE_VOICEO_URL: `http://127.0.0.1:${voiceo.address().port}`,
+  EDDIE_QUICK_URL: `http://127.0.0.1:${claudePort}`,
   EDDIE_KEEPER_DATA: join(root, 'keeper'),
   // ohne --live ist Claude hier nie angemeldet: so startet der Test nie etwas auf dem echten Konto
   ...(live ? {} : { CLAUDE_CONFIG_DIR: join(root, 'claude-config') }),
@@ -96,6 +118,54 @@ const view = async (name, ms = 15_000) => {
 };
 const step = (text) => console.log(`· ${text}`);
 
+// Alles, was die App nach draußen geben würde, merkt sie sich im Testlauf nur
+const outside_ = () => app.evaluate(() => globalThis.eddieOpened ?? []);
+/** Ein Fenster so fotografieren, wie es aussieht, samt eingebetteter Seite. Nur dieses eine Fenster. */
+const compose = async (title, name) => {
+  const data = await app.evaluate(async ({ desktopCapturer, BrowserWindow }, t) => {
+    const win = BrowserWindow.getAllWindows().find((w) => w.getTitle() === t);
+    const { width, height } = win.getBounds();
+    const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: width * 2, height: height * 2 } });
+    return sources.find((s) => s.id === win.getMediaSourceId())?.thumbnail.toPNG().toString('base64');
+  }, title);
+  assert.ok(data, `Fenster ${title} ließ sich nicht fotografieren`);
+  writeFileSync(join(out, name), Buffer.from(data, 'base64'));
+};
+/** „Fragen“: ob es zu sehen ist, wo die Seite sitzt und was sie zeigt */
+const quickState = () =>
+  app.evaluate(async ({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows().find((w) => w.getTitle() === 'Fragen');
+    if (!win) return null;
+    const view = win.contentView.children.find((c) => c.webContents && c.webContents !== win.webContents);
+    return {
+      visible: win.isVisible(),
+      size: win.getContentBounds(),
+      view: view.getBounds(),
+      shown: view.getVisible(),
+      url: view.webContents.getURL(),
+      text: await view.webContents.executeJavaScript('document.querySelector("#frage")?.value ?? null').catch(() => null),
+    };
+  });
+const until = async (what, check, ms = 15_000) => {
+  const end = Date.now() + ms;
+  let last;
+  while (Date.now() < end) {
+    last = await check();
+    if (last) return last;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`${what} kam nicht`);
+};
+/** Kopfzeilen: alle Knöpfe gleich groß, gleich weit auseinander, mittig, nichts ragt hinaus */
+const evenRow = async (page, selector, name) => {
+  const boxes = await page.locator(selector).evaluateAll((list) => list.map((e) => e.getBoundingClientRect().toJSON()));
+  assert.ok(boxes.length > 1, `${name}: keine Knöpfe`);
+  const gaps = boxes.slice(1).map((b, i) => Math.round(b.left - boxes[i].right));
+  assert.equal(new Set(gaps).size, 1, `${name}: ungleiche Abstände ${gaps}`);
+  assert.equal(new Set(boxes.map((b) => `${Math.round(b.width)}×${Math.round(b.height)}`)).size, 1, `${name}: ungleiche Größen`);
+  assert.equal(new Set(boxes.map((b) => Math.round(b.top + b.height / 2))).size, 1, `${name}: nicht auf einer Linie`);
+};
+
 try {
   const main = await view('app');
   await main.getByRole('heading', { name: 'Hallo, ich bin Eddie' }).waitFor();
@@ -119,16 +189,74 @@ try {
   const nav = (label) => main.locator('.nav-item', { hasText: label }).click();
 
   await nav('Chat');
-  await main.getByRole('tab', { name: 'Lokal Claude' }).click();
-  await main.getByText('Kurze Frage?').waitFor();
-  await main.getByLabel('Schnelle Frage').fill('Was heißt Kiebitz auf Latein?');
+  await main.getByRole('tab', { name: 'Claude Code' }).click();
+  await main.getByText('Was soll ich am PC tun?').waitFor();
+  await main.screenshot({ path: join(out, '02b-claude-code.png') });
+  await main.getByRole('button', { name: 'Verlauf' }).click();
+  await main.getByRole('menuitem', { name: /Wie voll sind meine Laufwerke/ }).click();
+  await main.locator('.step').nth(2).waitFor();
+  assert.equal(await main.locator('.step').count(), 3);
+  // lange Befehle brechen nicht um, sondern werden gekürzt
+  const heights = await main.locator('.step').evaluateAll((list) => list.map((e) => e.getBoundingClientRect().height));
+  assert.ok(heights.every((h) => h <= 24), `ein Schritt ist mehr als eine Zeile hoch: ${heights}`);
+  await main.screenshot({ path: join(out, '02b-claude-code-schritte.png') });
+  await main.getByLabel('Auftrag für diesen PC').fill('Was heißt Kiebitz auf Latein?');
   await main.getByRole('button', { name: 'In Claude fragen' }).waitFor();
-  await main.screenshot({ path: join(out, '02b-lokal.png') });
-  // im Testlauf wird nichts geöffnet; das Feld ist danach frei
-  await main.getByLabel('Schnelle Frage').press('Control+Enter');
-  await main.getByRole('button', { name: 'In Claude fragen' }).waitFor({ state: 'detached' });
+  await main.getByLabel('Auftrag für diesen PC').press('Control+Enter');
+  await until('„Fragen“ mit dem Text', async () => (await quickState())?.text === 'Was heißt Kiebitz auf Latein?');
   await main.getByRole('tab', { name: 'Eddie' }).click();
-  step('Chat in der App auf Lokal Claude umschaltbar');
+  step('Claude Code: Verlauf, Schritte als Zeilen, „In Claude fragen“ öffnet „Fragen“ mit dem Text');
+
+  const quick = await view('quick');
+  await quick.locator('.quick-head').waitFor();
+  let q = await quickState();
+  assert.deepEqual([q.view.x, q.view.y, q.view.width, q.view.height], [0, 48, q.size.width, q.size.height - 48], 'die Seite füllt das Fenster unter der Kopfzeile');
+  assert.ok(q.shown && q.visible);
+  await evenRow(quick, '.quick-head button', 'Kopfzeile von „Fragen“');
+  await quick.waitForTimeout(600);
+  await compose('Fragen', '20-fragen.png');
+  // „Neue Frage“ leert, ein Link nach draußen geht an den Browser statt ins Fenster
+  await quick.getByRole('button', { name: /Neue Frage/ }).click();
+  await until('leeres Feld', async () => (await quickState()).text === '');
+  await app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows().find((w) => w.getTitle() === 'Fragen');
+    return win.contentView.children.at(-1).webContents.executeJavaScript('document.querySelector("a").click()', true);
+  });
+  await until('Link nach draußen', async () => (await outside_()).includes('https://example.org/hilfe'));
+  assert.ok((await quickState()).url.startsWith(`http://127.0.0.1:${claudePort}/new`));
+  // ein echter Klick holt das Fenster nach vorn; die Klicks des Tests tun das nicht von selbst
+  await app.evaluate(({ app: electronApp, BrowserWindow }) => (electronApp.focus({ steal: true }), BrowserWindow.getAllWindows().find((w) => w.getTitle() === 'Fragen').focus()));
+  await quick.waitForTimeout(300);
+  await quick.getByRole('button', { name: 'Im Vordergrund halten' }).click();
+  await quick.getByRole('button', { name: 'Nicht mehr im Vordergrund halten' }).waitFor();
+  assert.ok(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.getTitle() === 'Fragen').isAlwaysOnTop()));
+  await quick.getByRole('button', { name: 'Nicht mehr im Vordergrund halten' }).click();
+  // schmal wie erlaubt: nichts bricht um
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.getTitle() === 'Fragen').setSize(380, 440));
+  await quick.waitForFunction(() => window.innerWidth === 380);
+  await evenRow(quick, '.quick-head button', 'schmale Kopfzeile');
+  assert.ok(await quick.evaluate(() => document.querySelector('.quick-head').scrollWidth <= window.innerWidth), 'Kopfzeile ragt hinaus');
+  await quick.waitForTimeout(400);
+  await compose('Fragen', '20b-fragen-schmal.png');
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.getTitle() === 'Fragen').setSize(460, 720));
+  // ohne Netz steht da, was los ist, und „Nochmal versuchen“ holt die Seite zurück
+  claude.closeAllConnections();
+  await new Promise((done) => claude.close(done));
+  await quick.getByRole('button', { name: /Neue Frage/ }).click();
+  await quick.getByText('claude.ai ist nicht erreichbar').waitFor({ timeout: 15_000 });
+  assert.equal((await quickState()).shown, false);
+  await compose('Fragen', '20c-fragen-offline.png');
+  await new Promise((done) => claude.listen(claudePort, '127.0.0.1', done));
+  await quick.getByRole('button', { name: 'Nochmal versuchen' }).click();
+  await until('die Seite wieder', async () => (await quickState()).shown);
+  await quick.getByRole('button', { name: 'In der Claude-App öffnen' }).click();
+  await until('Fenster zu', async () => !(await quickState()).visible);
+  assert.equal((await outside_()).at(-1), 'claude://claude.ai/new');
+  await nav('Fragen');
+  await until('„Fragen“ wieder da', async () => (await quickState()).visible);
+  await quick.getByRole('button', { name: /Schließen/ }).click();
+  await until('Fenster zu', async () => !(await quickState()).visible);
+  step('„Fragen“: eigene Kopfzeile, Seite darunter, neue Frage, Links nach draußen, anheften, schmal, offline und zurück');
 
   await nav('Dienste');
   await main.getByText('Website-MCP verbinden').waitFor();
@@ -163,7 +291,11 @@ try {
       },
       [what, value],
     );
+  // erst wenn der leere Tab steht (dann hat die Adresszeile den Fokus), geht nichts Getipptes mehr verloren
+  await web.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Adresse oder Suche', null, { timeout: 15_000 }).catch(() => {});
+  await web.waitForTimeout(300);
   await web.getByLabel('Im Netz suchen').fill(login);
+  assert.equal(await web.getByLabel('Im Netz suchen').inputValue(), login);
   await web.getByLabel('Im Netz suchen').press('Enter');
   await web.getByRole('button', { name: 'Privat', exact: true }).waitFor({ timeout: 45_000 });
   await web.getByRole('tab', { name: 'Testportal' }).waitFor();
@@ -438,6 +570,13 @@ try {
   await snip.mouse.up();
   await snip.getByText('400 × 290').waitFor();
   await snip.getByLabel('Nachricht zum Bildschirmfoto').fill('Was ist das?');
+  await evenRow(snip, '.snip-panel button:not([data-size="icon"])', 'Knöpfe am Ausschnitt').catch((e) => {
+    // die Textknöpfe sind verschieden breit; Höhe, Linie und Abstand müssen stimmen
+    if (!/ungleiche Größen/.test(e.message)) throw e;
+  });
+  await snip.evaluate(() => (document.querySelector('.snip-picture').style.visibility = 'hidden'));
+  await snip.locator('.snip-panel').screenshot({ path: join(out, '21-ausschnitt-leiste.png') });
+  await snip.evaluate(() => (document.querySelector('.snip-picture').style.visibility = ''));
   await snip.getByRole('button', { name: 'An den Chat' }).click();
   await chat.getByAltText('Ausschnitt').waitFor({ timeout: 15_000 });
   const size = await chat.getByAltText('Ausschnitt').evaluate((img) => [img.naturalWidth, img.naturalHeight]);
@@ -482,15 +621,140 @@ try {
     step(`Echte Antwort: ${answers.join(' | ').replace(/\s+/g, ' ').slice(0, 200)}`);
   }
 
-  await chat.getByRole('tab', { name: 'Lokal Claude' }).click();
-  await chat.getByText('Kurze Frage?').waitFor();
-  await chat.screenshot({ path: join(out, '11-lokal.png'), omitBackground: true });
+  await chat.getByRole('tab', { name: 'Claude Code' }).click();
+  await chat.getByText('Was soll ich am PC tun?').or(chat.locator('.step').first()).first().waitFor();
+  if (await chat.locator('.step').count() === 0) {
+    await chat.getByRole('button', { name: 'Verlauf' }).click();
+    await chat.getByRole('menuitem', { name: /Wie voll sind meine Laufwerke/ }).click();
+    await chat.locator('.step').nth(2).waitFor();
+  }
+  // drei Wege und drei Knöpfe passen in eine Zeile
+  await evenRow(chat, '.panel-head > button', 'Knöpfe im Chatkopf');
+  assert.ok(await chat.evaluate(() => { const head = document.querySelector('.panel-head'); return head.scrollWidth <= head.clientWidth && [...head.querySelectorAll('.seg button')].every((b) => b.scrollWidth <= b.clientWidth); }), 'Chatkopf läuft über');
+  await chat.screenshot({ path: join(out, '11-claude-code.png'), omitBackground: true });
+  // eine Rückfrage zum Ändern, wie Claude Code sie stellt
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=dock')).webContents.send('eddie:event', 'approvals', [{ id: 'muster', title: 'Claude Code: Datei ändern?', detail: 'C:\\Beispiel\\einstellungen.ini\n\nVorher:\nstart=manuell\n\nNachher:\nstart=automatisch', canRemember: false, local: true }]));
+  await chat.locator('.approval').waitFor();
+  await chat.waitForTimeout(500);
+  assert.ok(await chat.evaluate(() => { const list = document.querySelector('.panel .messages'); return list.scrollHeight - list.scrollTop - list.clientHeight < 2; }), 'die Rückfrage verdeckt das Ende der Antwort');
+  assert.ok(await chat.evaluate(() => { const text = document.querySelector('.approval pre'); return text.scrollHeight <= text.clientHeight; }), 'Vorher und Nachher passen nicht zusammen hinein');
+  await chat.screenshot({ path: join(out, '11b-rueckfrage.png'), omitBackground: true });
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=dock')).webContents.send('eddie:event', 'approvals', []));
   await chat.getByRole('button', { name: 'Schließen', exact: true }).click();
   await chat.waitForTimeout(60);
   await chat.screenshot({ path: join(out, '12-schliesst.png'), omitBackground: true });
   await chat.waitForTimeout(700);
   await chat.screenshot({ path: join(out, '13-zu.png'), omitBackground: true });
-  step('Lokal Claude umschaltbar');
+  step('Claude Code im Chat an der Kante, Rückfrage mit Vorher und Nachher');
+
+  // Der Fächer: Maus auf der Figur ruhen lassen, dann wählen
+  const away = () => chat.mouse.move(150, 80);
+  const unfold = async () => {
+    await away();
+    await chat.waitForTimeout(500);
+    const tab = await chat.locator('.liquid-figure button').boundingBox();
+    await chat.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
+    await chat.locator('.fan.shown').waitFor({ timeout: 5000 });
+    await chat.waitForTimeout(700);
+    return tab;
+  };
+  const measure = async (side) => {
+    const figure = await chat.locator('.liquid-figure button').boundingBox();
+    const icons = await chat.locator('.fan-icon').evaluateAll((list) => list.map((e) => e.getBoundingClientRect().toJSON()));
+    const centre = (b) => [b.left + b.width / 2, b.top + b.height / 2];
+    const [fx, fy] = [figure.x + figure.width / 2, figure.y + figure.height / 2];
+    for (const [i, icon] of icons.entries()) {
+      const [x, y] = centre(icon);
+      assert.ok(Math.abs(x - fx) <= 1, `${side}: Symbol ${i} steht nicht über der Figur (${x} statt ${fx})`);
+      assert.ok(Math.abs(y - (fy + (i - 1) * 52)) <= 1, `${side}: Symbol ${i} hat den falschen Abstand (${y - fy})`);
+    }
+    assert.ok(await chat.locator('.fan-way span').evaluateAll((list) => list.every((e) => e.scrollWidth <= e.clientWidth + 1)), `${side}: Beschriftung abgeschnitten`);
+  };
+  await unfold();
+  await measure('rechts');
+  await chat.screenshot({ path: join(out, '14-faecher.png'), omitBackground: true });
+  await chat.locator('.fan-way', { hasText: 'Claude Code' }).hover();
+  await chat.screenshot({ path: join(out, '14b-faecher-hover.png'), omitBackground: true });
+  await chat.locator('.fan-way', { hasText: 'Claude Code' }).click();
+  await chat.getByRole('tab', { name: 'Claude Code', selected: true }).waitFor();
+  await chat.getByRole('button', { name: 'Schließen', exact: true }).click();
+  await chat.waitForTimeout(900);
+  // die Mitte ist Eddie
+  const centre = await unfold();
+  await chat.mouse.click(centre.x + centre.width / 2, centre.y + centre.height / 2);
+  await chat.getByRole('tab', { name: 'Eddie', selected: true }).waitFor();
+  await chat.getByRole('button', { name: 'Schließen', exact: true }).click();
+  await chat.waitForTimeout(900);
+  await unfold();
+  await chat.locator('.fan-way', { hasText: 'Fragen' }).click();
+  await until('„Fragen“ vom Fächer', async () => (await quickState()).visible);
+  await quick.getByRole('button', { name: /Schließen/ }).click();
+  // Maus weg: der Fächer geht wieder zu
+  await unfold();
+  await away();
+  await chat.locator('.fan.shown').waitFor({ state: 'detached', timeout: 5000 });
+  // und auf der linken Seite spiegelverkehrt
+  await chat.waitForTimeout(500);
+  await pull(before.area.width * 0.2);
+  await unfold();
+  await measure('links');
+  await chat.screenshot({ path: join(out, '14c-faecher-links.png'), omitBackground: true });
+  await away();
+  await chat.locator('.fan.shown').waitFor({ state: 'detached', timeout: 5000 });
+  await chat.waitForTimeout(500);
+  await pull(before.area.width * 0.8);
+  step('Fächer: drei Wege mit gleichen Abständen über der Figur, beide Seiten, auf und zu');
+
+  // Kurzbefehle (so kommen sie im Fenster an): nochmal derselbe schließt wieder
+  const press = (who) => app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows().find((c) => c.webContents.getURL().includes('view=dock')).webContents.send('eddie:event', 'way', { who: w, toggle: true }), who);
+  await press('local');
+  await chat.getByRole('tab', { name: 'Claude Code', selected: true }).waitFor();
+  await press('eddie');
+  await chat.getByRole('tab', { name: 'Eddie', selected: true }).waitFor();
+  await press('eddie');
+  await chat.locator('.liquid.open').waitFor({ state: 'detached' });
+  step('Kurzbefehle wechseln den Weg und schließen beim zweiten Mal');
+
+  // „Fragen“ auf Wunsch in der Claude-App, und die Wahl des Modells
+  await main.bringToFront();
+  await nav('Einstellungen');
+  await main.getByRole('tab', { name: 'Geräte' }).click();
+  await main.getByText('Claude Code auf diesem PC').scrollIntoViewIfNeeded();
+  // der Schalter zeigt, was die App gemerkt hat: erst klicken, dann auf die Antwort warten
+  const inApp = main.getByLabel('„Fragen“ in der Claude-App öffnen');
+  await inApp.click();
+  await main.waitForFunction(() => document.querySelector('[aria-label="„Fragen“ in der Claude-App öffnen"]').checked);
+  await main.screenshot({ path: join(out, '15-einstellungen-pc.png') });
+  const count = (await outside_()).length;
+  await nav('Fragen');
+  await until('Verweis in die Claude-App', async () => (await outside_()).length > count);
+  assert.equal((await outside_()).at(-1), 'claude://claude.ai/new');
+  assert.equal((await quickState()).visible, false);
+  await inApp.click();
+  await main.waitForFunction(() => !document.querySelector('[aria-label="„Fragen“ in der Claude-App öffnen"]').checked);
+  step('„Fragen“ lässt sich auf die Claude-App umstellen');
+
+  // dasselbe dunkel
+  // Playwright stellt Testfenster von sich aus auf hell, deshalb je Fenster umschalten
+  await app.evaluate(({ nativeTheme }) => (nativeTheme.themeSource = 'dark'));
+  for (const page of [chat, quick]) await page.emulateMedia({ colorScheme: 'dark' });
+  await chat.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+  await unfold();
+  await chat.screenshot({ path: join(out, '30-dunkel-faecher.png'), omitBackground: true });
+  await chat.locator('.fan-way', { hasText: 'Claude Code' }).click();
+  await chat.locator('.step').nth(2).or(chat.getByText('Was soll ich am PC tun?')).first().waitFor();
+  await chat.waitForTimeout(1200);
+  await chat.screenshot({ path: join(out, '31-dunkel-claude-code.png'), omitBackground: true });
+  await chat.getByRole('button', { name: 'Neue Frage' }).click().catch(() => {});
+  await chat.getByText('Was soll ich am PC tun?').waitFor();
+  await chat.screenshot({ path: join(out, '31b-dunkel-claude-code-leer.png'), omitBackground: true });
+  await chat.locator('.panel-head [role=tab]', { hasText: 'Fragen' }).click();
+  await until('„Fragen“ dunkel', async () => (await quickState()).visible && (await quickState()).shown);
+  await quick.waitForTimeout(600);
+  await compose('Fragen', '32-dunkel-fragen.png');
+  await quick.getByRole('button', { name: /Schließen/ }).click();
+  await app.evaluate(({ nativeTheme }) => (nativeTheme.themeSource = 'system'));
+  step('Fächer, Claude Code und „Fragen“ auch dunkel');
 
   assert.deepEqual(errors, []);
   step('Keine Fehler in den Fenstern');
@@ -502,6 +766,8 @@ try {
 } finally {
   await app.close().catch(() => {});
   voiceo.close();
+  claude.closeAllConnections();
+  claude.close();
   keyed.closeAllConnections();
   keyed.close();
   site.closeAllConnections();

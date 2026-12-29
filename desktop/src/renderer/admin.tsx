@@ -247,7 +247,15 @@ function ThisPc({ state }: { state: AppState }) {
     <section className="ob-card form">
       <h3>Dieser PC</h3>
       <Toggle label="Mit Windows starten" checked={state.autostart} onChange={(v) => void app('set', { autostart: v })} />
-      <Toggle label="Figur am Bildschirmrand" hint="Strg+Alt+E öffnet den Chat auch ohne Figur." checked={state.dockVisible} onChange={(v) => void app('set', { dockVisible: v })} />
+      <Toggle label="Figur am Bildschirmrand" hint="Ohne Figur: Strg+Alt+A Eddie, Strg+Alt+C Claude Code, Strg+Alt+F Fragen." checked={state.dockVisible} onChange={(v) => void app('set', { dockVisible: v })} />
+      <div className="setting">
+        <span>
+          Claude Code auf diesem PC
+          <span className="ob-muted small block">Welches Modell deine Aufträge bearbeitet.</span>
+        </span>
+        <Select className="auto" label="Modell für Claude Code" value={state.localModel} onChange={(v) => void app('set', { localModel: v })} choices={MODELS} />
+      </div>
+      <Toggle label="„Fragen“ in der Claude-App öffnen" hint="Sonst geht claude.ai in einem eigenen kleinen Fenster auf." checked={state.quickInApp} onChange={(v) => void app('set', { quickInApp: v })} />
       <Toggle label="Eddie darf diesen PC bedienen" hint="Jede Aktion wird vorher bestätigt." checked={state.allowControl} onChange={(v) => void app('set', { allowControl: v })} />
       <Toggle label="Fernsteuerung dieses PCs" hint="Du siehst und bedienst ihn vom Handy oder einem anderen PC." checked={state.allowRemote} onChange={(v) => void app('set', { allowRemote: v })} />
       {state.mode === 'remote' && <Toggle label="Täglich eine Sicherung auf diesen PC holen" hint={state.lastBackup ? `Zuletzt ${when(state.lastBackup)}` : undefined} checked={state.backupCopy} onChange={(v) => void app('set', { backupCopy: v })} />}

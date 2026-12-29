@@ -25,9 +25,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Buddy's hold menu in Eddie's style (after Buddy's RadialMenu, Apache 2.0), in two rings: around Eddie who to talk
- * to (Eddie Assistant or the agent on this phone) and "Schließen"; choosing one of the two opens a second ring with
- * what to do (chat, speak, a part of the screen). Slide onto one and let go, or let go and tap; a tap on Eddie in the
+ * Buddy's hold menu in Eddie's style (after Buddy's RadialMenu, Apache 2.0), in two rings: around Eddie the three ways
+ * (Eddie, Claude Code, Fragen) and "Schließen"; choosing a way opens a second ring with what to do (chat, speak, a part
+ * of the screen, for Claude Code also the PC). Slide onto one and let go, or let go and tap; a tap on Eddie in the
  * middle opens the chat.
  */
 final class EddieRadialMenu {
@@ -70,7 +70,8 @@ final class EddieRadialMenu {
         }
     }
 
-    private static final int INNER = 100, OUTER = 188;
+    /** Radii of the two rings: far enough apart that neighbours and their labels never touch. */
+    private static final int INNER = 112, OUTER = 204;
 
     private final Context c;
     private final WindowManager wm;
@@ -106,7 +107,7 @@ final class EddieRadialMenu {
         size = dp(2 * OUTER + 120); // the outer ring and its labels stay inside the window
         // near the top or the bottom the whole fan moves in, so that no action is off the screen
         int height = wm.getMaximumWindowMetrics().getBounds().height();
-        cy = Math.max(dp(232), Math.min(height - dp(232), cy));
+        cy = Math.max(dp(248), Math.min(height - dp(248), cy));
         originX = cx - size / 2;
         originY = cy - size / 2;
         win = new FrameLayout(c);
@@ -258,7 +259,8 @@ final class EddieRadialMenu {
         hint.setBackground(Ui.rounded(c, EddiePrefs.avatarColor(c), 12));
         hint.measure(0, 0);
         w.addView(hint, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT));
-        float beside = onRight ? size / 2f - dp(36) - hint.getMeasuredWidth() : size / 2f + dp(36);
+        // past the half-popped actions, so it covers none of them
+        float beside = onRight ? size / 2f - dp(112) - hint.getMeasuredWidth() : size / 2f + dp(112);
         hint.setX(beside);
         hint.setY(size / 2f - hint.getMeasuredHeight() / 2f);
         hint.setAlpha(0f);
@@ -381,7 +383,7 @@ final class EddieRadialMenu {
         @Override
         protected void onDraw(Canvas canvas) {
             float cx = getWidth() / 2f, cy = getHeight() / 2f;
-            float reach = dp(parent == null ? 170 : 250);
+            float reach = dp(parent == null ? 186 : 266);
             halo.setShader(new RadialGradient(cx, cy, reach, new int[]{0xB8000000, 0x90000000, 0}, new float[]{0f, 0.65f, 1f}, Shader.TileMode.CLAMP));
             canvas.drawCircle(cx, cy, reach, halo); // keeps the labels readable on any app
             halo.setShader(new RadialGradient(cx, cy, dp(120), Theme.withAlpha(accent, 0x55), 0, Shader.TileMode.CLAMP));

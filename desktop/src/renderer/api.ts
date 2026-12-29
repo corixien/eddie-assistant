@@ -36,6 +36,7 @@ export interface AppState {
   backupCopy: boolean;
   lastBackup: number;
   localModel: string;
+  quickInApp: boolean;
   avatar: Avatar;
   dockVisible: boolean;
   hosting: { running: boolean; error: string | null };

@@ -50,7 +50,24 @@ body.dragging .liquid-shape path { cursor: grabbing; }
 .liquid-panel { position: absolute; right: 0; pointer-events: auto; visibility: hidden; opacity: 0; user-select: text; }
 .liquid.left .liquid-panel { right: auto; left: 0; }
 .panel { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.popup-head.panel-head { padding-left: 52px; min-height: 53px; }
+.popup-head.panel-head { padding-left: 52px; min-height: 53px; gap: var(--ob-1); }
+/* drei Wege und drei Knöpfe in 388 px: alles eine Nummer kompakter, auf gleicher Höhe */
+.panel-head .seg button { padding: 0 var(--ob-2); white-space: nowrap; }
+.panel-head .ob-btn[data-size="icon"] { width: var(--ob-h-sm); height: var(--ob-h-sm); }
+
+/* ---------- Fächer am Reiter: drei Wege ---------- */
+/* Symbole in einer Spalte mittig über dem Reiter, Beschriftung nach innen; die Ecken laufen mit der Form. */
+.fan { position: absolute; right: 0; display: grid; grid-template-rows: repeat(3, 48px); gap: var(--ob-1); align-content: center; padding: 0 5px; visibility: hidden; opacity: 0; translate: 6px 0; transition: opacity var(--ob-fast), translate var(--ob-fast), visibility 0s linear var(--ob-fast); }
+.liquid.left .fan { right: auto; left: 0; translate: -6px 0; }
+.liquid .fan.shown { visibility: visible; opacity: 1; translate: 0; pointer-events: auto; transition: opacity var(--ob-normal) var(--ob-ease-out) 60ms, translate var(--ob-slow) var(--ob-ease-out) 60ms; }
+.fan-way { display: flex; align-items: center; justify-content: flex-end; gap: var(--ob-2); min-width: 0; padding: 0 var(--ob-1) 0 var(--ob-3); border: 0; border-radius: 24px; background: transparent; color: var(--ob-text); font-size: var(--ob-text-sm); font-weight: var(--ob-medium); white-space: nowrap; cursor: pointer; }
+.liquid.left .fan-way { flex-direction: row-reverse; padding: 0 var(--ob-3) 0 var(--ob-1); }
+@media (hover: hover) { .fan-way:hover { background: var(--ob-bg-surface); } }
+.fan-way:active { transform: scale(0.97); }
+.fan-icon { display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 auto; border-radius: 50%; }
+.fan-icon .ico svg { width: 20px; height: 20px; }
+.fan-icon.code { background: color-mix(in srgb, var(--ob-pop-orange) 18%, transparent); color: var(--ob-pop-orange); }
+.fan-icon.ask { background: color-mix(in srgb, var(--ob-pop-blue) 18%, transparent); color: var(--ob-pop-blue); }
 .liquid-figure { position: absolute; left: 0; top: 0; width: 40px; height: 40px; will-change: transform; }
 .liquid-figure > button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
 .liquid-figure > button:active { transform: scale(0.92); }
@@ -75,6 +92,9 @@ body[data-view="approve"] { overflow: hidden; background: var(--ob-bg-canvas); }
 .banner.quiet { justify-content: flex-start; background: var(--ob-bg-surface); color: var(--ob-text-muted); }
 .local-bar { display: flex; align-items: center; gap: var(--ob-1); padding: var(--ob-1) var(--ob-2) 0; }
 .local-bar .grow { flex: 1; }
+.local-bar .ob-btn[data-size="icon"] { width: var(--ob-h-sm); height: var(--ob-h-sm); }
+.code-mark { display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--ob-r-group); background: color-mix(in srgb, var(--ob-pop-orange) 18%, transparent); color: var(--ob-pop-orange); }
+.code-mark .ico svg { width: 28px; height: 28px; }
 .local-history { position: fixed; inset: auto; margin: 0; width: min(320px, calc(100vw - 24px)); max-height: 60vh; overflow: auto; }
 .local-entry { display: flex; align-items: center; gap: 2px; }
 .local-entry .ob-menu-item { flex: 1; min-width: 0; display: flex; gap: var(--ob-2); text-align: left; }
@@ -120,10 +140,27 @@ body[data-view="approve"] { overflow: hidden; background: var(--ob-bg-canvas); }
 .approval { display: grid; gap: var(--ob-2); padding: var(--ob-3); border: 1px solid color-mix(in srgb, var(--ob-pop-orange) 45%, transparent); border-radius: var(--ob-r-card); background: var(--ob-bg-surface); animation: rise var(--ob-slow) var(--ob-ease-out); }
 .approval-head { display: flex; align-items: center; gap: var(--ob-2); color: var(--ob-pop-orange); }
 .approval-head strong { color: var(--ob-text); }
-.approval pre { max-height: 120px; overflow: auto; padding: var(--ob-2); border-radius: var(--ob-r-md); background: var(--ob-bg-frame); user-select: text; }
+.approval pre { max-height: 200px; overflow: auto; padding: var(--ob-2); border-radius: var(--ob-r-md); background: var(--ob-bg-frame); user-select: text; }
 .approval .row { justify-content: flex-end; }
 .empty { margin: auto; display: grid; justify-items: center; gap: var(--ob-2); text-align: center; max-width: 320px; padding: var(--ob-4); }
 .examples { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--ob-1-5); margin-top: var(--ob-2); }
+
+/* ---------- Claude Code: was er getan hat ---------- */
+.step { display: flex; align-items: center; gap: var(--ob-2); min-width: 0; flex: none; padding: 0 var(--ob-3); color: var(--ob-text-muted); font-size: var(--ob-text-xs); animation: rise var(--ob-slow) var(--ob-ease-out); }
+.step .ico svg { width: 14px; height: 14px; }
+.step > span:last-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; user-select: text; }
+/* Schritte hintereinander gehören zusammen */
+.step + .step { margin-top: -6px; }
+
+/* ---------- Fragen: die Kopfzeile über claude.ai ---------- */
+body[data-view="quick"] { overflow: hidden; background: var(--ob-bg-canvas); }
+.quick { display: flex; flex-direction: column; height: 100vh; }
+.quick-head { display: flex; align-items: center; gap: var(--ob-1); height: 48px; flex: 0 0 auto; padding: 0 var(--ob-2) 0 var(--ob-3); border-bottom: 1px solid var(--ob-border); }
+.quick-mark { display: grid; place-items: center; width: 28px; height: 28px; flex: 0 0 auto; border-radius: var(--ob-r-md); background: color-mix(in srgb, var(--ob-pop-blue) 18%, transparent); color: var(--ob-pop-blue); }
+.quick-title { min-width: 0; margin-left: var(--ob-1); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--ob-text-sm); }
+.quick-title.hint { color: var(--ob-pop-blue); font-weight: var(--ob-medium); }
+.quick-body { flex: 1; min-height: 0; display: grid; place-items: center; }
+.quick-body .examples { flex-direction: column; align-items: stretch; width: 240px; }
 
 /* ---------- Große App ---------- */
 body[data-view="app"] { overflow: hidden; }
@@ -417,8 +454,10 @@ body[data-view="snip"] { overflow: hidden; user-select: none; background: #000; 
 .snip-handle.sw { left: 0; top: 100%; cursor: nesw-resize; }
 .snip-handle.w { left: 0; top: 50%; cursor: ew-resize; }
 .snip-size { position: absolute; left: 0; bottom: calc(100% + 8px); padding: 2px 8px; border-radius: var(--ob-r-pill); background: var(--ob-bg-surface); color: var(--ob-text-muted); font-size: var(--ob-text-xs); white-space: nowrap; }
-.snip-panel { position: absolute; display: flex; align-items: center; gap: var(--ob-2); width: min(560px, calc(100vw - 16px)); padding: var(--ob-2); border: 1px solid var(--ob-border-strong); border-radius: 18px; background: var(--ob-bg-surface); box-shadow: 0 14px 40px #0008; cursor: default; }
+.snip-panel { position: absolute; display: flex; align-items: center; gap: var(--ob-2); width: min(640px, calc(100vw - 16px)); padding: var(--ob-2); border: 1px solid var(--ob-border-strong); border-radius: 18px; background: var(--ob-bg-surface); box-shadow: 0 14px 40px #0008; cursor: default; }
 .snip-panel .ob-input { flex: 1; min-width: 0; }
+.snip-panel .ob-btn:not([data-size="icon"]) { flex: 0 0 auto; }
+.snip-panel.slim { width: max-content; }
 
 /* ---------- Erweiterungen ---------- */
 .seg.fill { display: flex; }

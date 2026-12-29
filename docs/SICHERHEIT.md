@@ -77,6 +77,28 @@ entsprechend.
 - Die Werkzeuge erreicht das Claude-Programm nur über eine Adresse auf dem Rechner selbst, mit einem Schlüssel, der bei
   jedem Start neu ist und in keiner Datei steht.
 
+## Claude Code und Fragen
+
+Beide sind nicht Eddie: Ihre Chats gehen nicht an seinen Server und nicht in sein Gedächtnis.
+
+Claude Code am PC:
+
+- Läuft unter deinem Windows-Konto mit deiner Claude-Anmeldung, im Ordner `Eddie-Claude-Code` in deinem Benutzerordner.
+  Deine MCP-Server und Einstellungen aus Claude Code lädt es nicht, einen Browser hat es nicht.
+- Lesen, Suchen und feste Systemabfragen (zum Beispiel `Get-Volume`) gehen ohne Rückfrage. Jeder andere Befehl, jedes
+  Schreiben und jede neue Web-Adresse fragt dich vorher; Dateien, deren Name nach Schlüsseln klingt, auch beim Lesen.
+- Gesperrt sind Eddies Daten, der Signierschlüssel und die Profile von Browsern, Claude und Voiceo. Die Sperre prüft
+  genannte Pfade, sie ist keine Trennung durch ein eigenes Benutzerkonto: Lies, was du erlaubst.
+- Maus und Tastatur bekommt es erst, wenn du das für das Gespräch einschaltest; in der Zeit öffnet es keine fremden
+  Seiten.
+
+Fragen:
+
+- Am PC ein eigenes Fenster mit claude.ai im Profil deines Browsers. Es gehört nicht zu Eddies Tabs, und claude.ai wird
+  nie automatisiert: Anmelden und Abschicken tust du selbst. Erlaubst du Eddie die PC-Bedienung, sieht er wie bei jedem
+  Programm, was auf dem Bildschirm steht.
+- Am Handy öffnet Eddie nur die Claude-App und übergibt deinen Text oder Ausschnitt.
+
 ## Geräte und Netz
 
 - Koppeln geht nur mit einem Einmal-Code (10 Minuten). Der Server speichert von jedem Gerät nur die Prüfsumme des Tokens.
@@ -85,8 +107,6 @@ entsprechend.
 - Wer nicht angemeldet ist, darf nur kurze Nachrichten schicken, und nur 20 solche Verbindungen warten gleichzeitig.
 - Das Handy zieht nur auf eine verschlüsselte Adresse um, die der angemeldete Server selbst nennt, und erst, wenn er
   dort geantwortet hat. Ein Kopplungslink kann den vorhandenen Schlüssel nie an eine andere Adresse schicken.
-- „Lokal Claude“ am PC liest im Netz nur. Den PC bedient er erst, wenn du das für das Gespräch einschaltest; dann
-  fragt er vor jeder Änderung und kann in der Zeit keine fremden Seiten öffnen.
 - Befehlszeile und Bildschirm-Fernsteuerung des Servers lassen sich in den Einstellungen oder mit `allowTerminal: false`
   abschalten.
 - Den Bildschirm fernsteuern können nur gekoppelte Geräte, Claude selbst hat dafür kein Werkzeug. Ein PC macht nur mit,

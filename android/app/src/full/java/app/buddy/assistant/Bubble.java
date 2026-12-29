@@ -327,7 +327,7 @@ final class Bubble extends Cards implements ChatHub.Listener {
         titles.setPaddingRelative(dp(4), dp(2), dp(4), dp(2));
         titles.setOnClickListener(v -> toggleSessionList());
         header = new TextView(svc);
-        header.setText("Lokal Claude");
+        header.setText("Claude Code");
         header.setTextColor(Ui.TEXT);
         header.setTypeface(Ui.sans(svc, 600));
         header.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);

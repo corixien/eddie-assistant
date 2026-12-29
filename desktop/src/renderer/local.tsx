@@ -1,4 +1,4 @@
-/** „Lokal Claude“: die schnelle Frage zwischendurch, auf diesem PC und ohne Eddies Gedächtnis. */
+/** „Claude Code“ auf diesem PC: prüfen und einstellen, ohne Eddies Gedächtnis. Dazu der Umschalter zwischen den drei Wegen. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { app, errorText, useApprovals, useEvent, when } from './api.ts';
 import { Approvals, Composer, Empty, Icon, IconButton, Messages } from './ui.tsx';
@@ -6,12 +6,25 @@ import type { LocalView } from '../main/local-claude.ts';
 
 export type Who = 'eddie' | 'local';
 
+const CHANGED = 'eddie:who';
+const chosen = (): Who => (localStorage.getItem('chat.who') === 'local' ? 'local' : 'eddie');
+
 /** Wer antwortet: die Wahl bleibt, im Dock wie in der großen App. */
 export function useWho(): [Who, (who: Who) => void] {
-  const [who, set] = useState<Who>(() => (localStorage.getItem('chat.who') === 'local' ? 'local' : 'eddie'));
+  const [who, set] = useState<Who>(chosen);
+  useEffect(() => {
+    // gewechselt wird an mehreren Stellen: im selben Fenster (Reiter, Kurzbefehl) und im anderen (große App)
+    const sync = () => set(chosen());
+    addEventListener(CHANGED, sync);
+    addEventListener('storage', sync);
+    return () => {
+      removeEventListener(CHANGED, sync);
+      removeEventListener('storage', sync);
+    };
+  }, []);
   const choose = useCallback((next: Who) => {
     localStorage.setItem('chat.who', next);
-    set(next);
+    dispatchEvent(new Event(CHANGED));
   }, []);
   return [who, choose];
 }
@@ -23,7 +36,10 @@ export function WhoSwitch({ who, onChange }: { who: Who; onChange(who: Who): voi
         Eddie
       </button>
       <button role="tab" aria-selected={who === 'local'} onClick={() => onChange('local')}>
-        Lokal Claude
+        Claude Code
+      </button>
+      <button role="tab" aria-selected={false} title="claude.ai in einem eigenen Fenster (Strg+Alt+F)" onClick={() => void app('quick.show')}>
+        Fragen
       </button>
     </div>
   );
@@ -114,19 +130,23 @@ export function LocalChat() {
         streaming={view?.streaming ?? ''}
         activity={view?.activity ?? null}
         busy={!!view?.busy}
+        thinking={<Icon name="terminal" />}
         empty={
-          view?.pc ? (
-            <Empty title="Was soll ich am PC tun?">Claude bedient Maus und Tastatur und fragt vor jeder Änderung.</Empty>
-          ) : (
-            <Empty title="Kurze Frage?" examples={['Was kostet das Deutschlandticket?', 'Wie spät ist es in Tokio?']} onExample={(t) => void send(t)}>
-              Ohne Gedächtnis und ohne Vorgeschichte.
-            </Empty>
-          )
+          <Empty
+            mark={
+              <span className="code-mark">
+                <Icon name="terminal" />
+              </span>
+            }
+            title="Was soll ich am PC tun?"
+            examples={['Wie voll sind meine Laufwerke?', 'Was startet mit Windows?']} onExample={(t) => void send(t)}>
+            {view?.pc ? 'Maus und Tastatur sind an. Claude Code fragt vor jeder Aktion.' : 'Claude Code sieht nach und fragt, bevor sich etwas ändert.'}
+          </Empty>
         }
       />
       <Approvals list={approvals.filter((a) => a.local)} />
       {note && <p className="note">{note}</p>}
-      <Composer busy={!!view?.busy} placeholder={view?.pc ? 'Auftrag für diesen PC' : 'Schnelle Frage'} autoFocus claude onStop={() => void app('local.stop')} onSend={send} />
+      <Composer busy={!!view?.busy} placeholder="Auftrag für diesen PC" autoFocus claude onStop={() => void app('local.stop')} onSend={send} />
     </>
   );
 }

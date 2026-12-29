@@ -65,12 +65,22 @@ export function Rich({ text }: { text: string }) {
   );
 }
 
-export function Messages({ messages, streaming, activity, busy, empty }: { messages: ChatMessage[]; streaming: string; activity: string | null; busy: boolean; empty: ReactNode }) {
+/** Was in der Liste stehen kann; „step“ ist ein Werkzeugaufruf von Claude Code. */
+export type Shown = Omit<ChatMessage, 'role'> & { role: ChatMessage['role'] | 'step' };
+
+export function Messages({ messages, streaming, activity, busy, empty, thinking }: { messages: Shown[]; streaming: string; activity: string | null; busy: boolean; empty: ReactNode; thinking?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   useLayoutEffect(() => {
     if (stick.current && box.current) box.current.scrollTop = box.current.scrollHeight;
   }, [messages, streaming, activity, busy]);
+  // erscheint darunter eine Rückfrage, wird die Liste kürzer: das Ende bleibt trotzdem sichtbar
+  useEffect(() => {
+    const el = box.current!;
+    const watch = new ResizeObserver(() => stick.current && (el.scrollTop = el.scrollHeight));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
   return (
     <div
       className="messages"
@@ -82,7 +92,12 @@ export function Messages({ messages, streaming, activity, busy, empty }: { messa
       aria-live="polite"
     >
       {!messages.length && !busy && empty}
-      {messages.map((m) => (
+      {messages.map((m) => m.role === 'step' ? (
+        <div key={m.id} className="step" title={m.text}>
+          <Icon name={m.kind ?? 'dots'} />
+          <span>{m.text}</span>
+        </div>
+      ) : (
         <div key={m.id} className={`msg from-${m.role}`}>
           {m.kind && m.kind !== 'voice' && <span className="tag">{{ briefing: 'Briefing', call: 'Anruf', reminder: 'Erinnerung', check: 'Geprüft', limit: 'Limit', error: 'Fehler', share: 'Geteilt', screen: 'Bildschirm' }[m.kind] ?? m.kind}</span>}
           <div className="bubble">
@@ -102,7 +117,7 @@ export function Messages({ messages, streaming, activity, busy, empty }: { messa
             </div>
           )}
           <span className="activity">
-            <Eddie size={18} mood="thinking" />
+            {thinking ?? <Eddie size={18} mood="thinking" />}
             <span className="ob-shimmer">{activity ?? 'denkt nach'}</span>
           </span>
         </div>
@@ -407,10 +422,10 @@ export function Approvals({ list }: { list: PendingApproval[] }) {
   );
 }
 
-export function Empty({ title, children, examples, onExample }: { title: string; children?: ReactNode; examples?: string[]; onExample?(text: string): void }) {
+export function Empty({ title, children, examples, onExample, mark }: { title: string; children?: ReactNode; examples?: string[]; onExample?(text: string): void; mark?: ReactNode }) {
   return (
     <div className="empty">
-      <Eddie size={56} />
+      {mark ?? <Eddie size={56} />}
       <h3>{title}</h3>
       {children && <p className="ob-muted">{children}</p>}
       {examples && (

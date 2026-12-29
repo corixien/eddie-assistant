@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="eddie_local" translatable="false">Lokal Claude</string>
+    <string name="eddie_local" translatable="false">Claude Code</string>
+    <string name="eddie_ask" translatable="false">Fragen</string>
     <string name="eddie_share" translatable="false">An Eddie senden</string>
     <string name="mode_school" translatable="false">Eddie: Schule</string>
     <string name="mode_night" translatable="false">Eddie: Nacht</string>

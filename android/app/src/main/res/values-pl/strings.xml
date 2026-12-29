@@ -14,7 +14,7 @@
     <string name="onboarding_stuck">Coś nie działa?</string>
 
     <!-- Guide, welcome screen. -->
-    <string name="onboarding_welcome_title">Lokal Claude</string>
+    <string name="onboarding_welcome_title">Claude Code</string>
     <string name="onboarding_welcome_text">Dymek czatu, który może obsługiwać telefon za ciebie.</string>
     <string name="onboarding_welcome_ask_title">Proś zwykłymi słowami</string>
     <string name="onboarding_welcome_ask_text">„Odpisz Kasi, że się spóźnię”, „dodaj mleko do koszyka”.</string>
@@ -1350,7 +1350,7 @@
     <string name="hub_tool_cancel_scheduled">Anuluje zaplanowaną wiadomość</string>
     <string name="later_title">Wiadomość agenta na %1$s</string>
     <string name="later_cancel">Anuluj wiadomość</string>
-    <string name="share_label">Lokal Claude</string>
+    <string name="share_label">Claude Code</string>
     <string name="share_title">Udostępnij Eddie</string>
     <string name="share_new_chat">Nowy czat z %1$s</string>
     <string name="usage_five">5 godz. %1$d%% · reset %2$s</string>

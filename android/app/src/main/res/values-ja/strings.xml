@@ -14,7 +14,7 @@
     <string name="onboarding_stuck">お困りですか？</string>
 
     <!-- Guide, welcome screen. -->
-    <string name="onboarding_welcome_title">Lokal Claude</string>
+    <string name="onboarding_welcome_title">Claude Code</string>
     <string name="onboarding_welcome_text">あなたの代わりにスマートフォンを操作できるチャットバブルです。</string>
     <string name="onboarding_welcome_ask_title">いつもの言葉で頼めます</string>
     <string name="onboarding_welcome_ask_text">「佐藤さんに遅れるって返信して」「カートに牛乳を入れて」など。</string>
@@ -1314,7 +1314,7 @@
     <string name="hub_tool_cancel_scheduled">予約メッセージを取り消し中</string>
     <string name="later_title">%1$s のエージェントのメッセージ</string>
     <string name="later_cancel">メッセージを取り消す</string>
-    <string name="share_label">Lokal Claude</string>
+    <string name="share_label">Claude Code</string>
     <string name="share_title">Eddie と共有</string>
     <string name="share_new_chat">%1$s で新しいチャット</string>
     <string name="usage_five">5時間 %1$d%% · %2$s にリセット</string>

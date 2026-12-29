@@ -5,8 +5,9 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { app, useApprovals, useAppState, useEvent } from './api.ts';
+import { useWho, type Who } from './local.tsx';
 import { ChatPanel } from './popups.tsx';
-import { Eddie, type Mood } from './ui.tsx';
+import { Eddie, Icon, type Mood } from './ui.tsx';
 
 const TAB_DEPTH = 58;
 /** So hoch wie tief: um Eddie bleibt an allen Seiten gleich viel Platz. */
@@ -16,6 +17,12 @@ const INSET = 26;
 const DROP = TAB_HEIGHT / 2;
 /** Ab diesem Abstand zur Kante greift er nach ihr. */
 const REACH = 70;
+/** Ruht die Maus auf dem Reiter, wächst er zu den drei Wegen: so tief und so hoch. */
+const FAN_DEPTH = 150;
+/** so hoch, dass die Symbole oben, unten und zur Kante gleich viel Abstand haben (9 px) */
+const FAN_HEIGHT = 162;
+const FAN_WAIT = 300;
+const FAN_LEAVE = 220;
 
 export type Edge = 'left' | 'right';
 interface Layout {
@@ -119,6 +126,9 @@ export function Dock() {
   const [busy, setBusy] = useState(false);
   const [working, setWorking] = useState(false);
   const [unread, setUnread] = useState(false);
+  const [fan, setFan] = useState(false);
+  const [who, setWho] = useWho();
+  const planned = useRef<{ fan: boolean; timer: ReturnType<typeof setTimeout> } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const path = useRef<SVGPathElement>(null);
@@ -132,14 +142,50 @@ export function Dock() {
   const ignored = useRef<boolean | null>(null);
   const hover = useRef(false);
   const frame = useRef(0);
-  const target = useRef({ open: false, layout });
-  target.current = { open, layout };
+  const target = useRef({ open: false, fan: false, layout });
+  target.current = { open, fan: fan && !open, layout };
+
+  /** Auf- und zugehen des Fächers, mit etwas Geduld in beide Richtungen. */
+  const plan = (want: boolean) => {
+    if (planned.current?.fan === want) return;
+    clearTimeout(planned.current?.timer);
+    planned.current = null;
+    if (target.current.fan === want) return;
+    const wait = setTimeout(
+      () => {
+        planned.current = null;
+        if (want && (press.current || float.current || target.current.open)) return;
+        setFan(want);
+      },
+      want ? FAN_WAIT : FAN_LEAVE,
+    );
+    planned.current = { fan: want, timer: wait };
+  };
+  const fold = () => {
+    clearTimeout(planned.current?.timer);
+    planned.current = null;
+    target.current.fan = false;
+    setFan(false);
+  };
+  const choose = (way: Who | 'quick') => {
+    fold();
+    if (way === 'quick') return void app('quick.show');
+    setWho(way);
+    void app('chat.open');
+  };
 
   useEffect(() => void app<Layout>('dock.layout').then(setLayout), []);
   useEvent('dock', setLayout);
   useEvent('dock.open', (d) => {
     setOpen(d.open);
+    fold();
     if (d.open) setUnread(false);
+  });
+  // Kurzbefehl oder Menü: nochmal derselbe Weg schließt wieder
+  useEvent('way', (d: { who: Who; toggle: boolean }) => {
+    if (d.toggle && target.current.open && who === d.who) return void app('chat.close');
+    setWho(d.who);
+    void app('chat.open');
   });
   useEvent('chat.busy', (d) => setBusy(d.busy));
   useEvent('chat.message', (m) => m.role !== 'user' && !target.current.open && setUnread(true));
@@ -150,7 +196,11 @@ export function Dock() {
   });
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && target.current.open && void app('chat.close');
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (target.current.open) void app('chat.close');
+      else fold();
+    };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   }, []);
@@ -175,14 +225,15 @@ export function Dock() {
     const s = springs.current;
     const width = window.innerWidth;
     const full = width - INSET * 2;
-    const p = clamp((s.depth.x - TAB_DEPTH) / (full - TAB_DEPTH), 0, 1);
-    const bulge = clamp(s.depth.v * 0.04, -40, 40) + (hover.current && !open ? 3 : 0);
+    // wie weit der Chat offen ist; Reiter und Fächer zählen noch als zu
+    const p = clamp((s.depth.x - FAN_DEPTH) / (full - FAN_DEPTH), 0, 1);
+    const bulge = clamp(s.depth.v * 0.04, -40, 40) + (hover.current && !open && !target.current.fan ? 3 : 0);
     const d = shape(layout.edge, width, s.depth.x, s.top.x, s.bottom.x, bulge);
     current.current = d;
     path.current?.setAttribute('d', d);
     if (clip.current) clip.current.style.clipPath = `path("${d}")`;
     if (panel.current) {
-      const shown = clamp((p - 0.45) / 0.5, 0, 1);
+      const shown = clamp((p - 0.3) / 0.65, 0, 1);
       panel.current.style.opacity = String(shown);
       panel.current.style.visibility = shown > 0 ? 'visible' : 'hidden';
       panel.current.style.transform = `translateX(${(layout.edge === 'right' ? 1 : -1) * (1 - shown) * 28}px)`;
@@ -204,22 +255,23 @@ export function Dock() {
     cancelAnimationFrame(frame.current);
     let last = performance.now();
     const tick = (now: number) => {
-      const { layout, open } = target.current;
+      const { layout, open, fan } = target.current;
       const s = springs.current;
       const full = window.innerWidth - INSET * 2;
+      const half = (fan ? FAN_HEIGHT : TAB_HEIGHT) / 2;
       const goal = open
         ? { depth: full, top: INSET, bottom: window.innerHeight - INSET }
-        : { depth: TAB_DEPTH, top: layout.tab - TAB_HEIGHT / 2, bottom: layout.tab + TAB_HEIGHT / 2 };
+        : { depth: fan ? FAN_DEPTH : TAB_DEPTH, top: layout.tab - half, bottom: layout.tab + half };
       const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
       let rest = Math.min(now - last, 48) / 1000;
       last = now;
       while (rest > 0) {
         const dt = Math.min(rest, 1 / 240);
         rest -= dt;
-        // auf: weich mit einem Hauch Überschwingen, die Höhe folgt der Tiefe; zu: schnell und ohne
-        step(s.depth, goal.depth, open ? 150 : 260, open ? 19 : 32, dt);
-        step(s.top, goal.top, open ? 90 : 220, open ? 16 : 30, dt);
-        step(s.bottom, goal.bottom, open ? 90 : 220, open ? 16 : 30, dt);
+        // auf: weich mit einem Hauch Überschwingen, die Höhe folgt der Tiefe; Fächer: flink; zu: schnell und ohne
+        step(s.depth, goal.depth, open ? 150 : fan ? 320 : 260, open ? 19 : fan ? 28 : 32, dt);
+        step(s.top, goal.top, open ? 90 : fan ? 320 : 220, open ? 16 : fan ? 28 : 30, dt);
+        step(s.bottom, goal.bottom, open ? 90 : fan ? 320 : 220, open ? 16 : fan ? 28 : 30, dt);
       }
       let moving = false;
       for (const key of ['depth', 'top', 'bottom'] as const) {
@@ -294,7 +346,7 @@ export function Dock() {
   const land = async () => {
     const next = await app<Layout>('dock.landed');
     float.current = null;
-    target.current = { open: false, layout: next };
+    target.current = { open: false, fan: false, layout: next };
     springs.current = { depth: { x: TAB_DEPTH, v: 0 }, top: { x: next.tab - TAB_HEIGHT / 2, v: 0 }, bottom: { x: next.tab + TAB_HEIGHT / 2, v: 0 } };
     setLayout(next);
     await painted();
@@ -307,7 +359,7 @@ export function Dock() {
     paint();
     animate();
     return () => cancelAnimationFrame(frame.current);
-  }, [open, layout]);
+  }, [open, fan, layout]);
 
   /* ---------- Klicks durchlassen, wo nichts von Eddie ist ---------- */
 
@@ -323,6 +375,7 @@ export function Dock() {
       const hit = (d: string) => !!d && context.isPointInPath(new Path2D(d), e.clientX, e.clientY);
       const inside = !!press.current || hit(current.current);
       pass(!inside);
+      if (!press.current && !float.current && !target.current.open) plan(inside);
       if (hover.current !== inside) {
         hover.current = inside;
         document.body.classList.toggle('over', inside);
@@ -331,6 +384,7 @@ export function Dock() {
     };
     const leave = () => {
       if (press.current) return;
+      plan(false);
       hover.current = false;
       document.body.classList.remove('over');
       pass(true);
@@ -355,6 +409,7 @@ export function Dock() {
         if (target.current.open || float.current || Math.hypot(e.clientX - p.x, e.clientY - p.y) <= 5) return;
         p.dragging = true;
         document.body.classList.add('dragging');
+        fold();
         p.started = liftOff({ x: e.clientX, y: e.clientY });
       } else if (float.current?.phase === 'drag') {
         float.current.cursor = { x: e.clientX, y: e.clientY };
@@ -365,7 +420,8 @@ export function Dock() {
       press.current = null;
       document.body.classList.remove('dragging');
       if (!p) return;
-      if (!p.dragging) return void (e.type === 'pointerup' && app('chat.toggle'));
+      // mit offenem Fächer steht „Eddie“ unter der Maus, sonst geht der zuletzt benutzte Weg auf
+      if (!p.dragging) return void (e.type === 'pointerup' && (target.current.fan ? choose('eddie') : void app('chat.toggle')));
       const released = { x: e.clientX, y: e.clientY, width: window.innerWidth };
       await p.started;
       const f = float.current;
@@ -409,13 +465,31 @@ export function Dock() {
         <div className="liquid-panel" ref={panel} style={{ top: INSET, bottom: INSET, width: `calc(100% - ${INSET * 2}px)` }}>
           <ChatPanel />
         </div>
+        <div className={`fan ${fan && !open ? 'shown' : ''}`} style={{ top: layout.tab - FAN_HEIGHT / 2, height: FAN_HEIGHT, width: FAN_DEPTH }} role="menu" aria-label="Womit?">
+          <button type="button" role="menuitem" className="fan-way" title="Strg+Alt+C" onClick={() => choose('local')}>
+            <span>Claude Code</span>
+            <i className="fan-icon code">
+              <Icon name="terminal" />
+            </i>
+          </button>
+          <button type="button" role="menuitem" className="fan-way" title="Strg+Alt+A" onClick={() => choose('eddie')}>
+            <span>Eddie</span>
+            <i className="fan-icon" />
+          </button>
+          <button type="button" role="menuitem" className="fan-way" title="Strg+Alt+F" onClick={() => choose('quick')}>
+            <span>Fragen</span>
+            <i className="fan-icon ask">
+              <Icon name="ask" />
+            </i>
+          </button>
+        </div>
       </div>
       <div className="liquid-figure" ref={figure}>
         <button
           aria-label={open ? 'Chat schließen' : count ? `Eddie, ${count} Rückfragen` : 'Eddie öffnen'}
           {...tab}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') (e.preventDefault(), void app('chat.toggle'));
+            if (e.key === 'Enter' || e.key === ' ') (e.preventDefault(), target.current.fan ? choose('eddie') : void app('chat.toggle'));
           }}
         >
           <Eddie size={40} mood={mood} />

@@ -20,7 +20,7 @@
     <string name="onboarding_stuck">Besoin d\'aide ?</string>
 
     <!-- Guide, welcome screen. -->
-    <string name="onboarding_welcome_title">Lokal Claude</string>
+    <string name="onboarding_welcome_title">Claude Code</string>
     <string name="onboarding_welcome_text">Une bulle de discussion qui peut utiliser votre téléphone à votre place.</string>
     <string name="onboarding_welcome_ask_title">Demandez avec vos mots</string>
     <!-- Two example requests a user could type. Translate them naturally and use your language's quotation marks. -->
@@ -1673,7 +1673,7 @@
     <string name="hub_tool_cancel_scheduled">Annulation d’un message programmé</string>
     <string name="later_title">Message de l’agent pour %1$s</string>
     <string name="later_cancel">Annuler le message</string>
-    <string name="share_label">Lokal Claude</string>
+    <string name="share_label">Claude Code</string>
     <string name="share_title">Partager avec Eddie</string>
     <string name="share_new_chat">Nouvelle discussion avec %1$s</string>
     <string name="usage_five">5 h %1$d %% · réinit. %2$s</string>

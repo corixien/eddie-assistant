@@ -33,7 +33,8 @@ import java.util.List;
  * dragging the corners, add a line, and send it or only attach it to the chat.
  */
 public final class EddieCropActivity extends Activity {
-    private static final String VIA = "via", TEXT = "text", LOCAL = "local", SOURCE = "crop-source.jpg";
+    private static final String VIA = "via", TEXT = "text", TO = "to", SOURCE = "crop-source.jpg";
+    private static final int EDDIE = 0, LOCAL = 1, ASK = 2;
 
     private Crop crop;
     private EditText input;
@@ -43,14 +44,15 @@ public final class EddieCropActivity extends Activity {
         open(c, picture, via, text, EddieChatActivity.class);
     }
 
-    /** {@code chat}: the chat the picture goes to, Eddie's or the one on this phone. */
+    /** {@code chat}: where the picture goes: Eddie's chat, Claude Code on this phone or {@link EddieAskActivity}. */
     static void open(Context c, Bitmap picture, String via, String text, Class<?> chat) throws IOException {
         try (FileOutputStream out = new FileOutputStream(new File(c.getCacheDir(), SOURCE))) {
             picture.compress(Bitmap.CompressFormat.JPEG, 92, out);
         }
         c.startActivity(new Intent(c, EddieCropActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                .putExtra(VIA, via).putExtra(TEXT, text).putExtra(LOCAL, chat == EddieLocalActivity.class));
+                .putExtra(VIA, via).putExtra(TEXT, text)
+                .putExtra(TO, chat == EddieLocalActivity.class ? LOCAL : chat == EddieAskActivity.class ? ASK : EDDIE));
     }
 
     @Override
@@ -65,12 +67,12 @@ public final class EddieCropActivity extends Activity {
         LinearLayout root = EddieViews.screen(this);
 
         LinearLayout head = Ui.row(this);
-        head.setPadding(Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
+        head.setPadding(Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4)); // right edge as the field below
         ImageButton close = Ui.iconButton(this, R.drawable.ms_close, "Abbrechen");
         close.setOnClickListener(v -> finish());
         head.addView(close);
         head.addView(Ui.title(this, "Ausschnitt", 17), Ui.weight1());
-        Button all = Ui.button(this, "Alles", false);
+        Button all = EddieViews.pill(this, "Alles", false, 40);
         all.setOnClickListener(v -> crop.all());
         head.addView(all);
         root.addView(head, Ui.full());
@@ -79,13 +81,15 @@ public final class EddieCropActivity extends Activity {
         root.addView(crop, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
         input = new EditText(this);
-        input.setHint("Frag Eddie etwas dazu …");
+        boolean asking = getIntent().getIntExtra(TO, EDDIE) == ASK;
+        input.setHint(asking ? "Deine Frage dazu …" : getIntent().getIntExtra(TO, EDDIE) == LOCAL ? "Was soll damit passieren?" : "Frag Eddie etwas dazu …");
         input.setTextColor(Ui.TEXT);
         input.setHintTextColor(Ui.MUTED);
         input.setTextSize(16);
         input.setMaxLines(3);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        input.setBackground(Ui.outlined(this, Ui.CARD, 22, Ui.OUTLINE, 1));
+        input.setBackground(Ui.outlined(this, Ui.CARD, 24, Ui.OUTLINE, 1));
+        input.setMinHeight(Ui.dp(this, 48));
         input.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
         String text = getIntent().getStringExtra(TEXT);
         if (text != null) input.setText(text);
@@ -93,15 +97,22 @@ public final class EddieCropActivity extends Activity {
 
         LinearLayout buttons = Ui.row(this);
         buttons.setGravity(Gravity.END);
-        Button attach = Ui.button(this, "An den Chat", false);
-        attach.setOnClickListener(v -> done(false));
-        buttons.addView(attach);
-        Button send = Ui.button(this, "Senden", true);
-        send.setOnClickListener(v -> done(true));
         LinearLayout.LayoutParams gap = Ui.wrap();
-        gap.setMarginStart(Ui.dp(this, 8));
-        buttons.addView(send, gap);
-        root.addView(buttons, EddieViews.margins(this, Ui.full(), 12, 8, 12, 10));
+        if (asking) {
+            // it goes to the Claude app and nowhere else
+            Button send = EddieViews.pill(this, "In Claude öffnen", true, 48);
+            send.setOnClickListener(v -> done(false));
+            buttons.addView(send, gap);
+        } else {
+            Button attach = EddieViews.pill(this, "An den Chat", false, 48);
+            attach.setOnClickListener(v -> done(false));
+            buttons.addView(attach);
+            Button send = EddieViews.pill(this, "Senden", true, 48);
+            send.setOnClickListener(v -> done(true));
+            gap.setMarginStart(Ui.dp(this, 8));
+            buttons.addView(send, gap);
+        }
+        root.addView(buttons, EddieViews.margins(this, Ui.full(), 12, 8, 12, 12));
         setContentView(root);
     }
 
@@ -112,11 +123,20 @@ public final class EddieCropActivity extends Activity {
             Toast.makeText(this, "Das Bild lässt sich nicht speichern", Toast.LENGTH_LONG).show();
             return;
         }
+        int to = getIntent().getIntExtra(TO, EDDIE);
+        if (to == ASK) {
+            try {
+                if (EddieClaude.picture(this, jpeg.toByteArray(), input.getText().toString())) finish();
+            } catch (IOException e) {
+                Toast.makeText(this, "Das Bild lässt sich nicht speichern", Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
+        Class<?> chat = to == LOCAL ? EddieLocalActivity.class : EddieChatActivity.class;
         // handed over inside the app, not as intent extras: no other app can have Eddie send something
-        EddieComposer.handOver(getIntent().getBooleanExtra(LOCAL, false) ? EddieLocalActivity.class : EddieChatActivity.class,
-                Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP),
+        EddieComposer.handOver(chat, Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP),
                 input.getText().toString().trim(), getIntent().getStringExtra(VIA), send);
-        startActivity(new Intent(this, getIntent().getBooleanExtra(LOCAL, false) ? EddieLocalActivity.class : EddieChatActivity.class)
+        startActivity(new Intent(this, chat)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
         finish();
     }

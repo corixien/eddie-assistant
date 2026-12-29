@@ -18,6 +18,10 @@ export interface DesktopSettings {
   backupCopy: boolean;
   lastBackup: number;
   localModel: string;
+  /** „Fragen“ in der Claude-App statt im eigenen Fenster öffnen */
+  quickInApp: boolean;
+  /** wo das Fenster „Fragen“ zuletzt stand */
+  quickBounds: { x: number; y: number; width: number; height: number } | null;
   /** zuletzt vom Server gemeldet, damit die Figur sofort richtig aussieht */
   avatar: Avatar;
 }
@@ -41,6 +45,8 @@ const DEFAULTS: DesktopSettings = {
   backupCopy: true,
   lastBackup: 0,
   localModel: 'claude-haiku-5-5',
+  quickInApp: false,
+  quickBounds: null,
   avatar: DEFAULT_AVATAR,
 };
 

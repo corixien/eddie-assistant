@@ -258,14 +258,7 @@ final class EddieComposer {
     }
 
     private void askClaude() {
-        android.content.Intent share = new android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(android.content.Intent.EXTRA_TEXT, text().trim()).setPackage("com.anthropic.claude");
-        try {
-            activity.startActivity(share);
-            setText("");
-        } catch (android.content.ActivityNotFoundException e) {
-            toast("Die Claude-App ist nicht installiert");
-        }
+        if (EddieClaude.ask(activity, text())) setText("");
     }
 
     private void send() {

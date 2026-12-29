@@ -136,6 +136,11 @@ export class BrowserHost implements BridgeHost<Tab> {
 
   /* ---------- Sitzung: Kennung, Rechte, Downloads ---------- */
 
+  /** Dein Browserprofil, auch für „Fragen“: angemeldet bleibt angemeldet. */
+  profile(): Session {
+    return this.#profile('user');
+  }
+
   #profile(owner: 'user' | 'eddie' = 'user'): Session {
     const partition = partitionOf(owner);
     const known = this.#sessions.get(partition);

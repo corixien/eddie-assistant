@@ -14,7 +14,7 @@
     <string name="onboarding_stuck">कहीं अटक गए?</string>
 
     <!-- Guide, welcome screen. -->
-    <string name="onboarding_welcome_title">Lokal Claude</string>
+    <string name="onboarding_welcome_title">Claude Code</string>
     <string name="onboarding_welcome_text">एक चैट बबल, जो आपके लिए आपका फ़ोन चला सकता है.</string>
     <string name="onboarding_welcome_ask_title">आसान शब्दों में कहें</string>
     <string name="onboarding_welcome_ask_text">“राहुल को जवाब दें कि मुझे देर हो जाएगी”, “मेरी बास्केट में दूध जोड़ें”.</string>
@@ -1321,7 +1321,7 @@
     <string name="hub_tool_cancel_scheduled">शेड्यूल किया गया संदेश रद्द कर रहा है</string>
     <string name="later_title">%1$s के लिए एजेंट का संदेश</string>
     <string name="later_cancel">संदेश रद्द करें</string>
-    <string name="share_label">Lokal Claude</string>
+    <string name="share_label">Claude Code</string>
     <string name="share_title">Eddie के साथ शेयर करें</string>
     <string name="share_new_chat">%1$s के साथ नई चैट</string>
     <string name="usage_five">5 घंटे %1$d%% · रीसेट %2$s</string>

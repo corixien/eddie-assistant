@@ -20,7 +20,7 @@
     <string name="onboarding_stuck">Не виходить?</string>
 
     <!-- Guide, welcome screen. -->
-    <string name="onboarding_welcome_title">Lokal Claude</string>
+    <string name="onboarding_welcome_title">Claude Code</string>
     <string name="onboarding_welcome_text">Бульбашка чату, яка вміє користуватися телефоном за вас.</string>
     <string name="onboarding_welcome_ask_title">Просіть звичайними словами</string>
     <!-- Two example requests a user could type. Translate them naturally and use your language's quotation marks. -->
@@ -1698,7 +1698,7 @@
     <string name="hub_tool_cancel_scheduled">Скасовує заплановане повідомлення</string>
     <string name="later_title">Повідомлення агента на %1$s</string>
     <string name="later_cancel">Скасувати повідомлення</string>
-    <string name="share_label">Lokal Claude</string>
+    <string name="share_label">Claude Code</string>
     <string name="share_title">Поділитися з Eddie</string>
     <string name="share_new_chat">Новий чат з %1$s</string>
     <string name="usage_five">5 годин %1$d%% · скидання %2$s</string>

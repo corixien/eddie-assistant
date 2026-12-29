@@ -1,10 +1,10 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { hostname } from 'node:os';
+import { homedir, hostname } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { app, BrowserWindow, desktopCapturer, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, Notification, powerMonitor, safeStorage, screen, session, shell, Tray, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, clipboard, ClipboardItem, desktopCapturer, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, Notification, powerMonitor, safeStorage, screen, session, shell, Tray, type IpcMainInvokeEvent, type Rectangle } from 'electron';
 import { normalizeAvatar } from '../../../shared/avatar.ts';
 import { Connection, normalizeUrl, pairDevice, parsePairLink, type ConnectionState } from './connection.ts';
 import { bitmapAvatar } from './icon.ts';
@@ -14,6 +14,8 @@ import { maxWidth, screenInput, waitTime, type ScreenInput } from '../../../shar
 import { claudeExecutable, home, ServerHost, serverSettings } from './server-host.ts';
 import { Store, type DesktopSettings } from './store.ts';
 import { createVoiceo } from './voiceo.ts';
+import { Quick } from './quick.ts';
+import { appLink, CLAUDE, newChat } from './quick-urls.ts';
 import { catchReturn } from './signin.ts';
 import { urlFromArgs } from './web/data.ts';
 import { BrowserHost } from './web/host.ts';
@@ -47,10 +49,11 @@ let dictating = false;
 let quitting = false;
 let local: import('./local-claude.ts').LocalClaude | null = null;
 let web: BrowserHost;
+let quick: Quick;
 const localApprovals = new Map<string, { title: string; detail: string; resolve: (ok: boolean) => void }>();
 let serverApprovals: { id: string; title: string; detail: string; canRemember: boolean }[] = [];
 
-const windows = () => [dock, main, approve].filter((w): w is BrowserWindow => !!w && !w.isDestroyed());
+const windows = () => [dock, main, approve, quick?.window].filter((w): w is BrowserWindow => !!w && !w.isDestroyed());
 const send = (name: string, data?: unknown) => {
   for (const w of windows()) w.webContents.send('eddie:event', name, data);
 };
@@ -69,6 +72,7 @@ function publicState() {
     backupCopy: s.backupCopy,
     lastBackup: s.lastBackup,
     localModel: s.localModel,
+    quickInApp: s.quickInApp,
     avatar: s.avatar,
     dockVisible: s.dock.visible,
     hosting: { running: host.running, error: host.error },
@@ -184,15 +188,18 @@ let snip: BrowserWindow | null = null;
 let snipShot = '';
 /** Wohin das Bild soll, und was dafür gerade ausgeblendet ist. */
 let snipToMain = false;
+/** aus „Fragen“ heraus gestartet: dann geht das Bild nur dorthin */
+let snipFromQuick = false;
 let snipHidden: BrowserWindow[] = [];
 let attachments: string[] = [];
 
 async function startSnip(): Promise<void> {
   if (snip) return snip.focus();
   snipToMain = !!main && !main.isDestroyed() && main.isFocused();
+  snipFromQuick = !!quick.window?.isFocused();
   const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
   // Eddie selbst soll nicht im Bild stehen
-  snipHidden = [main, dock, approve].filter((w): w is BrowserWindow => !!w && !w.isDestroyed() && w.isVisible());
+  snipHidden = windows().filter((w) => w.isVisible());
   for (const w of snipHidden) w.hide();
   const restore = () => {
     for (const w of snipHidden) if (!w.isDestroyed()) w.showInactive();
@@ -229,6 +236,7 @@ function finishSnip(p: Record<string, unknown>): void {
   const text = typeof p.text === 'string' ? p.text.slice(0, 4000) : '';
   snip?.close();
   if (!data) return;
+  if (p.quick) return void snipToQuick(data).catch((error: Error) => notify('Bildschirmfoto', error.message));
   if (p.send) {
     if (!connection) return notify('Bildschirmfoto', 'Eddie ist nicht verbunden.');
     // nicht auf die Antwort warten: der Chat soll sie beim Entstehen zeigen
@@ -302,7 +310,7 @@ function disconnect(): void {
 /** Schalter der App ändern, hier oder aus der Ferne. */
 function applySettings(p: Record<string, unknown>): void {
   const patch: Partial<DesktopSettings> = {};
-  for (const key of ['autostart', 'allowControl', 'allowRemote', 'backupCopy', 'pinned'] as const) if (typeof p[key] === 'boolean') patch[key] = p[key] as boolean;
+  for (const key of ['autostart', 'allowControl', 'allowRemote', 'backupCopy', 'pinned', 'quickInApp'] as const) if (typeof p[key] === 'boolean') patch[key] = p[key] as boolean;
   if (typeof p.localModel === 'string') patch.localModel = p.localModel;
   if (typeof p.dockVisible === 'boolean') {
     patch.dock = { ...store.value.dock, visible: p.dockVisible };
@@ -426,31 +434,113 @@ function onEvent(name: string, data: any): void {
   }
 }
 
-/* ---------- Lokal Claude ---------- */
+/* ---------- Claude Code auf diesem PC ---------- */
 
 async function localClaude(): Promise<import('./local-claude.ts').LocalClaude> {
   const { LocalClaude } = await import('./local-claude.ts');
-  // die Gespräche sollen in Claude unter einem erkennbaren Ordner auftauchen
-  const folder = process.env.EDDIE_DESKTOP_DATA ? join(app.getPath('userData'), 'Schnellfragen') : join(app.getPath('home'), 'Eddie-Schnellfragen');
-  local ??= new LocalClaude(join(app.getPath('userData'), 'lokale-chats.json'), folder, () => send('local.view', local!.view()));
+  const data = app.getPath('userData');
+  // eigener, leerer Arbeitsordner: nur darin darf ohne Rückfrage geschrieben werden
+  const folder = TESTING ? `${data}-arbeit` : join(homedir(), 'Eddie-Claude-Code');
+  const before = TESTING ? folder : join(homedir(), 'Eddie-Schnellfragen');
+  local ??= new LocalClaude(join(data, 'lokale-chats.json'), folder, () => send('local.view', local!.view()), undefined, before);
   return local;
 }
 
-function askLocal(title: string, detail: string): Promise<boolean> {
+/** Was Claude Code nie lesen oder ändern soll: Eddies Daten und Schlüssel, Browserprofile, fremde Zugänge. */
+function secretPlaces(): string[] {
+  const roaming = app.getPath('appData');
+  const localData = process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local');
+  return [
+    app.getPath('userData'),
+    home(),
+    join(roaming, 'dev.voiceo.app'),
+    join(roaming, 'Claude'),
+    join(roaming, 'Mozilla'),
+    join(roaming, 'Opera Software'),
+    join(localData, 'Claude-Data'),
+    join(localData, 'BraveSoftware'),
+    join(localData, 'Google', 'Chrome', 'User Data'),
+    join(localData, 'Microsoft', 'Edge', 'User Data'),
+    join(homedir(), '.eddie-signing'),
+  ];
+}
+
+function askLocal(title: string, detail: string, signal: AbortSignal): Promise<boolean> {
   return new Promise((resolve) => {
+    if (signal.aborted) return resolve(false);
     const id = randomUUID();
     const done = (ok: boolean) => {
       if (!localApprovals.delete(id)) return;
       clearTimeout(timer);
+      signal.removeEventListener('abort', cancel);
       send('approvals', pendingApprovals());
       showApprovals();
       resolve(ok);
     };
-    const timer = setTimeout(() => done(false), 5 * 60_000);
+    // wird das Gespräch abgebrochen, ist auch die Frage erledigt
+    const cancel = () => done(false);
+    signal.addEventListener('abort', cancel);
+    const timer = setTimeout(cancel, 5 * 60_000);
     localApprovals.set(id, { title, detail, resolve: done });
     send('approvals', pendingApprovals());
     showApprovals();
   });
+}
+
+/* ---------- Fragen: claude.ai in einem kleinen Fenster ---------- */
+
+/** Testläufe laden nie die echte Seite */
+const quickBase = TESTING ? (process.env.EDDIE_QUICK_URL ?? 'http://127.0.0.1:9') : CLAUDE;
+const opened: string[] = [];
+if (TESTING) (globalThis as { eddieOpened?: string[] }).eddieOpened = opened;
+
+/** Nach draußen: Browser oder Claude-App. */
+function openOutside(url: string): void {
+  if (TESTING) return void opened.push(url);
+  const app_ = url.startsWith('claude://');
+  void shell.openExternal(app_ && !app.getApplicationNameForProtocol('claude://') ? url.replace('claude://', 'https://') : url);
+}
+
+/** Neben dem Reiter, auf seiner Höhe. */
+function quickPlace(): Rectangle {
+  const area = screen.getPrimaryDisplay().workArea;
+  const { edge, tab, bounds } = dockLayout();
+  const width = Math.min(460, area.width - 32);
+  const height = Math.min(720, area.height - 32);
+  const x = edge === 'left' ? area.x + 72 : area.x + area.width - width - 72;
+  return { x: clamp(x, area.x, area.x + area.width - width), y: clamp(Math.round(bounds.y + tab - height / 2), area.y + 16, area.y + area.height - height - 16), width, height };
+}
+
+/** Die gemerkte Stelle, auf den Bildschirm zurückgeholt, falls sich der geändert hat. */
+function quickSaved(): Rectangle | null {
+  const kept = store.value.quickBounds;
+  if (!kept) return null;
+  const area = screen.getDisplayMatching(kept).workArea;
+  const width = Math.min(kept.width, area.width);
+  const height = Math.min(kept.height, area.height);
+  return { width, height, x: clamp(kept.x, area.x, area.x + area.width - width), y: clamp(kept.y, area.y, area.y + area.height - height) };
+}
+
+function showQuick(text = ''): void {
+  toggleChat(false);
+  if (store.value.quickInApp) return openOutside(appLink(newChat(CLAUDE, text)));
+  quick.show(text);
+}
+
+async function snipToQuick(data: string): Promise<void> {
+  const png = nativeImage.createFromBuffer(Buffer.from(data, 'base64')).toPNG();
+  // Testläufe lassen die Zwischenablage in Ruhe
+  if (TESTING) opened.push(`zwischenablage:${png.length}`);
+  else await clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }) })]);
+  showQuick();
+  const how = 'Bild kopiert: mit Strg+V einfügen';
+  if (store.value.quickInApp) notify('Fragen', how, () => {});
+  else quick.hint(how);
+}
+
+/** Kurzbefehl oder Menü: der Chat im Dock, gleich mit dem richtigen Gegenüber. */
+function openWay(who: 'eddie' | 'local', toggle = false): void {
+  dock?.webContents.send('eddie:event', 'way', { who, toggle });
 }
 
 /* ---------- Diktat über Voiceo ---------- */
@@ -505,8 +595,17 @@ const actions: Record<string, Action> = {
   },
   set: (p) => applySettings(p),
   'chat.toggle': () => toggleChat(),
+  'chat.open': () => toggleChat(true),
+  'quick.show': (p) => showQuick(String(p.text ?? '').slice(0, 6000)),
+  'quick.state': () => quick.state,
+  'quick.hide': () => quick.hide(),
+  'quick.new': () => quick.fresh(),
+  'quick.retry': () => quick.retry(),
+  'quick.pin': () => quick.pin(),
+  'quick.app': () => quick.toApp(),
   'snip.start': () => void startSnip(),
   'snip.image': () => snipShot,
+  'snip.target': () => (snipFromQuick ? 'quick' : 'chat'),
   'snip.close': () => snip?.close(),
   'snip.done': (p) => finishSnip(p),
   'attach.take': () => {
@@ -565,7 +664,7 @@ const actions: Record<string, Action> = {
   'local.send': async (p) => {
     const text = String(p.text ?? '').trim().slice(0, 10_000);
     if (!text) return;
-    await (await localClaude()).send(text, { pc: (r) => pc.run(r), approve: askLocal, model: store.value.localModel, executable: claudeExecutable() });
+    await (await localClaude()).send(text, { pc: (r) => pc.run(r), approve: askLocal, model: store.value.localModel, executable: claudeExecutable(), eddieHome: home(), secrets: secretPlaces() });
   },
   'local.stop': () => local?.stop(),
   'local.new': () => local?.fresh(),
@@ -583,13 +682,10 @@ const actions: Record<string, Action> = {
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDECODE|CLAUDE_|ANTHROPIC_)/.test(k) && k !== 'ELECTRON_RUN_AS_NODE'));
     spawn('powershell.exe', ['-NoExit', '-NoProfile', '-Command', line], { detached: true, stdio: 'ignore', env }).unref();
   },
-  // Schnelle Frage als neuer Chat bei Claude: in der Claude-App, sonst in Eddies Browser. Abschicken muss der Mensch.
-  'claude.ask': async (p) => {
+  // „In Claude fragen“: der Text steht in „Fragen“ im Feld, abschicken muss der Mensch
+  'claude.ask': (p) => {
     const text = String(p.text ?? '').trim().slice(0, 6000);
-    if (!text || TESTING) return;
-    const address = `claude.ai/new?q=${encodeURIComponent(text)}`;
-    if (app.getApplicationNameForProtocol('claude://')) await shell.openExternal(`claude://${address}`);
-    else web.show(`https://${address}`);
+    if (text) showQuick(text);
   },
   'local.claude': async () => {
     const chats = await localClaude();
@@ -597,7 +693,7 @@ const actions: Record<string, Action> = {
     const exe = claudeExecutable();
     if (exe && (await chats.handOver(exe))) return true;
     // Ersatzweg: ein neuer Chat bei Claude, vorausgefüllt und noch nicht abgeschickt
-    if (text) await shell.openExternal(`claude://claude.ai/new?q=${encodeURIComponent(text)}`);
+    if (text) openOutside(appLink(newChat(CLAUDE, text)));
     return false;
   },
   'backup.open': () => {
@@ -685,6 +781,22 @@ void app.whenReady().then(async () => {
     link,
     testing: TESTING,
   });
+  quick = new Quick({
+    create: (bounds) => {
+      const win = createWindow('quick', { ...bounds, minWidth: 380, minHeight: 440, frame: false, title: 'Fragen' });
+      // sonst heißt es in der Taskleiste wie die Seite: „Eddie“
+      win.on('page-title-updated', (event) => event.preventDefault());
+      return win;
+    },
+    session: () => web.profile(),
+    base: quickBase,
+    place: quickPlace,
+    saved: quickSaved,
+    save: (bounds) => store.save({ quickBounds: bounds }),
+    open: openOutside,
+    push: (state) => quick.window?.webContents.send('eddie:event', 'quick.state', state),
+    quitting: () => quitting,
+  });
   host.onKeeper = (child) => {
     link.attach(child);
     setImmediate(() => web.connected());
@@ -695,7 +807,10 @@ void app.whenReady().then(async () => {
   tray.setToolTip('Eddie');
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Chat öffnen', click: () => toggleChat(true) },
+      { label: 'Eddie-Chat', accelerator: 'Control+Alt+A', click: () => openWay('eddie') },
+      { label: 'Claude Code', accelerator: 'Control+Alt+C', click: () => openWay('local') },
+      { label: 'Fragen', accelerator: 'Control+Alt+F', click: () => showQuick() },
+      { type: 'separator' },
       { label: 'Bildschirmfoto an Eddie', accelerator: 'Alt+Shift+E', click: () => void startSnip() },
       { label: 'Eddie öffnen', click: () => openMain() },
       { label: 'Browser öffnen', click: () => web.show() },
@@ -710,7 +825,10 @@ void app.whenReady().then(async () => {
   nativeTheme.on('updated', () => main?.setTitleBarOverlay(overlay()));
   screen.on('display-metrics-changed', placeDock);
   powerMonitor.on('unlock-screen', () => void connection?.call('presence').catch(() => {}));
-  globalShortcut.register('Control+Alt+E', () => toggleChat());
+  // Strg+Alt ist auf deutschen Tastaturen AltGr: nur Buchstaben ohne eigenes Zeichen darauf
+  globalShortcut.register('Control+Alt+A', () => openWay('eddie', true));
+  globalShortcut.register('Control+Alt+C', () => openWay('local', true));
+  globalShortcut.register('Control+Alt+F', () => (quick.window?.isFocused() ? quick.hide() : showQuick()));
   globalShortcut.register('Alt+Shift+E', () => void startSnip());
 
   if (store.value.mode === 'local') {

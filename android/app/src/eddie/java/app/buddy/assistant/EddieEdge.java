@@ -361,7 +361,7 @@ final class EddieEdge implements EddieDrop.Watch {
                 float dx = x - downX, dy = y - downY, inward = left ? dx : -dx;
                 if (gesture == HELD) {
                     // far beyond the actions he comes loose again; otherwise the finger picks one
-                    if (Math.hypot(x - menuX(), y - centreY()) > dp(275)) {
+                    if (Math.hypot(x - menuX(), y - centreY()) > dp(290)) {
                         menu.close(false);
                         carry(x, y);
                     } else {
@@ -544,7 +544,11 @@ final class EddieEdge implements EddieDrop.Watch {
     private List<EddieRadialMenu.Action> actions() {
         List<EddieRadialMenu.Action> list = new ArrayList<>();
         list.add(new EddieRadialMenu.Action(R.drawable.ic_eddie, "Eddie", EddiePrefs.avatarColor(context), ways(EddieChatActivity.class)));
-        list.add(new EddieRadialMenu.Action(R.drawable.ms_smartphone, "Lokal Claude", 0xFFFF8A14, ways(EddieLocalActivity.class)));
+        List<EddieRadialMenu.Action> code = ways(EddieLocalActivity.class);
+        // the sessions on the PC, carried on from the phone in the Claude app
+        code.add(new EddieRadialMenu.Action(R.drawable.ms_devices, "Am PC", 0xFFF0C27C, () -> EddieClaude.code(context)));
+        list.add(new EddieRadialMenu.Action(R.drawable.ms_terminal, "Claude Code", 0xFFFF8A14, code));
+        list.add(new EddieRadialMenu.Action(R.drawable.ms_ask, "Fragen", 0xFF2E90FF, asking()));
         list.add(new EddieRadialMenu.Action(R.drawable.ms_close, "Schließen", 0xFFA3A3AD, () -> {
             dismissed = true;
             remove();
@@ -552,7 +556,16 @@ final class EddieEdge implements EddieDrop.Watch {
         return list;
     }
 
-    /** What can be done with either of the two: the outer ring. */
+    /** "Fragen": a new chat in the Claude app, spoken, or about a part of the screen. */
+    private List<EddieRadialMenu.Action> asking() {
+        List<EddieRadialMenu.Action> list = new ArrayList<>();
+        list.add(new EddieRadialMenu.Action(R.drawable.ms_mic, "Sprechen", 0xFFF23FB6, () -> start(EddieAskActivity.talk(context))));
+        list.add(new EddieRadialMenu.Action(R.drawable.ms_forum, "Chat", 0xFF2E90FF, () -> EddieClaude.ask(context, "")));
+        list.add(new EddieRadialMenu.Action(R.drawable.ms_crop, "Ausschnitt", 0xFF86E01E, () -> look(EddieAskActivity.class)));
+        return list;
+    }
+
+    /** What can be done with Eddie or Claude Code: the outer ring. */
     private List<EddieRadialMenu.Action> ways(Class<?> chat) {
         List<EddieRadialMenu.Action> list = new ArrayList<>();
         list.add(new EddieRadialMenu.Action(R.drawable.ms_mic, "Sprechen", 0xFFF23FB6,

@@ -6,7 +6,7 @@
     <string name="onboarding_progress">krok %1$d z %2$d</string>
     <string name="onboarding_continue">Pokračovat</string>
     <string name="onboarding_stuck">Nevíte si rady?</string>
-    <string name="onboarding_welcome_title">Lokal Claude</string>
+    <string name="onboarding_welcome_title">Claude Code</string>
     <string name="onboarding_welcome_text">Chatovací bublina, která za vás umí ovládat telefon.</string>
     <string name="onboarding_welcome_ask_title">Stačí říct, co potřebujete</string>
     <string name="onboarding_welcome_ask_text">„Napiš Samovi, že se opozdím.“ „Přidej mi do košíku mléko.“</string>
@@ -1209,7 +1209,7 @@
     <string name="hub_tool_cancel_scheduled">Rušení naplánované zprávy</string>
     <string name="later_title">Zpráva agenta, naplánovaná na %1$s</string>
     <string name="later_cancel">Zrušit zprávu</string>
-    <string name="share_label">Lokal Claude</string>
+    <string name="share_label">Claude Code</string>
     <string name="share_title">Sdílet s Buddym</string>
     <string name="share_new_chat">Nový chat: %1$s</string>
     <string name="share_linux_title">Příliš velké na přílohu</string>

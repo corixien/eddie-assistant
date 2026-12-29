@@ -20,7 +20,7 @@
     <string name="onboarding_stuck">Ada kendala?</string>
 
     <!-- Guide, welcome screen. -->
-    <string name="onboarding_welcome_title">Lokal Claude</string>
+    <string name="onboarding_welcome_title">Claude Code</string>
     <string name="onboarding_welcome_text">Balon chat yang bisa mengoperasikan ponsel untuk Anda.</string>
     <string name="onboarding_welcome_ask_title">Minta dengan bahasa sehari-hari</string>
     <!-- Two example requests a user could type. Translate them naturally and use your language's quotation marks. -->
@@ -1666,7 +1666,7 @@
     <string name="hub_tool_cancel_scheduled">Membatalkan pesan terjadwal</string>
     <string name="later_title">Pesan agen untuk %1$s</string>
     <string name="later_cancel">Batalkan pesan</string>
-    <string name="share_label">Lokal Claude</string>
+    <string name="share_label">Claude Code</string>
     <string name="share_title">Bagikan ke Eddie</string>
     <string name="share_new_chat">Chat baru dengan %1$s</string>
     <string name="usage_five">5 jam %1$d%% · reset %2$s</string>

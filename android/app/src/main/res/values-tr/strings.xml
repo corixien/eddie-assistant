@@ -14,7 +14,7 @@
     <string name="onboarding_stuck">Takıldınız mı?</string>
 
     <!-- Guide, welcome screen. -->
-    <string name="onboarding_welcome_title">Lokal Claude</string>
+    <string name="onboarding_welcome_title">Claude Code</string>
     <string name="onboarding_welcome_text">Telefonunuzu sizin yerinize kullanabilen bir sohbet baloncuğu.</string>
     <string name="onboarding_welcome_ask_title">Gündelik bir dille isteyin</string>
     <string name="onboarding_welcome_ask_text">“Ayşe\'ye geç kalacağımı yaz”, “sepetime süt ekle”.</string>
@@ -1328,7 +1328,7 @@
     <string name="hub_tool_cancel_scheduled">Planlanmış bir mesajı iptal ediyor</string>
     <string name="later_title">%1$s için ajanın mesajı</string>
     <string name="later_cancel">Mesajı iptal et</string>
-    <string name="share_label">Lokal Claude</string>
+    <string name="share_label">Claude Code</string>
     <string name="share_title">Eddie ile paylaş</string>
     <string name="share_new_chat">%1$s ile yeni sohbet</string>
     <string name="usage_five">5 saat %%%1$d · sıfırlanır %2$s</string>

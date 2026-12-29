@@ -10,7 +10,7 @@
     <string name="onboarding_progress">चरण %1$d / %2$d</string>
     <string name="onboarding_continue">जारी राख्नुहोस्</string>
     <string name="onboarding_stuck">अड्कनुभयो?</string>
-    <string name="onboarding_welcome_title">Lokal Claude</string>
+    <string name="onboarding_welcome_title">Claude Code</string>
     <string name="onboarding_welcome_text">तपाईंको लागि फोन चलाउन सक्ने एउटा च्याट बबल।</string>
     <string name="onboarding_welcome_ask_title">सजिलो भाषामा सोध्नुहोस्</string>
     <string name="onboarding_welcome_ask_text">“सामलाई म ढिलो हुन्छु भनेर जवाफ देऊ”, “मेरो टोकरीमा दूध थप”।</string>
@@ -1229,7 +1229,7 @@
     <string name="hub_tool_cancel_scheduled">तालिकामा राखिएको सन्देश रद्द गर्दै</string>
     <string name="later_title">%1$s का लागि एजेन्टको सन्देश</string>
     <string name="later_cancel">सन्देश रद्द गर्नुहोस्</string>
-    <string name="share_label">Lokal Claude</string>
+    <string name="share_label">Claude Code</string>
     <string name="share_title">Eddie सँग सेयर गर्नुहोस्</string>
     <string name="share_new_chat">%1$s सँग नयाँ च्याट</string>
     <string name="share_linux_title">संलग्न गर्न धेरै ठूलो</string>

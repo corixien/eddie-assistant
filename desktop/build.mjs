@@ -31,7 +31,7 @@ for (const file of ['index.html', 'eddie.css']) cpSync(`src/renderer/${file}`, `
 for (const file of ['tokens.css', 'kit.css', 'icons.css', 'icons.js']) cpSync(`src/renderer/style/${file}`, `dist/renderer/${file}`);
 cpSync('src/main/input.ps1', 'dist/input.ps1');
 
-/** Der Hauptprozess lädt „Lokal Claude“ erst bei Bedarf. */
+/** Der Hauptprozess lädt „Claude Code“ erst bei Bedarf. */
 function localSplit() {
   return {
     name: 'local-split',

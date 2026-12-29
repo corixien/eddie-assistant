@@ -30,7 +30,7 @@ import java.util.Set;
 
 /**
  * The app's screen: the chat with Eddie on the server, and under it a bar to everything else (today, brain, remote
- * control and more), which are the PC app's views in a page. "Lokal Claude" opens the agent on this phone.
+ * control and more), which are the PC app's views in a page. At the top: the switch to Claude Code on this phone and to "Fragen".
  */
 public final class EddieChatActivity extends Activity implements EddieLink.Listener, EddieWeb.Host, EddieComposer.Chat {
     static final String EXTRA_TALK = "talk", EXTRA_TEXT = "text";
@@ -82,17 +82,11 @@ public final class EddieChatActivity extends Activity implements EddieLink.Liste
         status = Ui.text(this, "", 12, Ui.MUTED);
         names.addView(status);
         head.addView(names, EddieViews.margins(this, Ui.weight1(), 10, 0, 0, 0));
-        Button local = Ui.button(this, "Lokal Claude", false);
-        local.setTextSize(13);
-        local.setMinHeight(Ui.dp(this, 32));
-        local.setMinimumHeight(Ui.dp(this, 32));
-        local.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
-        local.setOnClickListener(v -> startActivity(new Intent(this, EddieLocalActivity.class)));
-        head.addView(local);
         ImageButton setup = Ui.iconButton(this, R.drawable.ms_tune, "Einstellungen");
         setup.setOnClickListener(v -> startActivity(new Intent(this, EddiePairActivity.class)));
         head.addView(setup);
         root.addView(head, Ui.full());
+        root.addView(EddieViews.ways(this, EddieViews.EDDIE), EddieViews.margins(this, Ui.full(), 14, 0, 14, 8));
 
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Long-press Eddie's icon: speak to him, or open the agent on this phone. -->
+<!-- Long-press Eddie's icon: speak to him, Claude Code on this phone, or a new question in the Claude app. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:shortcutId="talk"
@@ -22,6 +22,18 @@
             android:action="android.intent.action.VIEW"
             android:targetPackage="app.eddie.assistant"
             android:targetClass="app.buddy.assistant.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="ask"
+        android:icon="@drawable/sc_ask"
+        android:shortcutShortLabel="@string/eddie_ask"
+        android:shortcutLongLabel="@string/eddie_ask">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.eddie.assistant"
+            android:targetClass="app.buddy.assistant.EddieAskActivity">
+            <extra android:name="open" android:value="true" />
+        </intent>
     </shortcut>
     <shortcut
         android:shortcutId="mode_school"

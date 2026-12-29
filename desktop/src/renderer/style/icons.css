@@ -185,6 +185,9 @@
   [data-icon="hangup"] .handset { transform-origin: 12px 13px; animation: i-hang 600ms cubic-bezier(.22,1,.36,1); }
   [data-icon="monitor"] .line { animation: i-draw 420ms cubic-bezier(.22,1,.36,1) backwards; }
   [data-icon="monitor"] .stand { transform-origin: 12px 20px; animation: i-stand 500ms cubic-bezier(.34,1.56,.64,1); }
+  [data-icon="ask"] .mark { animation: i-draw 420ms var(--io) 80ms backwards; }
+  [data-icon="ask"] .point { animation: i-hop 450ms var(--spring) 420ms; }
+
   [data-icon="terminal"] .prompt { animation: i-prompt 550ms cubic-bezier(.34,1.56,.64,1); }
   [data-icon="terminal"] .cursor { animation: i-caret 650ms steps(1,end); }
   [data-icon="globe"] .meridian { transform-origin: 12px 12px; animation: i-spin-x 700ms ease-in-out; }

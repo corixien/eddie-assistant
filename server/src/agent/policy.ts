@@ -120,13 +120,13 @@ const PS_RISKY = [
   /\[\s*(System\.)?(IO|Net|Diagnostics)\./i,
 ];
 
-export function isHarmlessPowerShell(command: string, work: string): boolean {
+export function isHarmlessPowerShell(command: string, work: string, more?: ReadonlySet<string>): boolean {
   if (/[`$<>\n\r(){}\[\]@&]/.test(command)) return false;
   const segments = command.split(/[;|]/).map((s) => s.trim());
   if (segments.some((s) => !s)) return false;
   for (const segment of segments) {
     const [head, ...rest] = segment.match(/"[^"]*"|'[^']*'|\S+/g) ?? [];
-    if (!head || !PS_READ_ONLY.has(head.toLowerCase())) return false;
+    if (!head || !(PS_READ_ONLY.has(head.toLowerCase()) || more?.has(head.toLowerCase()))) return false;
     for (const raw of rest) {
       const word = raw.replace(/^["']|["']$/g, '');
       if (word.startsWith('~') || word.includes('..') || /(^|[\\/])\.[^.\\/]/.test(word)) return false;

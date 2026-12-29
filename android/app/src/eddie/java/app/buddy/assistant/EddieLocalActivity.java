@@ -33,7 +33,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * "Lokal Claude": the agent on this phone (Claude Code in the app's own Linux, on Buddy's engine), as a plain chat in
+ * "Claude Code": the agent on this phone (Claude Code in the app's own Linux, on Buddy's engine), as a plain chat in
  * Eddie's style. Only what a chat needs: the messages and steps, the questions before something is done, stop, earlier
  * chats and a new one. Everything else of Buddy's interface is gone.
  */
@@ -141,14 +141,14 @@ public final class EddieLocalActivity extends Screen implements ChatHub.Listener
         root.setBackgroundColor(Ui.BG);
 
         LinearLayout head = Ui.row(this);
-        head.setPadding(Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
+        head.setPadding(Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8)); // as Eddie's header
         ImageButton back = Ui.iconButton(this, R.drawable.ms_arrow_back, "Zurück");
         back.setOnClickListener(v -> finish());
         head.addView(back);
         figure = new EddieFigure(this);
         head.addView(figure, new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32)));
         LinearLayout names = Ui.column(this);
-        names.addView(Ui.title(this, "Lokal Claude", 17));
+        names.addView(Ui.single(Ui.title(this, "Claude Code", 17)));
         status = Ui.text(this, "", 12, Ui.MUTED);
         status.setSingleLine(true);
         status.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -157,9 +157,14 @@ public final class EddieLocalActivity extends Screen implements ChatHub.Listener
         ImageButton claude = Ui.iconButton(this, R.drawable.ms_open_in_new, "In Claude öffnen");
         claude.setOnClickListener(v -> toClaude());
         head.addView(claude);
-        head.addView(small("Verlauf", v -> history()), EddieViews.margins(this, Ui.wrap(), 0, 0, 6, 0));
-        head.addView(small("Neu", v -> fresh()));
+        ImageButton past = Ui.iconButton(this, R.drawable.ms_history, "Verlauf");
+        past.setOnClickListener(v -> history());
+        head.addView(past);
+        ImageButton more = Ui.iconButton(this, R.drawable.ms_add, "Neuer Chat");
+        more.setOnClickListener(v -> fresh());
+        head.addView(more);
         root.addView(head, Ui.full());
+        root.addView(EddieViews.ways(this, EddieViews.CODE), EddieViews.margins(this, Ui.full(), 14, 0, 14, 8));
 
         setup = Ui.column(this);
         root.addView(setup, Ui.full());
@@ -187,16 +192,6 @@ public final class EddieLocalActivity extends Screen implements ChatHub.Listener
             return insets;
         });
         setContentView(root);
-    }
-
-    private Button small(String label, View.OnClickListener tap) {
-        Button b = Ui.button(this, label, false);
-        b.setTextSize(13);
-        b.setMinHeight(Ui.dp(this, 32));
-        b.setMinimumHeight(Ui.dp(this, 32));
-        b.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
-        b.setOnClickListener(tap);
-        return b;
     }
 
     @Override
@@ -415,9 +410,13 @@ public final class EddieLocalActivity extends Screen implements ChatHub.Listener
         box.setPadding(0, 0, 0, Ui.dp(this, 24));
         TextView t = Ui.text(this, "Claude läuft hier direkt auf dem Handy.\nWas soll es tun?", 15, Ui.MUTED);
         t.setGravity(Gravity.CENTER_HORIZONTAL);
+        t.setPadding(0, 0, 0, Ui.dp(this, 8));
         box.addView(t);
         for (String example : new String[]{"Was liegt in meinen Downloads?", "Stell einen Wecker für 7 Uhr", "Schreib ein kleines Python-Skript"}) {
-            box.addView(small(example, v -> composer.setText(example)), EddieViews.margins(this, Ui.wrap(), 0, 8, 0, 0));
+            Button chip = EddieViews.pill(this, example, false, 40);
+            chip.setTextSize(13);
+            chip.setOnClickListener(v -> composer.setText(example));
+            box.addView(chip, Ui.wrap()); // 48 dp each with 40 drawn: 8 dp between them
         }
         box.setLayoutParams(Ui.full());
         return box;

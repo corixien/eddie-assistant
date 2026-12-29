@@ -38,6 +38,8 @@
     <queries>
         <!-- dictation with Voiceo, when it is installed -->
         <package android:name="dev.voiceo.app" />
+        <!-- "Fragen" and the PC's sessions open there -->
+        <package android:name="com.anthropic.claude" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -66,7 +68,7 @@
         <!-- Optional vendor library for the private Qwen4 Hexagon build. -->
         <uses-native-library android:name="libcdsprpc.so" android:required="false" />
 
-        <!-- "Lokal Claude": the agent on this phone, one plain chat (src/eddie). Buddy's screens that its engine still
+        <!-- "Claude Code": the agent on this phone, one plain chat (src/eddie). Buddy's screens that its engine still
              names (notifications, shortcuts) are aliases of it, so they all open this chat. -->
         <activity
             android:name=".EddieLocalActivity"
@@ -122,6 +124,15 @@
             android:taskAffinity=""
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard"
             android:windowSoftInputMode="adjustResize" />
+        <!-- "Fragen" by voice: a sheet over whatever is open, then on to the Claude app -->
+        <activity
+            android:name=".EddieAskActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity
             android:name=".EddieShareActivity"
             android:exported="true"

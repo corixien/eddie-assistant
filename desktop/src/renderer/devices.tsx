@@ -128,7 +128,7 @@ export function Devices({ state, publicUrl }: { state: AppState; publicUrl: Reac
       {onPhone() && (
         <section className="ob-card form">
           <h3>Dieses Handy</h3>
-          <p className="ob-muted small">Verbindung, Rechte, Figur am Rand, Ruhe-Modi und Lokal Claude.</p>
+          <p className="ob-muted small">Verbindung, Rechte, Figur am Rand, Ruhe-Modi und Claude Code.</p>
           <div className="row">
             <button className="ob-btn" data-size="sm" onClick={() => void app('native.setup')}>
               Handy-Einstellungen

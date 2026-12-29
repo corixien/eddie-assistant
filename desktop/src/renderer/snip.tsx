@@ -48,8 +48,12 @@ export function Snip() {
   const field = useRef<HTMLInputElement>(null);
   const grabbed = useRef<{ grab: Grab; x: number; y: number; box: Box } | null>(null);
   const [dragging, setDragging] = useState(false);
+  // aus „Fragen“ heraus geht das Bild nur dorthin, nie an Eddie
+  const [target, setTarget] = useState<'chat' | 'quick' | null>(null);
+  const quick = target === 'quick';
 
   useEffect(() => void app<string>('snip.image').then(setImage), []);
+  useEffect(() => void app<'chat' | 'quick'>('snip.target').then(setTarget), []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && void app('snip.close');
     addEventListener('keydown', onKey);
@@ -66,14 +70,14 @@ export function Snip() {
     const above = at.y - height - 12;
     el.style.top = `${below + height < innerHeight - 8 ? below : above > 8 ? above : innerHeight - height - 16}px`;
     el.style.left = `${clamp(at.x + at.w / 2 - el.offsetWidth / 2, 8, innerWidth - el.offsetWidth - 8)}px`;
-  }, [box, dragging, image]);
+  }, [box, dragging, image, target]);
 
-  const finish = (send: boolean) => {
+  const finish = (send: boolean, toQuick = false) => {
     const img = picture.current;
     if (!img?.naturalWidth) return;
     const k = img.naturalWidth / img.clientWidth;
     const at = box ?? { x: 0, y: 0, w: img.clientWidth, h: img.clientHeight };
-    void app('snip.done', { data: jpeg(img, at.x * k, at.y * k, at.w * k, at.h * k), text: text.trim(), send });
+    void app('snip.done', { data: jpeg(img, at.x * k, at.y * k, at.w * k, at.h * k), text: toQuick ? '' : text.trim(), send, quick: toQuick });
   };
 
   return (
@@ -111,25 +115,36 @@ export function Snip() {
         </div>
       ) : (
         <div className="snip-veil">
-          <p>Zieh einen Rahmen um das, was Eddie sehen soll. Esc bricht ab.</p>
+          <p>Zieh einen Rahmen um das, {quick ? 'wonach du fragen willst' : 'was Eddie sehen soll'}. Esc bricht ab.</p>
         </div>
       )}
       <form
         ref={panel}
-        className="snip-panel"
-        style={{ visibility: dragging || !image ? 'hidden' : 'visible' }}
+        className={quick ? 'snip-panel slim' : 'snip-panel'}
+        style={{ visibility: dragging || !image || !target ? 'hidden' : 'visible' }}
         onSubmit={(e) => {
           e.preventDefault();
-          finish(true);
+          finish(!quick, quick);
         }}
       >
-        <input ref={field} className="ob-input" autoFocus placeholder={box ? 'Frag Eddie etwas dazu …' : 'Ganzer Bildschirm: was soll Eddie wissen?'} aria-label="Nachricht zum Bildschirmfoto" value={text} onChange={(e) => setText(e.target.value)} />
-        <button type="button" className="ob-btn" onClick={() => finish(false)}>
-          An den Chat
-        </button>
-        <button type="submit" className="ob-btn" data-variant="primary">
-          Senden
-        </button>
+        {quick ? (
+          <button type="submit" className="ob-btn" data-variant="primary" autoFocus>
+            {box ? 'Ausschnitt kopieren' : 'Ganzen Bildschirm kopieren'}
+          </button>
+        ) : (
+          <>
+            <input ref={field} className="ob-input" autoFocus placeholder={box ? 'Frag Eddie etwas dazu …' : 'Ganzer Bildschirm: was soll Eddie wissen?'} aria-label="Nachricht zum Bildschirmfoto" value={text} onChange={(e) => setText(e.target.value)} />
+            <button type="button" className="ob-btn" title="Bild kopieren und „Fragen“ öffnen" onClick={() => finish(false, true)}>
+              Zu Fragen
+            </button>
+            <button type="button" className="ob-btn" onClick={() => finish(false)}>
+              An den Chat
+            </button>
+            <button type="submit" className="ob-btn" data-variant="primary">
+              Senden
+            </button>
+          </>
+        )}
         <button type="button" className="ob-btn" data-variant="ghost" data-size="icon" aria-label="Abbrechen" title="Abbrechen (Esc)" onClick={() => void app('snip.close')}>
           <Icon name="close" />
         </button>
