@@ -32,6 +32,8 @@ export function Suggestions({ list, after }: { list: Suggestion[]; after?(): voi
 
 export function SummaryCards({ state, goChat }: { state: SummaryState | null; goChat(): void }) {
   const summary = state?.summary;
+  // was nichts Neues hat, braucht keine eigene Karte
+  const quiet = summary?.parts.filter((p) => p.quiet && !p.failed) ?? [];
   return (
     <section>
       <h2>
@@ -41,13 +43,18 @@ export function SummaryCards({ state, goChat }: { state: SummaryState | null; go
       {state?.running && <p className="ob-muted loading">Liest deine Dienste …</p>}
       {state && !summary && !state.running && <p className="ob-muted">Noch keine. Tipp oben auf „Zusammenfassen“.</p>}
       <div className="list summary-list">
-        {summary?.parts.map((part) => (
+        {summary?.parts.filter((p) => !quiet.includes(p)).map((part) => (
           <article key={part.id} className={part.failed ? 'summary-card failed' : 'summary-card'}>
             <h3>{part.name}</h3>
             <p>{part.text}</p>
             <Suggestions list={part.suggestions} after={goChat} />
           </article>
         ))}
+        {quiet.length > 0 && (
+          <article className="summary-card quiet">
+            <p>Nichts Neues: {quiet.map((p) => p.name).join(', ')}</p>
+          </article>
+        )}
       </div>
     </section>
   );

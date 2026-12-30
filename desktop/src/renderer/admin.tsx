@@ -28,7 +28,7 @@ export function Logs() {
             void call('archive.search', { q: query }).then(setHits);
           }}
         >
-          <input className="ob-input grow" placeholder="Wort aus einem Gespräch oder Fund" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input className="ob-input grow" placeholder="Wort oder Satz" value={query} onChange={(e) => setQuery(e.target.value)} />
           <button className="ob-btn" disabled={!query.trim()}>
             Suchen
           </button>
@@ -57,7 +57,7 @@ export function Logs() {
             <div key={l.id}>
               <span className="ob-muted ob-num">{when(l.ts)}</span>
               <span className={`log-kind ${l.kind === 'fehler' || l.kind === 'gesperrt' ? 'danger-text' : ''}`}>{l.kind}</span>
-              <span className="clip">{l.text}</span>
+              <span className="clip" title={l.text}>{l.text}</span>
             </div>
           ))}
         </div>

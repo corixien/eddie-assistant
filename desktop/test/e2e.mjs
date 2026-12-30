@@ -208,6 +208,8 @@ const evenRow = async (page, selector, name) => {
 
 try {
   const main = await view('app');
+  // für die Sichtprüfung: EDDIE_TEST_THEME=dark macht alle Bilder dunkel
+  if (process.env.EDDIE_TEST_THEME) await app.evaluate(({ nativeTheme }, theme) => (nativeTheme.themeSource = theme), process.env.EDDIE_TEST_THEME);
   await main.getByRole('heading', { name: 'Hallo, ich bin Eddie' }).waitFor();
   await main.screenshot({ path: join(out, '01-einrichtung.png') });
   step('Einrichtung sichtbar');
@@ -343,6 +345,30 @@ try {
   await closeSheet();
   step('Quellen: eine Liste; Gmail und Kalender öffnen draußen, was fehlt, steht im Zahnrad-Blatt');
 
+  // im Zahnrad steht der Auftrag schon drin, und „Mit Eddie ändern“ führt mit dem Satzanfang in den Chat
+  await gear('Gmail');
+  assert.ok((await panel.locator('textarea').inputValue()).length > 20, 'der Auftrag ist vorausgefüllt');
+  await main.screenshot({ path: join(out, '02d2-blatt.png') });
+  await panel.getByRole('button', { name: 'Mit Eddie ändern' }).click();
+  const say = main.getByLabel('Nachricht an Eddie');
+  await say.waitFor();
+  assert.equal(await say.inputValue(), 'Ändere die Quelle „Gmail“: ');
+
+  // „/“ bietet die Skills an; Pfeile und Enter übernehmen
+  await say.fill('/');
+  const offered = main.getByRole('listbox', { name: 'Befehle' }).getByRole('option');
+  await offered.first().waitFor();
+  assert.ok((await offered.count()) >= 9, 'alle mitgelieferten Skills stehen zur Wahl');
+  await main.screenshot({ path: join(out, '02d3-befehle.png') });
+  await say.fill('/auf');
+  await offered.filter({ hasText: '/aufräumen' }).waitFor();
+  assert.equal(await offered.count(), 1);
+  await say.press('Enter');
+  assert.equal(await say.inputValue(), '/aufräumen ');
+  await say.fill('');
+  await nav('Quellen');
+  step('Zahnrad mit Auftrag und „Mit Eddie ändern“; Slash-Befehle im Chat');
+
   // Dayloop: erst die Adresse, dann sein Tab im Browser
   await openRow('Dayloop');
   await panel.getByLabel('Adresse deiner Dayloop-App').fill(`${pagesUrl}/dayloop`);
@@ -372,6 +398,11 @@ try {
   await main.getByRole('button', { name: 'Speichern' }).and(main.locator(':disabled')).waitFor();
   await main.screenshot({ path: join(out, '03-gehirn.png') });
   step('Akte angelegt und gespeichert');
+  await main.getByPlaceholder('Suchen oder neue Akte').fill('');
+  await main.locator('.tree-item', { hasText: /^\/morgen$/ }).click();
+  await main.getByRole('heading', { name: '/morgen' }).waitFor();
+  await main.screenshot({ path: join(out, '03b-skills.png') });
+  step('Skills liegen im Gehirn und lassen sich öffnen');
 
   // „Quellen → Browser“ zeigt den echten Browser im Hauptfenster; der Wächter hängt über seine private Leitung daran
   assert.equal(await main.locator('.nav-item', { hasText: 'Browser' }).count(), 0, 'kein eigener Bereich mehr');
@@ -544,7 +575,7 @@ try {
   await connector.getByRole('button', { name: 'Hinzufügen', exact: true }).scrollIntoViewIfNeeded();
   await main.screenshot({ path: join(out, '05f-connector-schluessel.png') });
   await connector.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
-  await main.locator('.row-item', { hasText: 'probedienst' }).getByText('bereit · 1 Werkzeuge').waitFor();
+  await main.locator('.row-item', { hasText: 'probedienst' }).getByText('bereit · 1 Werkzeug').waitFor();
   const saved = readFileSync(join(root, 'home', 'settings.json'), 'utf8');
   assert.doesNotMatch(saved, /test-schluessel|nur-zum-testen/, 'Schlüssel nicht in den Einstellungen');
   await main.locator('.row-item', { hasText: 'probedienst' }).scrollIntoViewIfNeeded();
@@ -1039,7 +1070,7 @@ try {
   await main.waitForTimeout(400);
   await main.screenshot({ path: join(out, '33b-dunkel-claude-code-app.png') });
   await main.getByRole('tab', { name: 'Eddie' }).click();
-  await app.evaluate(({ nativeTheme }) => (nativeTheme.themeSource = 'system'));
+  await app.evaluate(({ nativeTheme }, theme) => (nativeTheme.themeSource = theme), process.env.EDDIE_TEST_THEME || 'system');
   step('Fächer, Claude Code und „Fragen“ auch dunkel');
 
   assert.deepEqual(errors, []);

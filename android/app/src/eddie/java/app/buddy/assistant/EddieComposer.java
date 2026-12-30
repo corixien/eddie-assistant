@@ -23,8 +23,12 @@ import android.widget.HorizontalScrollView;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
@@ -124,6 +128,10 @@ final class EddieComposer {
     private final Handler main = new Handler(Looper.getMainLooper());
     private String via = "text";
     private boolean busy, byVoice, released;
+    private final LinearLayout slash;
+    private final ScrollView slashBox;
+    /** Name and purpose of every skill, asked once per time the list opens. */
+    private JSONArray commands;
 
     EddieComposer(Activity activity, Chat chat, String hint, int way) {
         this.activity = activity;
@@ -136,12 +144,14 @@ final class EddieComposer {
         stripScroll.setHorizontalScrollBarEnabled(false);
         stripScroll.addView(strip);
         stripScroll.setVisibility(View.GONE);
-        root.addView(stripScroll, EddieViews.margins(activity, Ui.full(), 14, 2, 14, 0));
+        root.addView(stripScroll, EddieViews.margins(activity, Ui.full(), 12, 2, 12, 0));
 
         // one surface for everything, like the PC: only its border answers to focus
         row = Ui.row(activity);
         row.setBackground(Ui.outlined(activity, Ui.CARD, 26, Ui.OUTLINE, 1));
         row.setPadding(Ui.dp(activity, 4), Ui.dp(activity, 4), Ui.dp(activity, 5), Ui.dp(activity, 4));
+        // with several lines the buttons stay at the bottom, next to the last one
+        row.setGravity(Gravity.BOTTOM);
         ImageButton add = Ui.iconButton(activity, R.drawable.ms_add, "Anhängen");
         add.setOnClickListener(v -> menu());
         row.addView(add);
@@ -152,6 +162,8 @@ final class EddieComposer {
         input.setHintTextColor(Ui.MUTED);
         input.setTextSize(16);
         input.setMaxLines(6);
+        input.setMinHeight(Ui.dp(activity, 48));
+        input.setGravity(Gravity.CENTER_VERTICAL);
         input.setPadding(Ui.dp(activity, 4), Ui.dp(activity, 10), Ui.dp(activity, 4), Ui.dp(activity, 10));
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         input.setOnFocusChangeListener((v, focused) -> row.setBackground(Ui.outlined(activity, Ui.CARD, 26,
@@ -168,6 +180,7 @@ final class EddieComposer {
             @Override
             public void afterTextChanged(Editable s) {
                 paint();
+                offer(s.toString());
             }
         });
         row.addView(input, Ui.weight1());
@@ -184,8 +197,17 @@ final class EddieComposer {
             if (busy && empty()) chat.stop();
             else send();
         });
-        row.addView(send, new LinearLayout.LayoutParams(Ui.dp(activity, 44), Ui.dp(activity, 44)));
-        root.addView(row, EddieViews.margins(activity, Ui.full(), 10, 6, 10, 10));
+        LinearLayout.LayoutParams round = new LinearLayout.LayoutParams(Ui.dp(activity, 44), Ui.dp(activity, 44));
+        round.bottomMargin = Ui.dp(activity, 2);
+        row.addView(send, round);
+        // the skills that "/" offers, above the field
+        slash = Ui.column(activity);
+        slash.setPadding(Ui.dp(activity, 4), Ui.dp(activity, 4), Ui.dp(activity, 4), Ui.dp(activity, 4));
+        slashBox = EddieViews.atMost(activity, slash, Ui.dp(activity, 236));
+        slashBox.setBackground(Ui.outlined(activity, Ui.CARD, 16, Ui.OUTLINE, 1));
+        slashBox.setVisibility(View.GONE);
+        root.addView(slashBox, EddieViews.margins(activity, Ui.full(), 12, 6, 12, 0));
+        root.addView(row, EddieViews.margins(activity, Ui.full(), 12, 6, 12, 10));
 
         // dictating happens in the app: while it runs, its bar takes the field's place
         voice = new EddieVoice(activity, new EddieVoice.Result() {
@@ -207,7 +229,7 @@ final class EddieComposer {
             }
         });
         mic.setOnClickListener(v -> voice.start(text()));
-        root.addView(voice.bar(), EddieViews.margins(activity, Ui.full(), 10, 6, 10, 10));
+        root.addView(voice.bar(), EddieViews.margins(activity, Ui.full(), 12, 6, 12, 10));
         paint();
     }
 
@@ -262,7 +284,44 @@ final class EddieComposer {
         send.setContentDescription(stop ? "Abbrechen" : "Senden");
         send.setEnabled(ready);
         send.setAlpha(ready ? 1f : 0.4f);
-        claude.setVisibility(!text().trim().isEmpty() && items.isEmpty() ? View.VISIBLE : View.GONE);
+        claude.setVisibility(!text().trim().isEmpty() && !text().startsWith("/") && items.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    /** Only Eddie has skills. While the field holds just "/…", the matching ones stand above it. */
+    private void offer(String text) {
+        boolean typing = way == EddieViews.EDDIE && text.matches("/[\\p{L}\\p{N}-]*");
+        if (!typing) {
+            commands = null;
+            slashBox.setVisibility(View.GONE);
+            return;
+        }
+        if (commands == null) {
+            commands = new JSONArray();
+            EddieLink.get().call("commands.list", null, (result, error) -> {
+                if (!(result instanceof JSONArray) || commands == null) return;
+                commands = (JSONArray) result;
+                offer(text());
+            });
+        }
+        String typed = plain(text.substring(1));
+        slash.removeAllViews();
+        for (int i = 0; i < commands.length(); i++) {
+            JSONObject command = commands.optJSONObject(i);
+            String name = command.optString("name");
+            if (!plain(name).startsWith(typed) || text.equals("/" + name + " ")) continue;
+            LinearLayout entry = Ui.column(activity);
+            entry.setPadding(Ui.dp(activity, 12), Ui.dp(activity, 7), Ui.dp(activity, 12), Ui.dp(activity, 7));
+            entry.setMinimumHeight(Ui.dp(activity, 48));
+            entry.addView(Ui.title(activity, "/" + name, 14));
+            entry.addView(Ui.single(Ui.text(activity, command.optString("description"), 12, Ui.MUTED)));
+            entry.setOnClickListener(v -> setText("/" + name + " "));
+            slash.addView(entry, Ui.full());
+        }
+        slashBox.setVisibility(slash.getChildCount() == 0 ? View.GONE : View.VISIBLE);
+    }
+
+    private static String plain(String text) {
+        return text.toLowerCase(java.util.Locale.GERMAN).replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss");
     }
 
     private void askClaude() {

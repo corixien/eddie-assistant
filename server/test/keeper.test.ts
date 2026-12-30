@@ -160,7 +160,7 @@ test('Passwort speichern: nur für selbst Getipptes, Tabs bleiben, das Passwort 
   const status = await call('vault.status');
   const box = (payload: Record<string, unknown>) => seal(status.publicKey, payload);
   const view = async (until: (v: any) => boolean) => {
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 80; i++) {
       const v = await call('browser.view');
       if (until(v)) return v;
       await new Promise((r) => setTimeout(r, 150));
@@ -169,7 +169,9 @@ test('Passwort speichern: nur für selbst Getipptes, Tabs bleiben, das Passwort 
   };
   const login = async (password: string) => {
     await call('browser.go', { url: base });
-    await view((v) => v.url === base && v.data);
+    // erst tippen, wenn die Seite steht: auf langsamen Rechnern ging der Anfang sonst ins Leere
+    const [x, y, w, h] = (await view((v) => v.url === base && v.data && !v.loading && v.fields.length >= 2)).fields[0];
+    await call('browser.pointer', { type: 'click', x: x + w / 2, y: y + h / 2 });
     await call('browser.userType', { sealed: await box({ text: 'mia' }) });
     await call('browser.userKey', { key: 'Tab' });
     // Zeichen für Zeichen, wie beim echten Tippen

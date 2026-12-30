@@ -104,7 +104,6 @@ export function App() {
           {view === 'sources' && (
             <Sources
               goChat={() => setView('chat')}
-              goToday={() => setView('today')}
               pane={pane}
               onPane={setPane}
               openPage={openPage}
@@ -191,7 +190,7 @@ function Setup({ state }: { state: AppState }) {
             <p className="ob-muted">Dort „eddie pair“ ausführen und den Link oder Adresse und Code hier eintragen.</p>
             <input className="ob-input" placeholder="eddie://pair?… (Link einfügen)" value={link} onChange={(e) => setLink(e.target.value)} />
             <div className="row">
-              <input className="ob-input" placeholder="Adresse, z. B. eddie.netz.ts.net" value={url} onChange={(e) => setUrl(e.target.value)} disabled={!!link} />
+              <input className="ob-input" placeholder="Server-Adresse" title="z. B. eddie.netz.ts.net" value={url} onChange={(e) => setUrl(e.target.value)} disabled={!!link} />
               <input className="ob-input code" placeholder="Code" value={code} onChange={(e) => setCode(e.target.value)} disabled={!!link} />
             </div>
             <button className="ob-btn" disabled={!!busy || !(link || (url && code))} onClick={() => void run('pair', { link, url, code })}>
@@ -231,7 +230,7 @@ function TodayView({ goChat }: { goChat(): void }) {
     <div className="column">
       <header className="view-head">
         <h1>{hour < 11 ? 'Guten Morgen' : hour < 18 ? 'Hallo' : 'Guten Abend'}</h1>
-        <button className="ob-btn" data-size="sm" disabled={!!summary.data?.running} onClick={() => void call('summary.run').then(() => summary.reload(), (e) => setError(errorText(e)))}>
+        <button className="ob-btn summarize-now" data-size="sm" disabled={!!summary.data?.running} onClick={() => void call('summary.run').then(() => summary.reload(), (e) => setError(errorText(e)))}>
           <Icon name="today" />
           {summary.data?.running ? 'Liest …' : 'Zusammenfassen'}
         </button>
@@ -280,7 +279,7 @@ function TodayView({ goChat }: { goChat(): void }) {
           ))}
         </div>
         <form
-          className="row"
+          className="row reminder-form"
           onSubmit={(e) => {
             e.preventDefault();
             void act('reminders.add', { text, at: at || nextHour() }).then(() => setText(''));
@@ -359,7 +358,7 @@ function ChatView() {
           <Messages {...chat} under={(m) => m === latest && <Suggestions list={summary.data?.summary?.parts.flatMap((p) => p.suggestions) ?? []} />} empty={<Empty title="Was steht an?" examples={['Was ist heute wichtig?', 'Lerne mich kennen: stell mir Fragen', 'Was weißt du über mich?']} onExample={(t) => void chat.send(t)} />} />
           <Approvals list={approvals} />
           {chat.error && <p className="note danger">{chat.error}</p>}
-          <Composer onSend={chat.send} onStop={chat.stop} busy={chat.busy} initial={prefill} autoFocus attach claude />
+          <Composer onSend={chat.send} onStop={chat.stop} busy={chat.busy} initial={prefill} autoFocus attach claude commands />
         </>
       )}
     </div>

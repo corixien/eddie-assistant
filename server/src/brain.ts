@@ -192,7 +192,8 @@ export class Brain {
 
   /** Überblick für den Systemprompt: welche Akten es gibt, ohne deren Inhalt. */
   index(max = 80): string {
-    const files = this.list().filter((e) => !e.dir && e.path !== STICKY);
+    // Skills stehen im Systemprompt schon mit Namen und Zweck
+    const files = this.list().filter((e) => !e.dir && e.path !== STICKY && !e.path.startsWith('skills/'));
     const shown = files.filter((e) => !e.path.startsWith('tagebuch/')).slice(0, max);
     const diary = files.filter((e) => e.path.startsWith('tagebuch/')).length;
     return [...shown.map((e) => e.path), diary ? `tagebuch/ (${diary} Tage)` : ''].filter(Boolean).join('\n');

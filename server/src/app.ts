@@ -5,6 +5,7 @@ import { Api } from './api.ts';
 import { Approvals } from './approvals.ts';
 import { Brain } from './brain.ts';
 import { Calls } from './calls.ts';
+import { wayHints } from './catalog.ts';
 import { authorizer, Chat } from './chat.ts';
 import { chatPrompt, nowLine, situation } from './agent/prompt.ts';
 import { eddieTools } from './agent/tools.ts';
@@ -83,7 +84,7 @@ export function createApp(options: AppOptions = {}) {
     home: config.paths.home,
     tools: (abort) => eddieTools({ ...deps, sources, skills: extensions.skills, abort }, 'chat') as never,
     authorize: authorizer({ config, db, approvals }),
-    instructions: () => `${chatPrompt({ settings: config.value, sticky: brain.sticky(), index: brain.index(), skills: extensions.skills.list(), now: null })}
+    instructions: () => `${chatPrompt({ settings: config.value, sticky: brain.sticky(), index: brain.index(), skills: extensions.skills.list(), ways: wayHints(config, db.get('services.sheet') ?? ''), now: null })}
 
 Dieses Gespräch läuft in der Claude-App oder auf claude.ai. Deine Werkzeuge heißen mcp__eddie__…; Dateien und Befehle auf dem Rechner stehen hier nicht zur Verfügung. Der Ordner, in dem du bist, ist nur der Einstieg: such darin nichts, antworte einfach.
 `,
@@ -113,6 +114,7 @@ Dieses Gespräch läuft in der Claude-App oder auf claude.ai. Deine Werkzeuge he
   chat.on('delta', (d) => hub.broadcast('chat.delta', d));
   chat.on('activity', (a) => hub.broadcast('chat.activity', a));
   chat.on('busy', (busy) => hub.broadcast('chat.busy', { busy }));
+  chat.on('work', (label) => hub.broadcast('chat.work', { label }));
   chat.on('limit', (limit) => hub.broadcast('limit', limit));
   approvals.on('new', (a) => hub.broadcast('approval.new', a));
   approvals.on('resolved', (r) => hub.broadcast('approval.resolved', r));

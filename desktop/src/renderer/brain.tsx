@@ -1,11 +1,16 @@
 /** Eddies Akten ansehen und ändern. */
-import { useState } from 'react';
-import { call, errorText, useServer, when } from './api.ts';
+import { useEffect, useState } from 'react';
+import { app, call, errorText, onPhone, useEvent, useServer, when } from './api.ts';
 import type { BrainEntry } from '../../../shared/protocol.ts';
 import { Empty, Icon, IconButton } from './ui.tsx';
 import { ask } from './select.tsx';
 
 type Hit = { path: string; line: number; text: string };
+
+/** skills/morgen/SKILL.md heißt in der Liste so, wie man es im Chat tippt: /morgen */
+const skillName = (path: string) => path.match(/^skills\/([^/]+)\/SKILL\.md$/)?.[1];
+const title = (path: string) => (skillName(path) ? `/${skillName(path)}` : path);
+const leaf = (path: string) => (skillName(path) ? `/${skillName(path)}` : path.startsWith('skills/') ? path.slice(7) : path.split('/').pop());
 
 export function Brain() {
   const tree = useServer<BrainEntry[]>('brain.list', undefined, ['brain']);
@@ -18,6 +23,20 @@ export function Brain() {
   const [showTrash, setShowTrash] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const dirty = text !== saved;
+  // am Handy liegt die geöffnete Akte über der Liste, „Zurück“ führt zur Liste
+  const detail = !!path || showTrash;
+  useEffect(() => {
+    if (onPhone()) void app('native.detail', { open: detail }).catch(() => {});
+    return () => void (onPhone() && app('native.detail', { open: false }).catch(() => {}));
+  }, [detail]);
+  const back = async () => {
+    if (dirty && !(await ask('Ungespeicherte Änderungen verwerfen?', 'Verwerfen'))) return;
+    setPath(null);
+    setText('');
+    setSaved('');
+    setShowTrash(false);
+  };
+  useEvent('native.back', () => void back());
 
   const open = async (next: string) => {
     if (dirty && !(await ask('Ungespeicherte Änderungen verwerfen?', 'Verwerfen'))) return;
@@ -56,8 +75,9 @@ export function Brain() {
   };
 
   return (
-    <div className="split">
+    <div className={detail ? 'split open' : 'split'}>
       <aside className="split-side">
+        {onPhone() && <h1>Gehirn</h1>}
         <form
           className="row"
           onSubmit={(e) => {
@@ -80,19 +100,19 @@ export function Brain() {
           {hits
             ? hits.map((h, i) => (
                 <button key={i} className="tree-item" onClick={() => void open(h.path)}>
-                  <span>{h.path}</span>
+                  <span>{title(h.path)}</span>
                   <span className="ob-muted small clip">{h.text}</span>
                 </button>
               ))
-            : tree.data?.map((e) =>
+            : tree.data?.filter((e) => !(e.dir && e.path.startsWith('skills/'))).map((e) =>
                 e.dir ? (
                   <div key={e.path} className="tree-dir">
                     <Icon name="folder" />
-                    {e.path}
+                    {e.path === 'skills' ? 'Skills (im Chat mit /)' : e.path}
                   </div>
                 ) : (
                   <button key={e.path} className={`tree-item ${e.path.includes('/') ? 'nested' : ''}`} aria-current={path === e.path ? 'true' : undefined} onClick={() => void open(e.path)}>
-                    {e.path.split('/').pop()}
+                    {leaf(e.path)}
                   </button>
                 ),
               )}
@@ -104,6 +124,12 @@ export function Brain() {
         </button>
       </aside>
       <section className="split-main">
+        {onPhone() && detail && (
+          <button type="button" className="ob-btn split-back" data-variant="ghost" data-size="sm" onClick={() => void back()}>
+            <Icon name="back" />
+            <span>Gehirn</span>
+          </button>
+        )}
         {(error || tree.error) && <p className="note danger">{error ?? tree.error}</p>}
         {showTrash ? (
           <div className="list">
@@ -111,7 +137,7 @@ export function Brain() {
             {trash.data?.map((t) => (
               <div key={t.id} className="row-item">
                 <div className="grow">
-                  <div>{t.path}</div>
+                  <div>{title(t.path)}</div>
                   <div className="ob-muted small">
                     {t.why === 'geloescht' ? 'gelöscht' : 'alte Fassung'} · {when(t.ts)}
                   </div>
@@ -125,7 +151,7 @@ export function Brain() {
         ) : path ? (
           <>
             <header className="view-head">
-              <h2>{path}</h2>
+              <h2 title={path}>{title(path)}</h2>
               <div className="row">
                 {path !== 'haftzettel.md' && (
                   <IconButton

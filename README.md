@@ -52,6 +52,12 @@ in der Zusammenfassung steht und was Eddie dort tun soll. **Zusammenfassen** (au
 markiert es als gelesen und schlägt vor, was zu tun ist. Geht eine Verbindung oder ein Programm, nimmt Eddie das statt
 der Webseite. Gefragt wirst du, bevor etwas rausgeht: Senden, Löschen, Abgeben, Kaufen.
 
+## Skills
+
+Im Chat mit Eddie zeigt **/** die Skills: `/zusammenfassen`, `/morgen`, `/aufräumen`, `/antworten`, `/quelle`, `/merken`,
+`/skill`, `/plan`, `/todo`. Jeder beschreibt, was Eddie tut und wie das Ergebnis aussehen soll. Sie liegen unter
+**Gehirn → Skills**: Du kannst sie dort ändern, oder du sagst Eddie, was er anders machen soll.
+
 ## Der Browser
 
 Die PC-App bringt unter **Quellen → Browser** einen richtigen Browser mit (Chromium, über Electron): Tabs, Verlauf,

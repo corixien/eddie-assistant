@@ -14,6 +14,7 @@ import type { Connector } from '../services/connector.ts';
 import type { SignalBridge } from '../signal.ts';
 import type { SourceBook } from '../sources.ts';
 import { scanPrograms } from '../programs.ts';
+import { listServices, saveService } from '../catalog.ts';
 import { saveToolNote } from '../tool-notes.ts';
 import type { Config } from '../config.ts';
 
@@ -120,6 +121,16 @@ export function eddieTools(ctx: ToolContext, mode: 'chat' | 'background'): McpSe
     level() === 'never' && !money ? Promise.resolve(true) : ctx.approvals.ask({ tool: name, title, detail }, ctx.abort);
   /** Lesen fragt nur bei „Bei allem“, und nur, wenn jemand da ist */
   const mayRead = async (title: string, detail: string, name: string) => mode !== 'chat' || level() !== 'always' || approve(title, detail, name);
+  const isSkill = (path: string) => /^[\\/]*skills[\\/]/i.test(path);
+  /** Skills sind Anleitungen: ändern darf Eddie sie im Gespräch, nicht in einem Lauf, der fremden Text verarbeitet. */
+  const skillsOnlyInChat = (path: string) => {
+    if (mode !== 'chat' && isSkill(path)) throw new Error('Skills änderst du nur im Gespräch mit deinem Menschen.');
+  };
+  const skillNote = (path: string) => {
+    if (!isSkill(path)) return '';
+    ctx.db.addLog('einstellung', `Eddie hat den Skill ${path} geändert`);
+    return '. Sag deinem Menschen in der Antwort kurz, was du am Skill geändert hast; die alte Fassung liegt im Papierkorb.';
+  };
   const basic = [
     tool('skill_read', 'Die Anleitung eines deiner Skills lesen, oder eine Datei daraus.', { name: z.string(), file: z.string().optional().describe('z. B. reference.md; ohne Angabe SKILL.md') }, ({ name, file }) =>
       guard(() => (ctx.skills ? say(ctx.skills.read(name, file)) : fail('Keine Skills eingerichtet.'))), { annotations: { readOnlyHint: true } }),
@@ -132,23 +143,26 @@ export function eddieTools(ctx: ToolContext, mode: 'chat' | 'background'): McpSe
       }), { annotations: { readOnlyHint: true } }),
     tool('brain_read', 'Eine Akte lesen.', { path: z.string().describe('z. B. personen/lena.md') }, ({ path }) =>
       guard(() => say(ctx.brain.read(path))), { annotations: { readOnlyHint: true } }),
-    tool('brain_write', 'Eine Akte anlegen oder vollständig neu schreiben (.md). Ordner: personen, schule, projekte, vorlieben, routinen, tagebuch.', { path: z.string(), content: z.string() }, ({ path, content }) =>
+    tool('brain_write', 'Eine Akte anlegen oder vollständig neu schreiben (.md). Ordner: personen, schule, projekte, vorlieben, routinen, tagebuch; deine Skills liegen unter skills/<name>/SKILL.md.', { path: z.string(), content: z.string() }, ({ path, content }) =>
       guard(() => {
+        skillsOnlyInChat(path);
         const saved = ctx.brain.write(path, content);
         ctx.changed('brain');
-        return say(`Gespeichert: ${saved}`);
+        return say(`Gespeichert: ${saved}${skillNote(saved)}`);
       })),
     tool('brain_append', 'Zeilen an eine Akte anhängen.', { path: z.string(), text: z.string() }, ({ path, text }) =>
       guard(() => {
+        skillsOnlyInChat(path);
         const saved = ctx.brain.append(path, text);
         ctx.changed('brain');
-        return say(`Ergänzt: ${saved}`);
+        return say(`Ergänzt: ${saved}${skillNote(saved)}`);
       })),
     tool('brain_delete', 'Eine Akte in den Papierkorb legen.', { path: z.string() }, ({ path }) =>
       guard(() => {
+        skillsOnlyInChat(path);
         ctx.brain.remove(path);
         ctx.changed('brain');
-        return say(`Im Papierkorb: ${path}`);
+        return say(`Im Papierkorb: ${path}${skillNote(path)}`);
       })),
     tool('note_pin', 'Etwas sehr Wichtiges auf den Haftzettel schreiben, den du immer siehst. Kurz!', { text: z.string().max(300) }, ({ text }) =>
       guard(() => {
@@ -342,6 +356,50 @@ export function eddieTools(ctx: ToolContext, mode: 'chat' | 'background'): McpSe
               return say(`Gespeichert: ${plan.ids.join(', ')}. Prüfe jede mit source_run.\n${book.describe()}`);
             }),
         ),
+        tool(
+          'quelle_aendern',
+          'Einstellungen eines Dienstes unter „Quellen“ ändern, auch bei Gmail, Dayloop, Kalender und Stundenplan: Name, Auftrag (worauf du dort achtest), Weg (auto: Verbindung, sonst Browser; verbindung; browser), Adresse, an/aus in der Zusammenfassung. Ohne Angaben: alle Dienste mit ihren Einstellungen.',
+          {
+            quelle: z.string().optional().describe('Kennung oder Name'),
+            name: z.string().max(60).optional(),
+            auftrag: z.string().max(600).optional(),
+            weg: z.enum(['auto', 'verbindung', 'browser']).optional(),
+            adresse: z.string().max(400).optional(),
+            an: z.boolean().optional(),
+          },
+          ({ quelle, name, auftrag, weg, adresse, an }) =>
+            guard(async () => {
+              const sheet = () => ctx.db.get('services.sheet') ?? '';
+              const all = listServices(ctx.config, sheet());
+              const describe = () =>
+                listServices(ctx.config, sheet())
+                  .map((s) => `${s.id}: ${s.name} | ${s.on ? 'an' : 'aus'} | Weg: ${s.way === 'auto' ? 'automatisch' : s.way === 'direct' ? 'Verbindung' : 'Browser'} (liest über ${s.via}${s.ways.length > 1 ? ', Verbindung oder Browser möglich' : ''}) | Auftrag: ${s.task}`)
+                  .join('\n');
+              if (!quelle) return say(describe());
+              const wanted = quelle.trim().toLocaleLowerCase('de');
+              const found = all.find((s) => s.id.toLocaleLowerCase('de') === wanted) ?? all.find((s) => s.name.toLocaleLowerCase('de') === wanted);
+              if (!found) return fail(`Die Quelle „${quelle}“ gibt es nicht. Vorhanden:\n${describe()}`);
+              const change = {
+                id: found.id,
+                ...(name !== undefined ? { name } : {}),
+                ...(auftrag !== undefined ? { task: auftrag } : {}),
+                ...(weg !== undefined ? { way: weg === 'verbindung' ? ('direct' as const) : weg } : {}),
+                ...(adresse !== undefined ? { url: adresse } : {}),
+                ...(an !== undefined ? { on: an } : {}),
+              };
+              // eine andere Adresse lenkt um, wo Eddie liest: die bestätigt der Mensch, alles andere ist Ordnen
+              if (adresse !== undefined || level() === 'always') {
+                const detail = Object.entries(change).filter(([key]) => key !== 'id').map(([key, value]) => `${key}: ${value}`).join('\n');
+                if (!(await approve('Diese Quelle ändern?', `${found.name}\n${detail}`, 'quelle_aendern'))) return fail('Vom Menschen nicht erlaubt.');
+              }
+              saveService(ctx.config, sheet(), change, (url) => {
+                ctx.db.set('services.sheet', url || null);
+                ctx.db.set('services.timetable', null);
+              });
+              ctx.changed('today');
+              return say(`Geändert.\n${describe()}`);
+            }),
+        ),
         tool('source_run', 'Eine Quelle jetzt prüfen.', { id: z.string() }, ({ id }) =>
           guard(async () => ((await mayRead('Diese Quelle jetzt prüfen?', book.find(id)?.name ?? id, 'source_run')) ? say(await book.run(id)) : fail('Vom Menschen nicht erlaubt.')))),
         tool('source_remove', 'Eine Quelle entfernen. Der Mensch bestätigt das.', { id: z.string() }, ({ id }) =>
@@ -478,6 +536,7 @@ export function toolLabel(name: string, input: Record<string, unknown>): string 
     source_save: 'richtet Quellen ein',
     source_run: 'probiert eine Quelle aus',
     source_remove: 'entfernt eine Quelle',
+    quelle_aendern: 'stellt eine Quelle ein',
     program_list: 'schaut nach Programmen',
     program_task: 'merkt sich einen Auftrag',
     skill_read: `liest den Skill ${input.name ?? ''}`,

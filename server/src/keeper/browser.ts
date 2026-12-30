@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { chromium, type BrowserContext, type CDPSession, type ElementHandle, type Frame, type Page } from 'playwright-core';
 import { CURSOR_SCRIPT, DIRTY_SCRIPT, FIELDS_SCRIPT, HIDE_DOTS_SCRIPT, HIDE_SCRIPT, INSPECT_DOTS_SCRIPT, INSPECT_SCRIPT, LOGIN_SCRIPT, MARK_SCRIPT, PASSWORD_FIELD_SCRIPT, SNAPSHOT_SCRIPT, TYPING_SCRIPT } from './page-script.ts';
 import { hostMatches, MONEY, normalizeDomain, type Vault } from './vault.ts';
+import { serviceKey } from '../../../shared/services.ts';
 
 export const VIEWPORT = { width: 1280, height: 800 };
 const KEYS = new Set(['Enter', 'Tab', 'Escape', 'Backspace', 'Delete', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', 'Space', 'Shift+Tab', 'Control+A']);
@@ -408,8 +409,7 @@ export class Browser {
   async #serviceTab(url: string): Promise<{ page: Page; fresh: boolean }> {
     const target = webUrl(url);
     const context = await this.#start();
-    const host = (u: string) => (URL.canParse(u) ? new URL(u).hostname.replace(/^www\./, '') : '');
-    const open = this.#pages(context).find((p) => !this.#mine.has(p) && host(p.url()) === host(target.href));
+    const open = this.#pages(context).find((p) => !this.#mine.has(p) && serviceKey(p.url()) === serviceKey(target.href));
     if (open) return { page: open, fresh: false };
     const page = await this.#newPage(context);
     await page.goto(target.href, { waitUntil: 'domcontentloaded' }).catch((error) => {
@@ -1140,7 +1140,7 @@ export class Browser {
     await visit()
       .catch(async (error) => {
         // lädt die Seite gerade selbst neu (z. B. nach dem Absenden), ein zweiter Versuch
-        if (!/interrupted by another navigation/.test(String(error.message))) throw error;
+        if (!/interrupted by another navigation|ERR_ABORTED/.test(String(error.message))) throw error;
         await page.waitForTimeout(600);
         await visit();
       })

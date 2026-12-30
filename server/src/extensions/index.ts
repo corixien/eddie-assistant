@@ -13,6 +13,7 @@ import { fillTemplate, RECOMMENDED, searchRegistry, type McpTemplate } from './c
 import { GitHub, parseGitHubUrl, type Fetch } from './github.ts';
 import { CLIENT_METADATA_URL, OAuthStore, type OAuthRecord } from './oauth.ts';
 import { checkedUrl, fixedHeaders, probe, remoteTransport, transportFor } from './remote.ts';
+import { BUILTIN_SKILLS } from './builtin-skills.ts';
 import { frontmatter, Skills, slug } from './skills.ts';
 
 const SERVER_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -56,7 +57,9 @@ export class Extensions {
   constructor(deps: ExtensionsDeps) {
     this.#deps = deps;
     this.#github = new GitHub(deps.fetch);
-    this.skills = new Skills(deps.config.paths.home);
+    this.skills = new Skills(join(deps.config.paths.brain, 'skills'));
+    this.skills.adopt(join(deps.config.paths.home, 'skills'));
+    this.skills.seed(BUILTIN_SKILLS);
   }
 
   get #servers(): Record<string, McpServerSetting> {

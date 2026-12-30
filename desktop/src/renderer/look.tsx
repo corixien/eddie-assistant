@@ -28,6 +28,7 @@ export function Look() {
       <div className="look-preview">
         <Eddie size={96} />
       </div>
+      <span className="look-label">Form</span>
       <div className="look-row" role="radiogroup" aria-label="Form">
         {SHAPE_IDS.map((shape) => (
           <button key={shape} className="pick-tile" role="radio" aria-checked={avatar.shape === shape} title={SHAPES[shape].label} aria-label={SHAPES[shape].label} onClick={() => void choose({ shape })}>
@@ -35,6 +36,7 @@ export function Look() {
           </button>
         ))}
       </div>
+      <span className="look-label">Augen</span>
       <div className="look-row" role="radiogroup" aria-label="Augen">
         {EYE_IDS.map((eyes) => (
           <button key={eyes} className="pick-tile" role="radio" aria-checked={avatar.eyes === eyes} title={EYES[eyes].label} aria-label={EYES[eyes].label} onClick={() => void choose({ eyes })}>
@@ -42,6 +44,7 @@ export function Look() {
           </button>
         ))}
       </div>
+      <span className="look-label">Farbe</span>
       <div className="look-row" role="radiogroup" aria-label="Farbe">
         {COLORS.map((color) => (
           <button key={color.value} className="swatch" role="radio" aria-checked={avatar.color === color.value} title={color.label} aria-label={color.label} style={{ background: color.value }} onClick={() => void choose({ color: color.value })} />

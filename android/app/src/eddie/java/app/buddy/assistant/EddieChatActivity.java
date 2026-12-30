@@ -53,6 +53,10 @@ public final class EddieChatActivity extends Screen implements EddieLink.Listene
     private final Map<String, View> questions = new LinkedHashMap<>();
     private StringBuilder streaming = new StringBuilder();
     private boolean busy;
+    /** What he is doing within the answer, and what he does beside the talk (a summary): both are shown. */
+    private String doing, work;
+    private View emptyView;
+    private ImageButton setup;
     /** The server and pairing the shown messages came from: after pairing anew their ids start over. */
     private String loadedFrom = "";
 
@@ -112,7 +116,7 @@ public final class EddieChatActivity extends Screen implements EddieLink.Listene
         LinearLayout root = Ui.column(this);
 
         LinearLayout head = Ui.row(this);
-        head.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8));
+        head.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8));
         figure = new EddieFigure(this);
         head.addView(figure, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
         LinearLayout names = Ui.column(this);
@@ -132,7 +136,7 @@ public final class EddieChatActivity extends Screen implements EddieLink.Listene
             button.setVisibility(View.GONE);
             head.addView(button);
         }
-        ImageButton setup = Ui.iconButton(this, R.drawable.ms_tune, "Einstellungen");
+        setup = Ui.iconButton(this, R.drawable.ms_tune, "Einstellungen");
         setup.setOnClickListener(v -> startActivity(new Intent(this, EddiePairActivity.class)));
         head.addView(setup);
         root.addView(head, Ui.full());
@@ -140,20 +144,20 @@ public final class EddieChatActivity extends Screen implements EddieLink.Listene
             backToEddie = next == EddieViews.CODE;
             choose(next);
         });
-        root.addView(ways, EddieViews.margins(this, Ui.full(), 14, 0, 14, 8));
+        root.addView(ways, EddieViews.margins(this, Ui.full(), 12, 0, 12, 8));
         eddiePane = Ui.column(this);
 
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         messages = Ui.column(this);
-        messages.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
+        messages.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
         messages.setGravity(Gravity.BOTTOM);
         scroll.addView(messages);
         eddiePane.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
         approvals = Ui.column(this);
-        approvals.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
-        eddiePane.addView(approvals, Ui.full());
+        approvals.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
+        eddiePane.addView(EddieViews.atMost(this, approvals, (int) (getResources().getDisplayMetrics().heightPixels * 0.3f)), Ui.full());
 
         composer = new EddieComposer(this, this, "Nachricht an Eddie", EddieViews.EDDIE);
         eddiePane.addView(composer.view(), Ui.full());
@@ -274,8 +278,10 @@ public final class EddieChatActivity extends Screen implements EddieLink.Listene
         boolean coding = way == EddieViews.CODE && code != null;
         title.setText(coding ? "Claude Code" : "Eddie");
         status.setText(coding ? code.status() : eddieStatus);
-        figure.mood(coding ? code.mood() : listening ? EddieFigure.LISTENING : busy ? EddieFigure.THINKING : mood());
+        figure.mood(coding ? code.mood() : listening ? EddieFigure.LISTENING : busy || work != null ? EddieFigure.THINKING : mood());
         for (View button : codeButtons) button.setVisibility(coding ? View.VISIBLE : View.GONE);
+        // four buttons would cut "Claude Code" off on a narrow phone; the settings are under "Mehr" too
+        setup.setVisibility(coding ? View.GONE : View.VISIBLE);
     }
 
     void showPage(View next) {
@@ -554,16 +560,32 @@ public final class EddieChatActivity extends Screen implements EddieLink.Listene
             streaming = new StringBuilder();
             streamingView = null;
             activityView = null;
+            emptyView = null;
         }
         try {
             EddieLink.get().call("chat.history", new JSONObject().put("limit", 80), (result, error) -> {
                 if (!(result instanceof JSONArray)) return;
                 JSONArray list = (JSONArray) result;
                 for (int i = 0; i < list.length(); i++) add(list.optJSONObject(i), false);
+                if (shownIds.isEmpty()) showEmpty();
                 bottom();
             });
         } catch (JSONException ignored) {
         }
+        // whoever looks only now still sees that he is at work
+        EddieLink.get().call("chat.state", null, (result, error) -> {
+            if (!(result instanceof JSONObject)) return;
+            JSONObject now = (JSONObject) result;
+            removeTail();
+            busy = now.optBoolean("busy");
+            doing = now.isNull("activity") ? null : now.optString("activity");
+            work = now.isNull("work") ? null : now.optString("work");
+            streaming = new StringBuilder(now.optString("streaming"));
+            composer.setBusy(busy);
+            addTail();
+            paintHead();
+            bottom();
+        });
         EddieLink.get().call("today.get", null, (result, error) -> {
             if (!(result instanceof JSONObject)) return;
             JSONArray list = ((JSONObject) result).optJSONArray("approvals");
@@ -578,6 +600,7 @@ public final class EddieChatActivity extends Screen implements EddieLink.Listene
     private void add(JSONObject m, boolean fresh) {
         if (m == null || !shownIds.add(m.optInt("id"))) return;
         String role = m.optString("role"), text = m.optString("text");
+        hideEmpty();
         removeTail();
         TextView bubble = bubble(role, text);
         messages.addView(bubble, bubbleParams(role));
@@ -605,6 +628,10 @@ public final class EddieChatActivity extends Screen implements EddieLink.Listene
                     boolean done = s.optBoolean("done");
                     Button b = Ui.button(this, (done ? "✓ " : "") + s.optString("label"), false);
                     b.setAllCaps(false);
+                    // a long order wraps instead of being cut off
+                    b.setSingleLine(false);
+                    b.setMaxLines(3);
+                    b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
                     b.setEnabled(!done);
                     b.setAlpha(done ? 0.5f : 1f);
                     b.setOnClickListener(v -> {
@@ -649,14 +676,42 @@ public final class EddieChatActivity extends Screen implements EddieLink.Listene
     }
 
     private void addTail() {
-        if (!busy) return;
-        if (streaming.length() > 0) {
+        if (!busy && work == null) return;
+        hideEmpty();
+        if (busy && streaming.length() > 0) {
             if (streamingView == null) streamingView = bubble("eddie", "");
             streamingView.setText(streaming.toString());
             messages.addView(streamingView, bubbleParams("eddie"));
         }
-        if (activityView == null) activityView = Ui.text(this, "denkt nach …", 13, Ui.MUTED);
+        if (activityView == null) activityView = Ui.text(this, "", 13, Ui.MUTED);
+        activityView.setText((doing != null ? doing : work != null ? work : "denkt nach") + " …");
         messages.addView(activityView, bubbleParams("eddie"));
+    }
+
+    /** Nothing said yet: what this chat is for, with something to tap (as in Claude Code's). */
+    private void showEmpty() {
+        if (emptyView != null || busy || work != null) return;
+        LinearLayout box = Ui.column(this);
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        box.setPadding(0, 0, 0, Ui.dp(this, 24));
+        TextView t = Ui.text(this, "Was steht an?", 15, Ui.MUTED);
+        t.setGravity(Gravity.CENTER_HORIZONTAL);
+        t.setPadding(0, 0, 0, Ui.dp(this, 8));
+        box.addView(t);
+        for (String example : new String[]{"Was ist heute wichtig?", "Erinnere mich um 18 Uhr an Latein", "Was weißt du über mich?"}) {
+            Button chip = EddieViews.pill(this, example, false, 40);
+            chip.setTextSize(13);
+            chip.setOnClickListener(v -> composer.setText(example));
+            box.addView(chip, Ui.wrap());
+        }
+        emptyView = box;
+        messages.addView(box, Ui.full());
+    }
+
+    private void hideEmpty() {
+        if (emptyView == null) return;
+        messages.removeView(emptyView);
+        emptyView = null;
     }
 
     private void bottom() {
@@ -713,16 +768,25 @@ public final class EddieChatActivity extends Screen implements EddieLink.Listene
                 bottom();
                 break;
             case "chat.activity":
-                if (activityView != null) activityView.setText(d.isNull("label") ? "denkt nach …" : d.optString("label") + " …");
+                doing = d.isNull("label") ? null : d.optString("label");
+                removeTail();
+                addTail();
+                break;
+            case "chat.work":
+                work = d.isNull("label") ? null : d.optString("label");
+                removeTail();
+                addTail();
+                paintHead();
+                bottom();
                 break;
             case "chat.busy":
                 busy = d.optBoolean("busy");
                 composer.setBusy(busy);
                 removeTail();
                 if (!busy) {
+                    doing = null;
                     streaming = new StringBuilder();
                     streamingView = null;
-                    activityView = null;
                 }
                 addTail();
                 paintHead();

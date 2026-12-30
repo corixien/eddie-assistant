@@ -199,7 +199,7 @@ function Connections({ servers, busy, run, signIn, taskOf, usedBy, onTask }: { s
           return (
             <div key={s.name} className="row-item connection">
               <span className="grow">
-                <strong>{s.name}</strong> <span className={`chip ${tone}`}>{busy === s.name ? 'prüft …' : s.state === 'ready' ? `${label} · ${s.tools} Werkzeuge` : label}</span>
+                <strong>{s.name}</strong> <span className={`chip ${tone}`}>{busy === s.name ? 'prüft …' : s.state === 'ready' ? `${label} · ${s.tools} ${s.tools === 1 ? 'Werkzeug' : 'Werkzeuge'}` : label}</span>
                 <span className="ob-muted small block">{s.detail || s.target}</span>
                 {s.auth && <span className="ob-muted small block">{WAY[s.auth]}</span>}
                 {taskOf(s.name) && <span className="small block">Auftrag: {taskOf(s.name)}</span>}

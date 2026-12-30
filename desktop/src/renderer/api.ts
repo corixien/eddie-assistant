@@ -92,6 +92,7 @@ export interface ChatState {
   streaming: string;
   activity: string | null;
   busy: boolean;
+  work: string | null;
   error: string | null;
   send(text: string, via?: 'text' | 'voice' | 'screen', images?: string[], files?: { id: string; transcript?: string }[]): Promise<boolean>;
   stop(): void;
@@ -102,6 +103,8 @@ export function useChat(): ChatState {
   const [streaming, setStreaming] = useState('');
   const [activity, setActivity] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** was Eddie neben dem Gespräch tut, z. B. beim Zusammenfassen */
+  const [work, setWork] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -111,7 +114,16 @@ export function useChat(): ChatState {
     );
   }, []);
   useEffect(load, [load]);
-  useEvent('state', (s) => s.connection === 'online' && load());
+  // wer erst jetzt hinschaut, sieht trotzdem, dass Eddie schon dran ist
+  const catchUp = useCallback(() => {
+    call<{ busy: boolean; activity: string | null; streaming: string; work: string | null }>('chat.state').then(
+      (now) => (setBusy(now.busy), setActivity(now.activity), setStreaming(now.streaming), setWork(now.work)),
+      () => {},
+    );
+  }, []);
+  useEffect(catchUp, [catchUp]);
+  useEvent('state', (s) => s.connection === 'online' && (load(), catchUp()));
+  useEvent('chat.work', (d) => setWork(d.label));
   useEvent('chat.message', (m: ChatMessage) => {
     setMessages((list) => (list.some((x) => x.id === m.id) ? list : [...list, m]));
     if (m.role !== 'user') setStreaming('');
@@ -128,6 +140,7 @@ export function useChat(): ChatState {
     streaming,
     activity,
     busy,
+    work,
     error,
     async send(text, via = 'text', images, files) {
       try {

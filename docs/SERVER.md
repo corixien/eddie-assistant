@@ -152,6 +152,9 @@ Unter **Quellen** steht in beiden Apps jeder Dienst einmal. Antippen öffnet ihn
 Zusammenfassung steht und was Eddie dort tun soll. Nimmt Eddie eine Verbindung oder ein Programm, steht das unter dem
 Namen.
 
+- **Zahnrad:** Name, Auftrag (schon vorausgefüllt) und der Weg: **Automatisch** (Verbindung, und wenn die etwas nicht
+  kann, die Seite im Browser), **Verbindung** oder **Browser**. **Mit Eddie ändern** führt in den Chat, dort sagst du,
+  was anders werden soll.
 - **Neue Dienste:** **+** zeigt die bekannten als Kacheln, dazu „Eigene Webseite“. Oder du bittest Eddie im Chat darum.
   E-Mail-Postfächer über IMAP und iCal-Kalender richtet Eddie so ein; das App-Passwort trägst du im Zahnrad ein.
 - **Webseiten** (Schulmail, Lernplattform, Vertretungsplan …) öffnen sich im Browser, ein Tab je Dienst. Braucht eine
@@ -171,6 +174,12 @@ selbst, wenn du es nicht abschaltest. Der Bericht steht unter **Heute** und im C
 wenn er steht, wird das Gelesene als gelesen markiert. Messenger im Browser liest ein eigener Lauf, der nur diese eine
 Seite ansehen kann; der Lauf, der zusammenfasst, hat gar keine Werkzeuge. Nur Signal holt Eddie laufend ab (ohne
 Claude), weil signal-cli Nachrichten nicht aufhebt.
+
+## Skills
+
+Die mitgelieferten Skills (`/zusammenfassen`, `/morgen`, `/aufräumen`, `/antworten`, `/quelle`, `/merken`, `/skill`,
+`/plan`, `/todo`) legt der Server einmal unter `brain/skills/` an. Was du änderst oder löschst, bleibt so; neue kommen
+mit einem Update dazu.
 
 ## Messenger verbinden
 

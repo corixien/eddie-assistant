@@ -130,10 +130,12 @@ export class Jobs {
   }
 
   async check(reminder: Reminder): Promise<void> {
+    // im Chat soll zu sehen sein, dass er dran ist, bevor die Nachricht kommt
+    const work = this.#deps.chat.working('sieht nach');
     const result = await this.#background(
       'Du hast dir selbst einen Weckruf gestellt. Erledige den Prüfauftrag. Antworte mit genau „NICHTS“, wenn der Mensch nichts erfahren muss, sonst mit der kurzen Nachricht an ihn.',
       `Prüfauftrag: ${reminder.text}`,
-    );
+    ).finally(() => work.done());
     if (result.error === 'limit') {
       this.#deps.db.addReminder({ due: this.#deps.chat.limit.blockedUntil ?? Date.now() + 1_800_000, kind: 'check', text: reminder.text, urgency: reminder.urgency, repeat: null });
       return;

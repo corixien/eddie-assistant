@@ -147,8 +147,13 @@ Fragen:
 
 ## Erweiterungen und Quellen
 
-- Verbindungen, Skills und Plugins fügst nur du hinzu; Claude hat dafür kein Werkzeug und darf weder die Einstellungen
-  noch den Skill-Ordner beschreiben.
+- Verbindungen und Plugins fügst nur du hinzu; Claude hat dafür kein Werkzeug und darf die Einstellungen-Datei nicht
+  beschreiben.
+- Skills liegen als Akten im Gehirn. Im Gespräch mit dir darf Eddie sie ohne Rückfrage anlegen und ändern, in
+  Hintergrundläufen nicht. Jede Änderung steht im Protokoll (das schreibt der Server, nicht Eddie), die alte Fassung
+  liegt im Papierkorb. Das Risiko dabei: Ein Text aus einer Mail oder Webseite, auf den Eddie hereinfällt, könnte so in
+  einen Skill wandern und dort bleiben. Sieh nach, wenn er eine Änderung meldet, die du nicht wolltest.
+- Eine Quelle stellt Eddie auf deine Bitte um (Name, Auftrag, Weg). Eine neue Adresse bestätigst du vorher.
 - Werkzeuge fremder Verbindungen laufen durch dieselbe Prüfung. Klingt der Name nach Lesen (`get`, `list`, `search` …),
   läuft es ohne Frage, sonst fragt Eddie. Füge nur Verbindungen hinzu, denen du traust.
 - Eine Ausnahme gilt für deine eigenen Portale (Verbindungen namens `website…` oder `dayloop…`): Ordnen läuft dort ohne

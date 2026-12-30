@@ -48,21 +48,28 @@ test('Kopfzeilen eines Skills, auch mehrzeilig', () => {
   assert.throws(() => parseGitHubUrl('https://example.com/a/b'));
 });
 
-test('Skills anlegen, lesen und entfernen; das Modell darf sie nicht schreiben', async (t) => {
+test('Skills anlegen, lesen und entfernen; sie liegen im Gehirn und gehen nur über brain_write', async (t) => {
   const config = home(t);
   const ext = extensions(config);
+  // die mitgelieferten sind beim ersten Start da
+  const builtin = ext.installed().skills.map((s) => s.name);
+  assert.deepEqual(builtin, ['antworten', 'aufräumen', 'merken', 'morgen', 'plan', 'quelle', 'skill', 'todo', 'zusammenfassen']);
+  // was der Mensch löscht, kommt beim nächsten Start nicht wieder
+  ext.skills.remove('todo');
+  assert.equal(extensions(config).skills.has('todo'), false);
+  assert.ok(extensions(config).skills.has('morgen'));
   const name = await ext.addSkill({ name: 'Vokabeln abfragen', description: 'Wenn ich Latein üben will', instructions: 'Frag zehn Wörter ab.' });
   assert.equal(name, 'vokabeln-abfragen');
-  assert.equal(ext.installed().skills[0]!.description, 'Wenn ich Latein üben will');
+  assert.equal(ext.installed().skills.find((s) => s.name === name)!.description, 'Wenn ich Latein üben will');
   assert.match(ext.skills.read(name), /Frag zehn Wörter ab/);
   assert.throws(() => ext.skills.read(name, '../../settings.json'), /Ungültiger Dateiname/);
   assert.throws(() => ext.skills.read('..'), /gibt es nicht/);
 
   const context = policyContext(config);
-  const write = decide('Write', { file_path: join(config.paths.home, 'skills', name, 'SKILL.md') }, context);
+  const write = decide('Write', { file_path: join(config.paths.brain, 'skills', name, 'SKILL.md') }, context);
   assert.equal(write.kind, 'deny');
   assert.equal(ext.skills.remove(name), true);
-  assert.deepEqual(ext.installed().skills, []);
+  assert.ok(!ext.installed().skills.some((s) => s.name === name));
 });
 
 test('ein Plugin bringt Skills, Befehle und Verbindungen mit, Hooks nicht', async (t) => {
@@ -91,10 +98,11 @@ test('ein Plugin bringt Skills, Befehle und Verbindungen mit, Hooks nicht', asyn
   assert.deepEqual(added.skills, ['hello', 'commit']);
   assert.match(ext.skills.read('hello'), /more\.md/);
   assert.ok(config.value.mcpServers.far);
-  assert.equal(existsSync(join(config.paths.home, 'skills', 'hello', 'hooks.json')), false);
+  assert.equal(existsSync(join(config.paths.brain, 'skills', 'hello', 'hooks.json')), false);
 
   assert.equal(ext.removePlugin('demo'), true);
-  assert.deepEqual(ext.installed(), { servers: [], skills: [], plugins: [] });
+  const left = ext.installed();
+  assert.deepEqual([left.servers, left.skills.filter((s) => s.origin !== 'mitgeliefert'), left.plugins], [[], [], []]);
 });
 
 test('Verzeichniseinträge und fremde Programme', () => {

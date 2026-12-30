@@ -92,7 +92,7 @@ function Terminal() {
   }, [output]);
 
   return (
-    <div className="shell">
+    <div className="console">
       <pre className="terminal" ref={box}>
         {output || 'Befehle laufen auf dem Server.'}
       </pre>

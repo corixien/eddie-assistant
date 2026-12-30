@@ -1,6 +1,6 @@
 /** Kleine Bausteine: Icon, Eddie-Figur, Nachrichtenliste, Eingabe, Rückfragen. */
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { app, onPhone, time, useEvent, type PendingApproval } from './api.ts';
+import { app, call, onPhone, time, useEvent, type PendingApproval } from './api.ts';
 import { useAttachments, type Outgoing } from './attach.ts';
 import { useDictation } from './dictation.ts';
 import type { ChatMessage } from '../../../shared/protocol.ts';
@@ -14,7 +14,7 @@ export function Icon({ name }: { name: string }) {
 
 export function IconButton({ icon, label, onClick, pressed, disabled, variant = 'ghost' }: { icon: string; label: string; onClick(): void; pressed?: boolean; disabled?: boolean; variant?: string }) {
   return (
-    <button className="ob-btn" data-variant={variant} data-size="icon" aria-label={label} title={label} aria-pressed={pressed} disabled={disabled} onClick={onClick}>
+    <button type="button" className="ob-btn" data-variant={variant} data-size="icon" aria-label={label} title={label} aria-pressed={pressed} disabled={disabled} onClick={onClick}>
       <Icon name={icon} />
     </button>
   );
@@ -42,14 +42,16 @@ export function Rich({ text }: { text: string }) {
       {blocks.map((block, b) => {
         if (block.startsWith('```')) return <pre key={b}>{block.replace(/^```\w*\n?|```$/g, '')}</pre>;
         const lines = block.split('\n');
-        if (lines.every((l) => /^\s*([-*•]|\d+\.)\s/.test(l)))
+        if (lines.every((l) => /^\s*([-*•]|\d+\.)\s/.test(l))) {
+          const List = lines.every((l) => /^\s*\d+\./.test(l)) ? 'ol' : 'ul';
           return (
-            <ul key={b}>
+            <List key={b} start={List === 'ol' ? parseInt(lines[0]!, 10) : undefined}>
               {lines.map((l, i) => (
                 <li key={i}>{inline(l.replace(/^\s*([-*•]|\d+\.)\s/, ''))}</li>
               ))}
-            </ul>
+            </List>
           );
+        }
         return (
           <p key={b}>
             {lines.map((l, i) => (
@@ -68,12 +70,12 @@ export function Rich({ text }: { text: string }) {
 /** Was in der Liste stehen kann; „step“ ist ein Werkzeugaufruf von Claude Code. */
 export type Shown = Omit<ChatMessage, 'role'> & { role: ChatMessage['role'] | 'step' };
 
-export function Messages({ messages, streaming, activity, busy, empty, thinking, under }: { messages: Shown[]; streaming: string; activity: string | null; busy: boolean; empty: ReactNode; thinking?: ReactNode; under?(message: Shown): ReactNode }) {
+export function Messages({ messages, streaming, activity, busy, work = null, empty, thinking, under }: { messages: Shown[]; streaming: string; activity: string | null; busy: boolean; work?: string | null; empty: ReactNode; thinking?: ReactNode; under?(message: Shown): ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   useLayoutEffect(() => {
     if (stick.current && box.current) box.current.scrollTop = box.current.scrollHeight;
-  }, [messages, streaming, activity, busy]);
+  }, [messages, streaming, activity, busy, work]);
   // erscheint darunter eine Rückfrage, wird die Liste kürzer: das Ende bleibt trotzdem sichtbar
   useEffect(() => {
     const el = box.current!;
@@ -91,7 +93,7 @@ export function Messages({ messages, streaming, activity, busy, empty, thinking,
       }}
       aria-live="polite"
     >
-      {!messages.length && !busy && empty}
+      {!messages.length && !busy && !work && empty}
       {messages.map((m) => m.role === 'step' ? (
         <div key={m.id} className="step" title={m.text}>
           <Icon name={m.kind ?? 'dots'} />
@@ -110,7 +112,7 @@ export function Messages({ messages, streaming, activity, busy, empty, thinking,
           </span>
         </div>
       ))}
-      {busy && (
+      {(busy || work) && (
         <div className="msg from-eddie">
           {streaming && (
             <div className="bubble">
@@ -119,7 +121,7 @@ export function Messages({ messages, streaming, activity, busy, empty, thinking,
           )}
           <span className="activity">
             {thinking ?? <Eddie size={18} mood="thinking" />}
-            <span className="ob-shimmer">{activity ?? 'denkt nach'}</span>
+            <span className="ob-shimmer">{activity ?? work ?? 'denkt nach'}</span>
           </span>
         </div>
       )}
@@ -176,6 +178,29 @@ function Recorder({ dictation }: { dictation: ReturnType<typeof useDictation> })
 }
 
 type Via = 'text' | 'voice' | 'screen';
+
+/** Ein Skill, der sich mit /name aufrufen lässt. */
+export interface Command {
+  name: string;
+  description: string;
+}
+const plain = (text: string) => text.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
+
+/** Die Liste über dem Feld, solange am Anfang nur „/…“ steht. */
+function useCommands(text: string, on: boolean) {
+  const [all, setAll] = useState<Command[]>([]);
+  const [pick, setPick] = useState(0);
+  const [closed, setClosed] = useState(false);
+  const typing = on && /^\/[\p{L}\p{N}-]*$/u.test(text);
+  useEffect(() => {
+    setPick(0);
+    if (!typing) return setClosed(false);
+    void call<Command[]>('commands.list').then(setAll, () => {});
+  }, [typing]);
+  useEffect(() => setPick(0), [text]);
+  const list = typing && !closed ? all.filter((c) => plain(c.name).startsWith(plain(text.slice(1)))) : [];
+  return { list, pick: Math.min(pick, Math.max(0, list.length - 1)), setPick, close: () => setClosed(true) };
+}
 
 /** Was man an eine Nachricht hängen kann. */
 const ADD: { label: string; icon: string; accept?: string }[] = [
@@ -238,8 +263,13 @@ function AddMenu({ onFiles }: { onFiles(files: File[]): void }) {
   );
 }
 
-export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Eddie', autoFocus, attach, claude, initial = '' }: { initial?: string; onSend(text: string, via: Via, images?: string[], files?: Outgoing['files']): Promise<boolean>; onStop(): void; busy: boolean; placeholder?: string; autoFocus?: boolean; attach?: boolean; claude?: boolean }) {
+export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Eddie', autoFocus, attach, claude, commands, initial = '' }: { initial?: string; onSend(text: string, via: Via, images?: string[], files?: Outgoing['files']): Promise<boolean>; onStop(): void; busy: boolean; placeholder?: string; autoFocus?: boolean; attach?: boolean; claude?: boolean; commands?: boolean }) {
   const [text, setText] = useState(initial);
+  const slash = useCommands(text, !!commands);
+  const complete = (name: string) => {
+    setText(`/${name} `);
+    field.current?.focus();
+  };
   const attached = useAttachments();
   // Anhänge gibt es hier am PC; am Handy hat die App ihre eigene Eingabe
   const attaching = !!attach && !onPhone();
@@ -292,7 +322,7 @@ export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Edd
   };
 
   /** Die Frage als neuer Chat bei Claude: dort liegt sie auf allen Geräten. Am Handy hat die App ihren eigenen Knopf. */
-  const asking = !!claude && !onPhone() && !!text.trim() && !attached.items.length;
+  const asking = !!claude && !onPhone() && !!text.trim() && !text.startsWith('/') && !attached.items.length;
   const askClaude = async () => {
     await app('claude.ask', { text: text.trim() });
     setText('');
@@ -341,6 +371,16 @@ export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Edd
           ))}
         </div>
       )}
+      {slash.list.length > 0 && !recording && (
+        <div className="slash" role="listbox" aria-label="Befehle">
+          {slash.list.map((c, i) => (
+            <button key={c.name} type="button" role="option" aria-selected={i === slash.pick} className="slash-row" ref={(el) => void (i === slash.pick && el?.scrollIntoView({ block: 'nearest' }))} onPointerDown={(e) => e.preventDefault()} onPointerMove={() => slash.setPick(i)} onClick={() => complete(c.name)}>
+              <strong>/{c.name}</strong>
+              <span className="clip">{c.description}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className={`composer ${recording ? 'recording' : ''}`} onClick={(e) => e.target === e.currentTarget && field.current?.focus()}>
         {attaching && !recording && <AddMenu onFiles={attached.add} />}
         <textarea
@@ -355,6 +395,19 @@ export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Edd
           }}
           onPaste={paste}
           onKeyDown={(e) => {
+            if (slash.list.length && !recording) {
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                return slash.setPick((slash.pick + (e.key === 'ArrowDown' ? 1 : slash.list.length - 1)) % slash.list.length);
+              }
+              // Escape schließt erst die Liste, nicht gleich das Fenster
+              if (e.key === 'Escape') return void (e.preventDefault(), e.stopPropagation(), slash.close());
+              // steht der Befehl schon ganz da, schickt Enter ihn ab
+              if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && !slash.list.some((c) => `/${c.name}` === text))) {
+                e.preventDefault();
+                return complete(slash.list[slash.pick]!.name);
+              }
+            }
             if (recording && e.key === 'Escape') return dictation.cancel();
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();

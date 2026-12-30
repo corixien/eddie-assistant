@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { decide, decideExact, decideReading, type PolicyContext } from '../src/agent/policy.ts';
 import type { RunRequest } from '../src/agent/runner.ts';
+import { listServices } from '../src/catalog.ts';
 import { Connector } from '../src/services/connector.ts';
 import { mayClick, readerStep, Summarizer, suggestion } from '../src/summary.ts';
 import { FakeRunner, pair, startApp, type Script } from './helpers.ts';
@@ -104,7 +105,9 @@ test('Quellen: abschalten, Auftrag, hinzufügen und entfernen', async () => {
   assert.deepEqual([gmail.on, gmail.task], [false, 'Nur Schule zählt']);
   await pc.peer.request('services.save', { id: 'gmail', on: true, task: '' });
   gmail = (await pc.peer.request('services.list')).find((s: any) => s.id === 'gmail');
-  assert.deepEqual([gmail.on, gmail.task], [true, '']);
+  // nichts hingeschrieben heißt: der Vorschlag steht wieder da
+  assert.equal(gmail.on, true);
+  assert.match(gmail.task, /Antwort oder Frist/);
 
   await assert.rejects(pc.peer.request('services.save', { id: 'timetable', url: 'https://example.com/x' }), /Google-Sheet/);
   const id = await pc.peer.request('services.add', { template: 'telegram' });
@@ -250,4 +253,74 @@ test('Eigene Portale: ordnen ohne Frage, senden, löschen und abgeben mit Frage'
   assert.equal(decideExact(open, 'mcp__claude_ai_Gmail__trash_thread', '{"threadId":"a"}').kind, 'allow');
   assert.equal(decideExact(open, 'mcp__claude_ai_Gmail__trash_thread', '{"threadId":"a"}').kind, 'deny', 'nur einmal');
   assert.equal(decideReading('Bash').kind, 'deny');
+});
+
+test('Slash-Befehle: der Skill steht in der Anfrage, /zusammenfassen läuft wie der Knopf', async () => {
+  const { app, port, runner } = await setup();
+  const pc = await pair(app, port);
+  const commands = await pc.peer.request('commands.list');
+  assert.ok(commands.some((c: any) => c.name === 'morgen' && c.description));
+
+  await pc.peer.request('chat.send', { text: '/morgen nur Schule' });
+  await app.chat.idle();
+  const asked = runner.calls.at(-1)!;
+  assert.match(asked.prompt, /<skill name="morgen">/);
+  assert.match(asked.prompt, /Zusatz: nur Schule/);
+  assert.equal(app.db.history().find((m) => m.role === 'user')!.text, '/morgen nur Schule', 'im Verlauf steht, was getippt wurde');
+  // auch ohne Umlaut, und ein unbekannter Befehl bleibt Text
+  await pc.peer.request('chat.send', { text: '/aufraumen' });
+  await pc.peer.request('chat.send', { text: '/aufraeumen' });
+  await pc.peer.request('chat.send', { text: '/gibtsnicht' });
+  await app.chat.idle();
+  assert.match(runner.calls.at(-2)!.prompt, /<skill name="aufräumen">/);
+  assert.match(runner.calls.at(-1)!.prompt, /\/gibtsnicht/);
+
+  const before = runner.calls.length;
+  await pc.peer.request('chat.send', { text: '/zusammenfassen' });
+  await app.summary.run();
+  const runs = runner.calls.slice(before);
+  assert.ok(!runs.some((r) => r.system.startsWith('Du bist Eddie')), 'kein Gesprächslauf');
+  assert.match(runs.find((r) => r.system.startsWith('Du fasst'))!.system, /Das Dringende zuerst/, 'die Wünsche aus dem Skill');
+});
+
+test('Beim Zusammenfassen steht im Chat, woran Eddie ist, auch für Geräte, die erst dazukommen', async () => {
+  const { app, port } = await setup();
+  const pc = await pair(app, port);
+  const running = app.summary.run();
+  assert.match(app.chat.state().work!, /fasst zusammen|liest /);
+  await running;
+  await pc.wait('chat.work', (d) => d.label === null);
+  const labels = pc.events.filter((e) => e.name === 'chat.work').map((e) => e.data.label);
+  assert.ok(labels.includes('liest Gmail'), labels.join());
+  assert.ok(labels.includes('schreibt den Bericht'));
+  assert.equal(labels.at(-1), null);
+  assert.equal((await pc.peer.request('chat.state')).work, null);
+});
+
+test('Weg je Quelle: wählbar, mit Rückfall in den Browser, und ein neuer Name ändert den Weg nicht', async () => {
+  const { app, port, called } = await setup();
+  const pc = await pair(app, port);
+  const get = async (id: string) => (await pc.peer.request('services.list')).find((s: any) => s.id === id);
+  let mail = await get('schulmail');
+  assert.deepEqual([mail.way, mail.ways, mail.connection], ['auto', ['direct', 'browser'], 'website']);
+  assert.match(mail.task, /Lehrkräften/, 'ein Auftrag steht von Anfang an da');
+
+  await pc.peer.request('services.save', { id: 'schulmail', name: 'Schulpost' });
+  mail = await get('schulmail');
+  assert.deepEqual([mail.name, mail.via], ['Schulpost', 'website']);
+
+  await pc.peer.request('services.save', { id: 'schulmail', way: 'browser' });
+  mail = await get('schulmail');
+  assert.deepEqual([mail.way, mail.via, mail.uses], ['browser', 'Browser', null]);
+  await assert.rejects(pc.peer.request('services.save', { id: 'signal', way: 'browser' }), /keine Adresse/);
+
+  // „Automatisch“: scheitert die Verbindung, liest er die Seite
+  await pc.peer.request('services.save', { id: 'schulmail', way: 'auto' });
+  app.extensions.call = async () => {
+    throw new Error('Verbindung weg');
+  };
+  const entry = listServices(app.config, '').find((s) => s.id === 'schulmail')!;
+  assert.equal(entry.fallback, 'https://mail.schule.example/');
+  assert.equal(entry.route.by, 'website');
+  assert.deepEqual(called, []);
 });

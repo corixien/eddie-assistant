@@ -4,7 +4,7 @@
  * Zusammenfassung steht und was Eddie dort tun soll.
  */
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import { TEMPLATES, type Service, type ServiceKind } from '../../../shared/services.ts';
+import { TEMPLATES, type Service, type ServiceKind, type Way } from '../../../shared/services.ts';
 import { app, call, errorText, onPhone, useEvent, useServer } from './api.ts';
 import { useSummary } from './summary.tsx';
 import { ask } from './select.tsx';
@@ -56,10 +56,10 @@ export function PaneTabs({ pane, onPane }: { pane: Pane; onPane(pane: Pane): voi
   );
 }
 
-/** Zum Chat mit Eddie, der Text steht schon im Feld. */
+/** Zum Chat mit Eddie; mit `text` steht der schon im Feld. */
 function talkTo(text: string, goChat: () => void): void {
-  if (onPhone()) return void app('native.chat', { text });
-  sessionStorage.setItem('eddie.prefill', text);
+  if (onPhone()) return void app('native.chat', text ? { text } : undefined);
+  if (text) sessionStorage.setItem('eddie.prefill', text);
   localStorage.setItem('chat.who', 'eddie');
   dispatchEvent(new Event('eddie:who'));
   goChat();
@@ -67,7 +67,6 @@ function talkTo(text: string, goChat: () => void): void {
 
 interface Props {
   goChat(): void;
-  goToday(): void;
   pane: Pane;
   onPane(pane: Pane): void;
   browser: ReactNode;
@@ -75,7 +74,7 @@ interface Props {
   openPage(url: string): Promise<unknown>;
 }
 
-export function Sources({ goChat, goToday, pane, onPane, browser, openPage }: Props) {
+export function Sources({ goChat, pane, onPane, browser, openPage }: Props) {
   const services = useServer<Service[]>('services.list', undefined, ['settings']);
   const summary = useSummary();
   /** die Kennung des Dienstes, dessen Zahnrad-Blatt offen ist */
@@ -83,8 +82,6 @@ export function Sources({ goChat, goToday, pane, onPane, browser, openPage }: Pr
   const [adding, setAdding] = useState(false);
   const [tool, setTool] = useState<ToolRef | null>(null);
   const [error, setError] = useState<string | null>(null);
-  /** wann zuletzt auf „Zusammenfassen“ getippt wurde */
-  const [asked, setAsked] = useState(0);
   const list = services.data ?? [];
   const open = list.find((s) => s.id === sheet);
   const inside = !!open || adding;
@@ -112,65 +109,61 @@ export function Sources({ goChat, goToday, pane, onPane, browser, openPage }: Pr
     if (s.kind === 'signal') return void app('openSignal').catch(() => setSheet(s.id));
     void app('openOutside', { url: s.open.url }).catch(fail);
   };
+  // gleich in den Chat: dort steht, woran Eddie ist, und dann der Bericht
   const summarize = () => {
     setError(null);
-    setAsked(Date.now());
-    void call('summary.run').then(() => summary.reload(), fail);
+    void call('summary.run').then(() => talkTo('', goChat), fail);
   };
-  const done = asked > 0 && !running && (summary.data?.summary?.at ?? 0) >= asked;
 
   const tabs = <PaneTabs pane={pane} onPane={(next) => (close(), setTool(null), onPane(next))} />;
+  // in allen drei Bereichen dieselbe Leiste, damit die Reiter nicht unter dem Finger wegrutschen
   const header = (action?: ReactNode) => (
-    <>
-      <header className="view-head">
-        <h1>Quellen</h1>
-        {action}
-      </header>
+    <div className="quellen-bar">
       {tabs}
-    </>
+      <span className="grow" />
+      {action}
+    </div>
   );
 
   if (pane === 'browser')
     return (
       <div className="quellen-browser">
-        <div className="quellen-bar">{tabs}</div>
+        {header()}
         {browser}
       </div>
     );
   if (pane === 'tools')
     return (
-      <Tools
-        head={header()}
-        open={tool}
-        onOpen={setTool}
-        talk={(text) => talkTo(text, goChat)}
-        onService={(name) => {
-          setTool(null);
-          onPane('overview');
-          setSheet(list.find((s) => s.name === name)?.id ?? null);
-        }}
-      />
+      <>
+        {header()}
+        <Tools
+          head={null}
+          open={tool}
+          onOpen={setTool}
+          talk={(text) => talkTo(text, goChat)}
+          onService={(name) => {
+            setTool(null);
+            onPane('overview');
+            setSheet(list.find((s) => s.name === name)?.id ?? null);
+          }}
+        />
+      </>
     );
 
   return (
+    <>
+    {header(
+      <button className="round primary source-add" aria-label="Dienst hinzufügen" title="Dienst hinzufügen" onClick={() => (setSheet(null), setAdding(true))}>
+        <Icon name="plus" />
+      </button>,
+    )}
     <div className="column wide sources">
-      {header(
-        <button className="round primary source-add" aria-label="Dienst hinzufügen" title="Dienst hinzufügen" onClick={() => (setSheet(null), setAdding(true))}>
-          <Icon name="plus" />
-        </button>,
-      )}
       {(error || services.error) && !inside && <p className="note danger">{error ?? services.error}</p>}
       <section>
         <button type="button" className="ob-btn summarize" data-variant="primary" disabled={running} onClick={summarize}>
           <Icon name="today" />
           <span>{running ? 'Liest deine Dienste …' : 'Alles zusammenfassen'}</span>
         </button>
-        {done && (
-          <button type="button" className="ob-btn summarize" data-variant="ghost" onClick={goToday}>
-            <Icon name="check" />
-            <span>Fertig. Unter „Heute“ ansehen</span>
-          </button>
-        )}
       </section>
 
       {!services.data && !services.error && <p className="ob-muted loading">Lädt …</p>}
@@ -189,7 +182,7 @@ export function Sources({ goChat, goToday, pane, onPane, browser, openPage }: Pr
         ))}
       </div>
 
-      {open && <ServiceSheet key={open.id} service={open} onClose={close} saved={() => void services.reload()} />}
+      {open && <ServiceSheet key={open.id} service={open} onClose={close} saved={() => void services.reload()} talk={(text) => (close(), talkTo(text, goChat))} />}
       {adding && (
         <AddSheet
           services={list}
@@ -207,6 +200,7 @@ export function Sources({ goChat, goToday, pane, onPane, browser, openPage }: Pr
         />
       )}
     </div>
+    </>
   );
 }
 
@@ -232,19 +226,38 @@ function Sheet({ title, onClose, children }: { title: string; onClose(): void; c
 
 const addressLabel = (kind: ServiceKind) => (kind === 'timetable' ? 'Link zum Google-Sheet' : kind === 'dayloop' ? 'Adresse deiner Dayloop-App' : kind === 'calendar' ? 'iCal-Adresse' : 'Adresse der Seite');
 
+const WAYS: [Way | 'auto', string][] = [
+  ['auto', 'Automatisch'],
+  ['direct', 'Verbindung'],
+  ['browser', 'Browser'],
+];
+const wayHint = (s: Service, way: Way | 'auto') =>
+  way === 'auto' ? `Nimmt ${s.connection}. Geht das nicht, liest er die Seite im Browser.` : way === 'direct' ? `Nur ${s.connection}.` : 'Liest und bedient die Seite in seinem Browser.';
+
 /** Was man zu einem Dienst einstellen kann. */
-function ServiceSheet({ service: s, onClose, saved }: { service: Service; onClose(): void; saved(): void }) {
+function ServiceSheet({ service: s, onClose, saved, talk }: { service: Service; onClose(): void; saved(): void; talk(text: string): void }) {
   const [on, setOn] = useState(s.on);
+  const [name, setName] = useState(s.name);
+  const [way, setWay] = useState(s.way);
   const [task, setTask] = useState(s.task);
   const [url, setUrl] = useState(s.url ?? '');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const tool = s.id.startsWith('tool:');
-  const mailbox = s.via === 'Postfach (IMAP)';
+  const mailbox = s.connection === 'Postfach (IMAP)';
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     try {
-      await call('services.save', { id: s.id, ...(tool ? {} : { on }), task, ...(s.url !== undefined && url !== s.url ? { url } : {}), ...(password ? { password } : {}) });
+      await call('services.save', {
+        id: s.id,
+        ...(tool ? {} : { on }),
+        // nur Geändertes: der vorausgefüllte Auftrag soll ein Vorschlag bleiben
+        ...(task !== s.task ? { task } : {}),
+        ...(name.trim() !== s.name ? { name } : {}),
+        ...(way !== s.way ? { way } : {}),
+        ...(s.url !== undefined && url !== s.url ? { url } : {}),
+        ...(password ? { password } : {}),
+      });
       saved();
       onClose();
     } catch (failure) {
@@ -264,7 +277,27 @@ function ServiceSheet({ service: s, onClose, saved }: { service: Service; onClos
   return (
     <Sheet title={s.name} onClose={onClose}>
       <form className="tool-task" onSubmit={(e) => void submit(e)}>
-        <p className="ob-muted small">Eddie nutzt dafür: {s.via}</p>
+        {!tool && (
+          <label className="field">
+            <span>Name</span>
+            <input className="ob-input" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+        )}
+        {s.ways.length > 1 ? (
+          <div className="field">
+            <span>Wie Eddie hier arbeitet</span>
+            <div className="seg fill" role="tablist" aria-label="Weg">
+              {WAYS.map(([id, label]) => (
+                <button key={id} type="button" role="tab" aria-selected={way === id} onClick={() => setWay(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <span className="small">{wayHint(s, way)}</span>
+          </div>
+        ) : (
+          <p className="ob-muted small">Eddie nutzt dafür: {s.via}</p>
+        )}
         {!tool && (
           <label className="toggle-row">
             <span>
@@ -290,6 +323,10 @@ function ServiceSheet({ service: s, onClose, saved }: { service: Service; onClos
             <input className="ob-input" type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} />
           </label>
         )}
+        <button type="button" className="ob-btn ask-eddie" onClick={() => talk(`Ändere die Quelle „${s.name}“: `)}>
+          <Icon name="chat" />
+          <span>Mit Eddie ändern</span>
+        </button>
         {error && <p className="note danger">{error}</p>}
         <div className="row tool-buttons">
           {s.own && (

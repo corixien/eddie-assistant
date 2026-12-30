@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs';
 import { join, parse } from 'node:path';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, session, shell, WebContentsView, type MenuItemConstructorOptions, type NativeImage, type Session, type WebContents } from 'electron';
 import { MONEY } from '../../../../server/src/keeper/vault.ts';
+import { serviceKey } from '../../../../shared/services.ts';
 import { CdpBridge, type BridgeHost } from './bridge.ts';
 import { complete, SEARCH, toUrl, WebData, type WebSettings } from './data.ts';
 import { KeeperLink } from './link.ts';
@@ -93,7 +94,6 @@ const siteOf = (url: string) => {
 };
 
 /** für den Vergleich, welcher Tab zu welchem Dienst gehört */
-const bareHost = (url: string) => hostOf(url).replace(/^www\./, '');
 
 const shownTitle = (tab: Tab) => tab.title || hostOf(tab.url).replace(/^www\./, '') || (tab.url && tab.url !== 'about:blank' ? tab.url : 'Neuer Tab');
 
@@ -371,21 +371,21 @@ export class BrowserHost implements BridgeHost<Tab> {
   }
 
   /**
-   * Die Seite eines Dienstes unter „Quellen“: ein Tab je Website. Es ist derselbe, den Eddie beim Zusammenfassen
+   * Die Seite eines Dienstes unter „Quellen“: ein Tab je Website (bei Google-Dokumenten je Dokument). Es ist derselbe, den Eddie beim Zusammenfassen
    * benutzt, egal ob du oder er ihn zuerst geöffnet hat.
    */
   #service(url: string): void {
     if (!/^https?:\/\//i.test(url)) throw new Error('Diese Seite kann ich nicht öffnen.');
     this.#profile();
     this.#restore();
-    const host = bareHost(url);
+    const key = serviceKey(url);
     // eine Anmeldung darf ihn kurz woandershin geführt haben; er bleibt der Tab des Dienstes
-    let tab = this.#tabs.find((t) => bareHost(t.url) === host) ?? this.#tab(this.#services.get(host));
+    let tab = this.#tabs.find((t) => serviceKey(t.url) === key) ?? this.#tab(this.#services.get(key));
     if (!tab) tab = this.#newTab(url, { background: true });
     else if (!tab.url || siteOf(tab.url) !== siteOf(url)) this.#load(tab, url);
     // einmal von dir geöffnet, ist es dein Tab: er ist nach dem Neustart wieder da
     tab.owner = 'user';
-    this.#services.set(host, tab.id);
+    this.#services.set(key, tab.id);
     this.#activate(tab.id);
     void this.#sync(tab);
   }

@@ -1,12 +1,13 @@
 /**
- * Skills: Anleitungen, die der Mensch hinzufügt. Sie liegen unter <Datenordner>/skills, das Modell darf sie nur
- * lesen (policy.ts verbietet ihm das Schreiben dort), sonst könnte sich Fremdtext als Anleitung festsetzen.
+ * Skills: Anleitungen, die im Chat mit /name aufgerufen werden. Sie liegen im Gehirn unter skills/<name>/SKILL.md,
+ * Mensch und Eddie dürfen sie ändern. Eddie schreibt sie nur im Gespräch (brain_write, die alte Fassung landet im
+ * Papierkorb), nie in einem Lauf, der für sich arbeitet.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import type { SkillInfo } from '../../../shared/extensions.ts';
 
-export const SKILL_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
+export const SKILL_NAME = /^[a-z0-9äöüß][a-z0-9äöüß-]{0,62}$/;
 
 export const slug = (text: string): string =>
   text
@@ -45,8 +46,40 @@ const oneLine = (text: string, max: number) => text.replace(/\s+/g, ' ').trim().
 export class Skills {
   readonly dir: string;
 
-  constructor(home: string) {
-    this.dir = join(home, 'skills');
+  constructor(dir: string) {
+    this.dir = dir;
+    mkdirSync(dir, { recursive: true });
+  }
+
+  /** Skills aus dem früheren Ordner herüberholen; was es im Gehirn schon gibt, bleibt stehen. */
+  adopt(old: string): void {
+    if (!existsSync(old)) return;
+    for (const name of readdirSync(old)) {
+      if (SKILL_NAME.test(name) && !existsSync(join(this.dir, name))) renameSync(join(old, name), join(this.dir, name));
+    }
+    if (!readdirSync(old).length) rmSync(old, { recursive: true, force: true });
+  }
+
+  /** Die mitgelieferten Skills einmal anlegen. Was der Mensch gelöscht hat, kommt nicht wieder. */
+  seed(builtins: { name: string; description: string; text: string }[]): void {
+    const file = join(this.dir, '.seeded.json');
+    let seeded: string[] = [];
+    try {
+      seeded = JSON.parse(readFileSync(file, 'utf8'));
+    } catch {
+      /* noch nie */
+    }
+    const fresh = builtins.filter((b) => !seeded.includes(b.name));
+    if (!fresh.length) return;
+    for (const b of fresh) {
+      if (!this.has(b.name)) this.write(b.name, [{ path: 'SKILL.md', data: `---\nname: ${b.name}\ndescription: ${b.description}\n---\n\n${b.text}\n` }], 'mitgeliefert');
+    }
+    writeFileSync(file, JSON.stringify([...seeded, ...fresh.map((b) => b.name)]));
+  }
+
+  /** Die Anleitung ohne Kopfzeilen; leer, wenn es den Skill nicht gibt. */
+  body(name: string): string {
+    return this.has(name) ? frontmatter(readFileSync(join(this.dir, name, 'SKILL.md'), 'utf8')).body.trim().slice(0, 20_000) : '';
   }
 
   list(): SkillInfo[] {

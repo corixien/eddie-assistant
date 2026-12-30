@@ -7,6 +7,7 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 /** Shared pieces of Eddie's screens. */
@@ -38,13 +39,14 @@ final class EddieViews {
         card.setPadding(Ui.dp(c, 14), Ui.dp(c, 12), Ui.dp(c, 14), Ui.dp(c, 12));
         card.addView(Ui.title(c, title, 15));
         TextView d = Ui.monoText(c, detail, 12, Ui.TEXT2);
-        d.setBackground(Ui.rounded(c, Ui.CODE, 8));
         d.setTextColor(Ui.CODE_TEXT);
         d.setPadding(Ui.dp(c, 10), Ui.dp(c, 8), Ui.dp(c, 10), Ui.dp(c, 8));
-        d.setMaxLines(8);
+        // a long detail scrolls: nothing is cut off, and Ja / Nein stay on screen
+        ScrollView inside = atMost(c, d, Ui.dp(c, 112));
+        inside.setBackground(Ui.rounded(c, Ui.CODE, 8));
         LinearLayout.LayoutParams lp = Ui.full();
         lp.topMargin = Ui.dp(c, 8);
-        card.addView(d, lp);
+        card.addView(inside, lp);
         LinearLayout row = Ui.row(c);
         row.setGravity(Gravity.END);
         Button no = Ui.button(c, "Nein", false), yes = Ui.button(c, "Ja", true);
@@ -114,6 +116,18 @@ final class EddieViews {
                     android.content.res.ColorStateList.valueOf(Theme.withAlpha(Ui.TEXT, 0x22)), chosen, shape));
             part.setPadding(0, 0, 0, 0);
         }
+    }
+
+    /** {@code child} at its own height up to {@code most} pixels, then scrolling. */
+    static ScrollView atMost(Context c, View child, int most) {
+        ScrollView scroll = new ScrollView(c) {
+            @Override
+            protected void onMeasure(int w, int h) {
+                super.onMeasure(w, MeasureSpec.makeMeasureSpec(most, MeasureSpec.AT_MOST));
+            }
+        };
+        scroll.addView(child);
+        return scroll;
     }
 
     static LinearLayout.LayoutParams margins(Context c, ViewGroup.LayoutParams base, int left, int top, int right, int bottom) {

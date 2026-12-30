@@ -278,6 +278,8 @@ export class Api {
       'upload.done': (p) => app.uploads.finish(p.id),
       'chat.history': (p) => db.history(Math.min(Number(p.limit) || 60, 200), Number(p.before) || null),
       'chat.stop': () => chat.stop(),
+      'chat.state': () => chat.state(),
+      'commands.list': () => app.extensions.skills.list().map(({ name, description }) => ({ name, description })),
       'today.get': (): Today => ({ calls: calls.list(), reminders: db.reminders(), items: db.openItems(60), approvals: approvals.list() }),
       'approvals.answer': (p) => approvals.answer(String(p.id), p.allow === true, p.remember === true),
       'calls.accept': (p) => calls.accept(Number(p.id)),
@@ -355,7 +357,7 @@ export class Api {
         return id;
       },
       'services.save': (p) => {
-        const change = { id: String(p.id), ...(typeof p.on === 'boolean' ? { on: p.on } : {}), ...(typeof p.task === 'string' ? { task: p.task } : {}), ...(typeof p.name === 'string' ? { name: p.name } : {}), ...(typeof p.url === 'string' ? { url: p.url } : {}) };
+        const change = { id: String(p.id), ...(typeof p.on === 'boolean' ? { on: p.on } : {}), ...(typeof p.task === 'string' ? { task: p.task } : {}), ...(typeof p.name === 'string' ? { name: p.name } : {}), ...(typeof p.url === 'string' ? { url: p.url } : {}), ...(['auto', 'direct', 'browser'].includes(p.way) ? { way: p.way } : {}) };
         saveService(config, db.get('services.sheet') ?? '', change, (url) => {
           db.set('services.sheet', url || null);
           db.set('services.timetable', null);

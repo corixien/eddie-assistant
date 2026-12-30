@@ -98,6 +98,7 @@ try {
       const el = document.querySelector('.content');
       return el.scrollWidth - el.clientWidth;
     });
+    if (wide > 1) console.log(await page.evaluate(() => [...document.querySelectorAll('.content *')].filter((e) => e.getBoundingClientRect().right > document.querySelector('.content').getBoundingClientRect().right + 1).slice(0, 8).map((e) => `${e.tagName}.${e.className} ${Math.round(e.getBoundingClientRect().width)}px ${e.textContent.slice(0, 40)}`).join('\n')));
     assert.ok(wide <= 1, `${label}: seitlich ${wide}px zu breit`);
     console.log(`· ${label}`);
   };
@@ -205,17 +206,26 @@ try {
   await pane('Übersicht');
   await row('Telegram').waitFor();
 
-  // Zusammenfassen: Karten auf „Heute“ mit Vorschlägen
+  // Zusammenfassen führt in den Chat; die Karten mit Vorschlägen stehen auf „Heute“
   await page.getByRole('button', { name: 'Alles zusammenfassen' }).tap();
-  await page.getByRole('button', { name: /Unter „Heute“ ansehen/ }).waitFor({ timeout: 30_000 });
-  await shot('Zusammengefasst', '3e-fertig');
-  await page.getByRole('button', { name: /Unter „Heute“ ansehen/ }).tap();
-  await page.locator('.summary-card').first().waitFor();
-  await assertSoon(() => asked('native.view').at(-1)?.view === 'today', 'die Leiste unten erfährt den Wechsel');
+  await assertSoon(() => asked('native.chat').length > 0, 'Zusammenfassen führt in den Chat');
+  await go('today');
+  await page.locator('.summary-card').first().waitFor({ timeout: 30_000 });
   await shot('Heute mit Zusammenfassung', '1b-zusammenfassung');
-  const suggest = page.locator('.chip.suggest').first();
-  await suggest.tap();
-  await assertSoon(() => asked('native.chat').length > 0, 'der Vorschlag führt in den Chat');
+  const before = asked('native.chat').length;
+  await page.locator('.chip.suggest').first().tap();
+  await assertSoon(() => asked('native.chat').length > before, 'der Vorschlag führt in den Chat');
+
+  // Gehirn: erst die Liste, die geöffnete Akte als eigene Ansicht, „Zurück“ führt zur Liste
+  await go('brain');
+  await page.locator('.tree-item', { hasText: /^\/morgen$/ }).tap();
+  await page.locator('.split.open').waitFor();
+  assert.deepEqual(asked('native.detail').at(-1), { open: true });
+  assert.equal(await page.locator('.split-side').isVisible(), false, 'die Liste macht Platz');
+  await shot('Gehirn: Skill offen', '2b-skill');
+  await page.evaluate(() => window.__eddie.event('native.back', null));
+  await page.locator('.split:not(.open)').waitFor();
+  assert.equal(await page.locator('.split-main').isVisible(), false);
   await go('sources');
 
   const picture = (await page.screenshot({ type: 'jpeg', quality: 50 })).toString('base64');

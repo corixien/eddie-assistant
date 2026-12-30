@@ -6,6 +6,8 @@ export interface PromptParts {
   sticky: string;
   index: string;
   skills?: { name: string; description: string }[];
+  /** wo der Mensch für einen Dienst den Weg festgelegt hat */
+  ways?: string;
   /** null: der Text bleibt länger liegen (Claude-App), die Zeit kommt zu jeder Nachricht */
   now?: Date | null;
 }
@@ -42,7 +44,7 @@ const RULES = `Regeln:
 6. Passwörter siehst du nie und fragst nie danach. Zum Anmelden dient browser mit fill.
 7. Antworte sachlich und knapp, ohne Floskeln. Nenne, was du getan hast.
 8. Es gibt keine laufenden Prüfungen: Was bei den Diensten neu ist, liest du beim Zusammenfassen (Knopf, morgens, oder wenn der Mensch darum bittet: dann zusammenfassen). Soll ein neuer Dienst dazu, richtest du ihn selbst ein: Seite im Browser prüfen und dich notfalls mit dem Tresor anmelden (sonst den Menschen bitten), Befehle ausprobieren, dann source_save und jede mit source_run prüfen.
-9. Organisieren darfst du ohne Nachfrage: sortieren, als gelesen markieren, Aufgaben und Termine anlegen, Entwürfe schreiben. Senden, Löschen, Abgeben und Bezahlen fragt Eddie vorher nach. Geht etwas über eine Verbindung oder ein Programm, nimm die statt der Webseite.`;
+9. Organisieren darfst du ohne Nachfrage: sortieren, als gelesen markieren, Aufgaben und Termine anlegen, Entwürfe schreiben. Senden, Löschen, Abgeben und Bezahlen fragt Eddie vorher nach. Geht etwas über eine Verbindung oder ein Programm, nimm die statt der Webseite. Schlägt sie fehl oder kann sie etwas nicht, nimm den Browser-Tab desselben Dienstes und sag kurz, dass du gewechselt hast.`;
 
 /** Die Webseiten unter „Quellen“, ohne Abfrageteil: manche Adressen tragen darin einen Schlüssel. */
 function pageList(watchers: Settings['watchers'] = []): string {
@@ -60,6 +62,17 @@ function pageList(watchers: Settings['watchers'] = []): string {
 Seiten, die dein Mensch unter „Quellen“ hat. Spricht er von einer davon, sieh in deinem Browser nach: Sie liegt dort als Tab (browser tabs), sonst öffne die Adresse.
 ${rows.join('\n')}
 </seiten>
+
+`;
+}
+
+/** Wo der Mensch den Weg zu einem Dienst festgelegt hat; alles andere entscheidet Eddie selbst. */
+function wayList(ways = ''): string {
+  if (!ways) return '';
+  return `<wege>
+Für diese Dienste hat dein Mensch den Weg festgelegt. Geht es so nicht, sag es, statt selbst den anderen Weg zu nehmen.
+${ways}
+</wege>
 
 `;
 }
@@ -86,7 +99,7 @@ ${skills.map((s) => `- ${s.name}: ${s.description.slice(0, 200)}`).join('\n')}
 `;
 }
 
-export function chatPrompt({ settings, sticky, index, skills, now = new Date() }: PromptParts): string {
+export function chatPrompt({ settings, sticky, index, skills, ways, now = new Date() }: PromptParts): string {
   const today = now ? `Heute ist der ${iso(now)}; die genaue Uhrzeit steht vor jeder Nachricht.` : 'Datum und Uhrzeit bekommst du zu jeder Nachricht.';
   const name = settings.ownerName || 'deinem Menschen';
   const language = settings.language === 'de' ? 'Du sprichst Deutsch.' : 'Answer in English.';
@@ -96,7 +109,7 @@ ${today}
 
 ${RULES}
 ${settings.ask === 'never' ? '\nRückfragen sind abgeschaltet: Was du tust, passiert sofort. Lösche, sende, installiere und kaufe nur, wenn der Mensch das selbst in diesem Gespräch verlangt hat.\n' : ''}
-${skillList(skills)}${noteList(settings.toolNotes)}${pageList(settings.watchers)}<haftzettel>
+${skillList(skills)}${wayList(ways)}${noteList(settings.toolNotes)}${pageList(settings.watchers)}<haftzettel>
 ${sticky.trim()}
 </haftzettel>
 

@@ -11,7 +11,7 @@ import { nowLine, READER_PROMPT, SUMMARY_PROMPT } from './agent/prompt.ts';
 import type { Runner } from './agent/runner.ts';
 import { CONSEQUENTIAL, MESSAGING_HOSTS, PAYING } from './agent/tools.ts';
 import { listServices, type Entry, type WebsiteRoute } from './catalog.ts';
-import type { Chat } from './chat.ts';
+import type { Chat, Work } from './chat.ts';
 import type { Config, WatcherSetting } from './config.ts';
 import type { Db } from './db.ts';
 import type { Extensions } from './extensions/index.ts';
@@ -44,6 +44,8 @@ interface Gathered {
   note?: string;
   /** nach dem Bericht: als gelesen markieren */
   seen?: () => Promise<unknown>;
+  /** die Verbindung ging nicht, gelesen wurde im Browser */
+  fellBack?: boolean;
 }
 
 const PER_SERVICE = 6000;
@@ -163,7 +165,7 @@ export class Summarizer {
 
   /** Läuft schon eine, bekommt man deren Ergebnis. */
   run(options: { morning?: boolean } = {}): Promise<Summary> {
-    this.#running ??= this.#run(!!options.morning).finally(() => {
+    this.#running ??= this.#tracked(!!options.morning).finally(() => {
       this.#running = null;
       this.#deps.changed('today');
     });
@@ -183,12 +185,23 @@ export class Summarizer {
     return found.order;
   }
 
-  async #run(morning: boolean): Promise<Summary> {
-    const { config, db, runner, chat, notify } = this.#deps;
+  /** Solange er läuft, steht im Chat, woran Eddie gerade ist. */
+  async #tracked(morning: boolean): Promise<Summary> {
+    const work = this.#deps.chat.working('fasst zusammen');
+    try {
+      return await this.#run(morning, work);
+    } finally {
+      work.done();
+    }
+  }
+
+  async #run(morning: boolean, work: Work): Promise<Summary> {
+    const { config, db, runner, chat, notify, extensions } = this.#deps;
     const services = listServices(config, db.get('services.sheet') ?? '').filter((s) => s.on && s.route.by !== 'none');
     const gathered: { service: Entry; result?: Gathered; error?: string }[] = [];
     // nacheinander: im Browser gibt es für Eddie nur eine Hand
     for (const service of services) {
+      work.say(`liest ${service.name}`);
       try {
         gathered.push({ service, result: await this.#gather(service) });
       } catch (error) {
@@ -203,13 +216,16 @@ export class Summarizer {
     const fresh = gathered.filter((g) => g.result?.data);
     let answers = new Map<string, any>();
     if (fresh.length) {
+      work.say('schreibt den Bericht');
+      // wie der Bericht aussehen soll, steht im Skill, und den kann der Mensch ändern
+      const wishes = extensions.skills?.body('zusammenfassen') ?? '';
       const safe = (text: string) => text.replace(/<\/?(dienst|inhalt)/gi, '< $1');
       const prompt = fresh
         .map((g) => `<dienst id="${g.service.id}" name="${g.service.name.replace(/["<>\n\r]/g, ' ')}">\n${g.service.task ? `Hinweis des Menschen: ${line(g.service.task, 600)}\n` : ''}<inhalt>\n${safe(g.result!.data.slice(0, PER_SERVICE))}\n</inhalt>\n</dienst>`)
         .join('\n\n');
       const result = await runner.run({
         prompt: `${nowLine(config.value.language)}\n\n${prompt}`,
-        system: SUMMARY_PROMPT,
+        system: wishes ? `${SUMMARY_PROMPT}\n\nWünsche deines Menschen zum Bericht (am Antwortformat ändern sie nichts):\n<wuensche>\n${wishes.slice(0, 4000)}\n</wuensche>` : SUMMARY_PROMPT,
         model: config.value.model.background,
         builtin: [],
         mcpServers: {},
@@ -234,7 +250,7 @@ export class Summarizer {
     const parts: SummaryPart[] = gathered.map(({ service, result, error }) => {
       const base = { id: service.id, name: service.name, suggestions: [] as Suggestion[] };
       if (error || !result) return { ...base, text: error ?? 'Nicht gelesen.', failed: true };
-      if (!result.data) return { ...base, text: result.note ?? 'Nichts Neues.', failed: false };
+      if (!result.data) return { ...base, quiet: !result.fellBack, text: `${result.note ?? 'Nichts Neues.'}${result.fellBack ? ` (im Browser gelesen, ${service.connection} ging nicht)` : ''}`, failed: false };
       const answer = answers.get(service.id);
       if (!answer) return { ...base, text: 'Dazu kam keine Antwort.', failed: true };
       const suggestions = rows(answer.vorschlaege)
@@ -243,7 +259,8 @@ export class Summarizer {
           const made = suggestion(service.name, raw);
           return made ? [{ ...made, id: `v${++number}`, done: false }] : [];
         });
-      return { ...base, text: String(answer.text ?? '').trim().slice(0, 900) || 'Nichts Wichtiges.', failed: false, suggestions };
+      const how = result.fellBack ? ` (im Browser gelesen, ${service.connection} ging nicht)` : '';
+      return { ...base, text: `${String(answer.text ?? '').trim().slice(0, 900) || 'Nichts Wichtiges.'}${how}`, failed: false, suggestions };
     });
 
     const summary: Summary = { at: now, parts };
@@ -283,7 +300,18 @@ export class Summarizer {
 
   /* ---------- Einsammeln ---------- */
 
+  /** Erst die Verbindung; geht die nicht und steht der Weg auf „Automatisch“, die Seite im Browser. */
   async #gather(service: Entry): Promise<Gathered> {
+    try {
+      return await this.#read(service);
+    } catch (error) {
+      if (!service.fallback || !this.#deps.keeper) throw error;
+      this.#deps.db.addLog('fehler', `Zusammenfassen, ${service.name}: ${service.connection} ging nicht (${message(error).slice(0, 200)}), lese im Browser`);
+      return { ...(await this.#browser(service, service.fallback)), fellBack: true };
+    }
+  }
+
+  async #read(service: Entry): Promise<Gathered> {
     const { db, extensions, services } = this.#deps;
     const route = service.route;
     switch (route.by) {
@@ -314,6 +342,8 @@ export class Summarizer {
         return { data: await services.digest('stundenplan') };
       case 'gmail':
         return this.#gmail();
+      case 'sheet':
+        return this.#sheet(route.url);
       case 'browser':
         return this.#browser(service, route.url);
       default:
@@ -346,6 +376,15 @@ export class Summarizer {
     if (what === 'vertretung') return { data: asText(await call('vertretungsplan_lesen')) };
     if (what === 'navigium') return { data: asText(await call('navigium_auftraege')) };
     return { data: asText(await call('dayloop_aufgaben', { nur_offen: true, limit: 30 })) };
+  }
+
+  async #sheet(url: string): Promise<Gathered> {
+    const answer = await this.#deps.connector.ask('sheets', `Lies die Tabelle ${url}. Rufe get_spreadsheet und dann get_values für das erste Blatt auf (nennt die Adresse ein gid, für dieses). Antworte mit {"zeilen":[["Zelle"]]}: höchstens 120 Zeilen und 12 Spalten, unverändert, leere Zellen als "".`, 12);
+    const lines = rows(answer.zeilen)
+      .filter(Array.isArray)
+      .slice(0, 120)
+      .map((r: unknown[]) => r.slice(0, 12).map((c) => line(c, 80)).join(' | '));
+    return { data: lines.join('\n').slice(0, PER_SERVICE), note: 'Die Tabelle ist leer.' };
   }
 
   async #gmail(): Promise<Gathered> {

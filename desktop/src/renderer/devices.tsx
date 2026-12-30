@@ -96,7 +96,7 @@ export function Devices({ state, publicUrl }: { state: AppState; publicUrl: Reac
                 <div>{d.name}</div>
                 <div className="ob-muted small">{d.online ? 'verbunden' : `zuletzt ${when(d.lastSeen)}`}</div>
               </div>
-              <span className={`level ${d.online ? 'ok' : 'list'}`} />
+              <span className={d.online ? 'level ok' : 'level'} />
               <IconButton
                 icon="trash"
                 label="Gerät entfernen"
