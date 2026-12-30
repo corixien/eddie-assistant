@@ -34,7 +34,7 @@ export function toUrl(input: string, engine: WebSettings['search'] = 'google'): 
   if (!text) return '';
   if (/^(https?|file):\/\//i.test(text) || /^about:blank$/i.test(text)) return text;
   // ein Pfad auf diesem PC, z. B. eine heruntergeladene Datei
-  if (/^[a-z]:[\\/]/i.test(text)) return pathToFileURL(text).href;
+  if (/^[a-z]:[\\/]/i.test(text)) return pathToFileURL(text, { windows: true }).href;
   if (!/\s/.test(text)) {
     if (/^(localhost|\d{1,3}(\.\d{1,3}){3}|\[[0-9a-f:]+\])(:\d+)?([/?#]|$)/i.test(text)) return `http://${text}`;
     if (/^[^/?#@:]+\.[a-z\u00c0-\u024f]{2,}(:\d+)?([/?#]|$)/i.test(text)) return `https://${text}`;
