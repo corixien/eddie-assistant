@@ -40,11 +40,22 @@ await new Promise((done) => voiceo.listen(0, '127.0.0.1', done));
 // Eine Anmeldeseite zum Ausprobieren des Browsers
 const site = createServer((request, response) => {
   response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-  if (request.url === '/login')
+  if (request.url.startsWith('/login'))
     return response.end('<title>Testportal</title><body style="font-family:sans-serif"><h1>Testportal</h1><form method="post" action="/drin"><input name="u" autofocus placeholder="Benutzer"><input name="p" type="password" placeholder="Passwort"><button>Anmelden</button></form>');
   response.end('<title>Drin</title><body style="font-family:sans-serif"><h1>Angemeldet</h1>');
 });
 await new Promise((done) => site.listen(0, 'localhost', done));
+
+// Seiten für „Quellen“, unter 127.0.0.1: so hält der Browser-Test sie nicht für seine eigene
+const pages = createServer((request, response) => {
+  response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+  const body = (title, more) => `<!doctype html><meta name="color-scheme" content="dark light"><title>${title}</title><body style="margin:0;padding:32px;font-family:sans-serif"><h1>${title}</h1>${more}`;
+  if (request.url === '/dayloop') return response.end(body('Dayloop (Test)', '<p>Deine Aufgaben, Termine und Gewohnheiten.</p>'));
+  if (request.url === '/post') return response.end(body('Testpost', '<form action="/inbox"><input name="u" autofocus placeholder="Benutzer"><button>Anmelden</button></form>'));
+  response.end(body('Posteingang', '<p>Elternabend am Dienstag</p>'));
+});
+await new Promise((done) => pages.listen(0, '127.0.0.1', done));
+const pagesUrl = `http://127.0.0.1:${pages.address().port}`;
 
 // Ein nachgestelltes claude.ai für „Fragen“, damit nie die echte Seite geladen wird
 const claude = createServer((request, response) => {
@@ -151,6 +162,33 @@ const fits = async (page, which) => {
   for (const key of ['x', 'y', 'width', 'height']) assert.ok(Math.abs(bounds[key] - area[key]) <= 1, `${which}: die Seite sitzt daneben (${key}: ${bounds[key]} statt ${area[key]})`);
   assert.ok(area.width > 300 && area.height > 300, `${which}: Fläche zu klein (${area.width} × ${area.height})`);
 };
+/** Die echte Seite einer Quelle im Hauptfenster: ob zu sehen, wo, was darin steht, in welchem Profil */
+const sourcePage = (part) =>
+  app.evaluate(async ({ BrowserWindow }, m) => {
+    // Seiten, die Eddie mitliest, parken nach dem Verlassen in einem unsichtbaren Fenster: überall suchen
+    const found = BrowserWindow.getAllWindows()
+      .flatMap((win) => win.contentView.children.map((view) => ({ win, view })))
+      .find(({ view }) => view.webContents?.getURL().includes(m));
+    if (!found) return null;
+    const { win, view } = found;
+    return {
+      shown: win.webContents.getURL().includes('view=app') && view.getVisible(),
+      bounds: view.getBounds(),
+      url: view.webContents.getURL(),
+      profile: (view.webContents.session.storagePath ?? '').split(/[\\/]/).at(-1),
+    };
+  }, part);
+const inSource = (part, code) =>
+  app.evaluate(({ webContents }, a) => webContents.getAllWebContents().find((w) => w.getURL().includes(a.part)).executeJavaScript(a.code, true), { part, code });
+/** Liegt die Seite genau in ihrer Fläche und ist sie zu sehen? */
+const placed = (page, part) =>
+  until(`die Seite ${part}`, async () => {
+    const found = await sourcePage(part);
+    if (!found?.shown) return null;
+    const area = await page.locator('.source-page').evaluate((e) => e.getBoundingClientRect().toJSON());
+    const off = ['x', 'y', 'width', 'height'].filter((key) => Math.abs(found.bounds[key] - area[key]) > 1);
+    return !off.length && area.width > 300 && area.height > 300 ? found : null;
+  });
 const until = async (what, check, ms = 15_000) => {
   const end = Date.now() + ms;
   let last;
@@ -246,7 +284,7 @@ try {
   await main.getByRole('tab', { name: 'Fragen' }).click();
   await until('Seite wieder da', async () => (await quickState('main')).shown);
   assert.equal((await quickState('main')).text, 'Was heißt Kiebitz auf Latein?');
-  await nav('Dienste');
+  await nav('Quellen');
   await until('Seite weg', async () => !(await quickState('main')).shown);
   await nav('Chat');
   await until('Seite wieder da', async () => (await quickState('main')).shown);
@@ -281,12 +319,39 @@ try {
   await main.getByRole('tab', { name: 'Eddie' }).click();
   step('„Fragen“ im Chat der großen App: Seite im Fenster, „In Claude fragen“, neue Frage, Links, klein, offline und zurück');
 
-  await nav('Dienste');
+  await nav('Quellen');
+  const row = (name) => main.locator('.source-row').filter({ has: main.locator('strong', { hasText: new RegExp(`^${name}$`) }) });
+  const toList = () => main.getByRole('button', { name: 'Zurück zu den Quellen' }).click();
+  await row('Dayloop').waitFor();
+  await main.screenshot({ path: join(out, '02c-quellen.png') });
+  await row('Kalender').click();
   await main.getByText('Website-MCP verbinden').waitFor();
-  await main.screenshot({ path: join(out, '02c-dienste.png') });
-  await main.getByRole('tab', { name: 'Nachrichten' }).click();
+  await main.screenshot({ path: join(out, '02d-kalender.png') });
+  await toList();
+  await row('Nachrichten').click();
   await main.getByText('Noch keine Nachrichten').waitFor();
-  step('Dienste: ohne Verbindung steht da, was fehlt');
+  await main.keyboard.press('Escape');
+  await row('Stundenplan').click();
+  await main.getByLabel('Link zum Google-Sheet').waitFor();
+  await toList();
+  step('Quellen: eigene Ansichten öffnen, ohne Verbindung steht da, was fehlt, links oben zurück');
+
+  // Dayloop: erst die Adresse, dann die App selbst, als echte Seite in deinem Profil
+  await row('Dayloop').click();
+  await main.getByLabel('Adresse deiner Dayloop-App').fill(`${pagesUrl}/dayloop`);
+  await main.screenshot({ path: join(out, '02e-dayloop-adresse.png') });
+  await main.getByRole('button', { name: 'Speichern' }).click();
+  const dayloop = await placed(main, '/dayloop');
+  assert.equal(dayloop.profile, 'browser', 'Dayloop liegt in deinem Profil, nicht in Eddies');
+  await compose('app', '02f-dayloop.png');
+  // ein Dialog oder eine andere Ansicht deckt die Seite nicht zu
+  await toList();
+  await until('Dayloop weg', async () => !(await sourcePage('/dayloop')).shown);
+  await row('Dayloop').click();
+  await placed(main, '/dayloop');
+  await nav('Gehirn');
+  await until('Dayloop weg', async () => !(await sourcePage('/dayloop')).shown);
+  step('Dayloop: Adresse eingetragen, ganz in Eddie, zurück und wieder da');
 
   await nav('Gehirn');
   await main.getByPlaceholder('Suchen oder neue Akte').fill('Testakte');
@@ -530,7 +595,7 @@ try {
   const manual = async (kind) => {
     await main.getByRole('button', { name: 'Quelle hinzufügen' }).click();
     await main.getByRole('button', { name: 'Von Hand' }).click();
-    await main.getByRole('button', { name: kind }).click();
+    await main.locator('.source-kind').filter({ has: main.locator('strong', { hasText: kind }) }).click();
   };
   // „+“ öffnet den Chat mit Eddie (hier ohne zu senden: das fragt Claude)
   await main.getByRole('button', { name: 'Quelle hinzufügen' }).click();
@@ -538,21 +603,139 @@ try {
   await main.getByText('Was soll ich im Blick behalten?').waitFor();
   await main.screenshot({ path: join(out, '07c-quellen-chat.png') });
   await main.getByRole('button', { name: 'Schließen' }).last().click();
-  await manual(/Kalender/);
+  await manual(/^Kalender$/);
   await main.getByLabel('iCal-Adresse').fill(`http://localhost:${site.address().port}/kalender.ics`);
   await main.getByRole('radio', { name: '3 h' }).click();
   await main.screenshot({ path: join(out, '07c-quelle.png') });
   await main.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
-  await main.locator('.source', { hasText: 'Kalender' }).waitFor();
-  await manual(/E-Mail/);
+  await main.locator('.source-row strong', { hasText: /^Kalender$/ }).nth(1).waitFor();
+  await manual(/^E-Mail$/);
   await main.getByLabel('E-Mail-Adresse').fill('test@example.org');
   await main.getByLabel('App-Passwort').fill('nur fuer den test');
   await main.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
-  await main.locator('.source', { hasText: 'Mail' }).waitFor();
+  await main.locator('.source-row strong', { hasText: /^Mail$/ }).waitFor();
   assert.ok(!readFileSync(join(root, 'home', 'settings.json'), 'utf8').includes('nurfuerdentest'), 'Passwort nicht in den Einstellungen');
   await main.waitForTimeout(2500);
   await main.screenshot({ path: join(out, '07d-quellen.png') });
   step('Quellen: Liste, „+“ öffnet den Chat; von Hand angelegt, Passwort nur im geschützten Ordner');
+
+  // eine Webseite als Quelle: nach dem Anlegen steht sie gleich da, in Eddies Profil
+  await manual(/^Webseite$/);
+  await main.getByLabel('Name').fill('Testpost');
+  await main.getByLabel('Adresse der Seite').fill(`${pagesUrl}/post`);
+  await main.screenshot({ path: join(out, '07e-webseite-anlegen.png') });
+  await main.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+  await main.getByRole('heading', { name: 'Testpost' }).waitFor();
+  const post = await placed(main, '/post');
+  assert.equal(post.profile, 'eddie');
+  await main.getByText('Eddie sieht mit', { exact: false }).waitFor({ timeout: 15_000 });
+  const previous = main.getByRole('button', { name: 'Seite zurück' });
+  assert.ok(await previous.isDisabled(), 'noch nichts zum Zurückgehen');
+  await inSource('/post', 'document.querySelector("input").value = "ich"; document.querySelector("form").submit()');
+  await placed(main, '/inbox');
+  await until('Zurück geht', async () => !(await previous.isDisabled()));
+  // alle Knöpfe im Kopf: gleiche Abstände, gleiche Höhe, eine Linie; „Fragen“ ist als einziger beschriftet
+  const heads = await main.locator('.source-actions button').evaluateAll((list) => list.map((e) => e.getBoundingClientRect().toJSON()));
+  assert.ok(heads.length >= 5, `nur ${heads.length} Knöpfe im Kopf`);
+  const spaces = heads.slice(1).map((b, i) => Math.round(b.left - heads[i].right));
+  assert.equal(new Set(spaces).size, 1, `Kopf der Quelle: ungleiche Abstände ${spaces}`);
+  assert.equal(new Set(heads.map((b) => Math.round(b.height))).size, 1, `Kopf der Quelle: ungleiche Höhen ${heads.map((b) => b.height)}`);
+  assert.equal(new Set(heads.map((b) => Math.round(b.top + b.height / 2))).size, 1, 'Kopf der Quelle: nicht auf einer Linie');
+  await compose('app', '07f-quelle-seite.png');
+  await previous.click();
+  await placed(main, '/post');
+  await inSource('/post', 'location.href = "/inbox"');
+  await placed(main, '/inbox');
+  await main.getByRole('button', { name: 'Zur Startseite der Quelle' }).click();
+  await placed(main, '/post');
+  await inSource('/post', 'document.querySelector("input").value = "weg damit"');
+  await main.getByRole('button', { name: 'Seite neu laden' }).click();
+  await until('neu geladen', async () => (await inSource('/post', 'document.querySelector("input")?.value')) === '');
+  await placed(main, '/post');
+  await inSource('/post', 'document.querySelector("input").value = "bleibt stehen"');
+  step('Quellen: Webseite in Eddie, Seite zurück, Startseite, neu laden');
+
+  // „Ändern“ legt das Formular an die Stelle der Seite
+  await main.getByRole('button', { name: 'Ändern', exact: true }).click();
+  await main.getByRole('switch', { name: 'Eddie behält das im Blick' }).or(main.getByRole('checkbox', { name: 'Eddie behält das im Blick' })).waitFor();
+  await until('Seite weg', async () => !(await sourcePage('/post')).shown);
+  await main.screenshot({ path: join(out, '07g-quelle-aendern.png') });
+  await main.getByRole('button', { name: 'Abbrechen' }).click();
+  await placed(main, '/post');
+  // zur Liste und zurück: die Seite ist, wie man sie verlassen hat
+  await main.getByRole('button', { name: 'Zurück zu den Quellen' }).click();
+  await until('Seite weg', async () => !(await sourcePage('/post')).shown);
+  await main.screenshot({ path: join(out, '07h-quellen-liste.png') });
+  await main.locator('.source-row', { hasText: 'Testpost' }).click();
+  await placed(main, '/post');
+  assert.equal(await inSource('/post', 'document.querySelector("input").value'), 'bleibt stehen');
+  // der Tab der Quelle steht nicht in der Tableiste des Browsers
+  await nav('Browser');
+  await main.locator('.web-tabs .tab').first().waitFor();
+  assert.equal(await main.locator('.web-tabs .tab', { hasText: 'Testpost' }).count(), 0);
+  assert.equal((await sourcePage('/post')).shown, false);
+  // „Fragen“ führt in den Chat, der Anfang steht schon da
+  await nav('Quellen');
+  await main.locator('.source-row', { hasText: 'Testpost' }).click();
+  await placed(main, '/post');
+  await main.getByRole('button', { name: 'Eddie dazu fragen' }).click();
+  await until('die Frage im Feld', async () => (await main.locator('.composer textarea').inputValue()) === 'Zu meiner Quelle „Testpost“: ');
+  await until('Seite weg', async () => !(await sourcePage('/post')).shown);
+  await main.screenshot({ path: join(out, '07i-fragen-zur-quelle.png') });
+  await main.locator('.composer textarea').fill('');
+  // entfernen schließt auch den Tab
+  await nav('Quellen');
+  await main.locator('.source-row', { hasText: 'Testpost' }).click();
+  await main.getByRole('button', { name: 'Ändern', exact: true }).click();
+  await main.getByRole('button', { name: 'Quelle entfernen' }).click();
+  await main.locator('dialog[open]').getByRole('button', { name: 'Entfernen' }).click();
+  await main.getByRole('heading', { name: 'Quellen', exact: true }).waitFor();
+  await until('Tab zu', async () => (await sourcePage('/post')) === null);
+  assert.equal(await main.locator('.source-row', { hasText: 'Testpost' }).count(), 0);
+  step('Quellen: Ändern, Zurück, „Fragen“, Entfernen');
+
+  // In einer Quelle meldet man sich an wie im Browser: der Zugang von vorhin wird angeboten, Getipptes kann gemerkt werden
+  await manual(/^Webseite$/);
+  await main.getByLabel('Name').fill('Testportal');
+  await main.getByLabel('Adresse der Seite').fill(`http://localhost:${site.address().port}/login?quelle`);
+  await main.getByRole('switch', { name: 'Eddie behält das im Blick' }).or(main.getByRole('checkbox', { name: 'Eddie behält das im Blick' })).uncheck();
+  await main.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+  await placed(main, 'login?quelle');
+  await main.getByRole('button', { name: 'Anmelden' }).click();
+  await until('der Zugang ist eingesetzt', async () => (await inSource('login?quelle', 'document.querySelector("[name=p]")?.value')) === 'beispiel-passwort-7');
+  await compose('app', '07j-quelle-anmelden.png');
+  await inSource('login?quelle', 'document.querySelector("form").reset()');
+  // selbst getippt: so, wie ein Mensch es tut, mit echten Tasten
+  await app.evaluate(({ app: electronApp, BrowserWindow }) => (electronApp.focus({ steal: true }), BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=app'))?.focus()));
+  const typeInSource = (field, text) =>
+    app.evaluate(
+      async ({ webContents }, [name, value]) => {
+        const wc = webContents.getAllWebContents().find((c) => c.getURL().includes('login?quelle'));
+        wc.focus();
+        await wc.executeJavaScript(`document.querySelector('[name=${name}]').focus()`, true);
+        await wc.insertText(value);
+      },
+      [field, text],
+    );
+  await main.waitForTimeout(400);
+  // nach dem Einsetzen zählt ein paar Sekunden lang nichts als „selbst getippt“
+  await main.waitForTimeout(4500);
+  await typeInSource('u', 'zweitkonto');
+  await typeInSource('p', 'anderes-wort-8');
+  await app.evaluate(({ webContents }) => {
+    const wc = webContents.getAllWebContents().find((c) => c.getURL().includes('login?quelle'));
+    wc.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' });
+    wc.sendInputEvent({ type: 'char', keyCode: '\r' });
+    wc.sendInputEvent({ type: 'keyUp', keyCode: 'Enter' });
+  });
+  await main.getByText('Passwort speichern?').waitFor({ timeout: 30_000 });
+  assert.ok(!(await main.content()).includes('anderes-wort'), 'das Passwort steht nirgends in der Oberfläche');
+  await main.waitForTimeout(400);
+  await compose('app', '07k-quelle-speichern.png');
+  await main.getByRole('button', { name: 'Nein' }).click();
+  await main.getByText('Passwort speichern?').waitFor({ state: 'detached' });
+  await main.getByRole('button', { name: 'Zurück zu den Quellen' }).click();
+  step('Quellen: gespeicherten Zugang eingesetzt, selbst getippten zum Speichern angeboten');
 
   const chat = await view('dock');
   await chat.screenshot({ path: join(out, '08-figur.png'), omitBackground: true });
@@ -951,6 +1134,8 @@ try {
   keyed.close();
   site.closeAllConnections();
   site.close();
+  pages.closeAllConnections();
+  pages.close();
   try {
     rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 300 });
   } catch {

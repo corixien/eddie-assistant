@@ -50,6 +50,8 @@ class Tab {
   /** bis dahin arbeitet Eddie gerade in diesem Tab */
   busy = 0;
   fullscreen = false;
+  /** gehört zu einer Seite unter „Quellen“ und steht nicht in der Tableiste des Browsers */
+  source = '';
 
   constructor(id: number, owner: 'user' | 'eddie') {
     this.id = id;
@@ -85,6 +87,12 @@ const hostOf = (url: string) => {
   }
 };
 
+/** „mail.schule.de“ und „schule.de“ sind dieselbe Website; Adressen aus Zahlen bleiben, wie sie sind. */
+const siteOf = (url: string) => {
+  const host = hostOf(url);
+  return /^[\d.]+$|^\[|^localhost$/.test(host) ? host : host.split('.').slice(-2).join('.');
+};
+
 const shownTitle = (tab: Tab) => tab.title || hostOf(tab.url).replace(/^www\./, '') || (tab.url && tab.url !== 'about:blank' ? tab.url : 'Neuer Tab');
 
 function failure(code: number, description: string): string {
@@ -105,6 +113,9 @@ export class BrowserHost implements BridgeHost<Tab> {
   #stage: BrowserWindow | null = null;
   #tabs: Tab[] = [];
   #active = 0;
+  /** welche Seite unter „Quellen“ offen ist; leer: der Browser selbst */
+  #sourceKey = '';
+  #homes = new Map<string, string>();
   #next = 0;
   /** wo im Fenster die Seite liegt; die Oberfläche misst es aus */
   #area = { x: 0, y: 84, width: 1280, height: 700, visible: true };
@@ -210,7 +221,7 @@ export class BrowserHost implements BridgeHost<Tab> {
       download.state = state;
       download.received = item.getReceivedBytes();
       this.#items.delete(download.id);
-      if (state === 'completed' && !(this.#shown && this.window?.isFocused())) this.#deps.notify('Heruntergeladen', download.name);
+      if (state === 'completed' && !(this.#shown && !this.#sourceKey && this.window?.isFocused())) this.#deps.notify('Heruntergeladen', download.name);
       this.#push();
     });
     this.#command('downloaded');
@@ -262,6 +273,7 @@ export class BrowserHost implements BridgeHost<Tab> {
 
   /** Öffnet den Browser, auf Wunsch mit einer neuen Adresse. */
   show(url?: string | null): void {
+    this.#sourceKey = '';
     this.#profile();
     this.#restore();
     this.#deps.open();
@@ -269,8 +281,8 @@ export class BrowserHost implements BridgeHost<Tab> {
       const blank = this.#current();
       if (blank && !blank.url && blank.owner === 'user') this.#load(blank, url);
       else this.#newTab(url);
-    } else if (!this.#tabs.length) this.#newTab();
-    else if (!this.#current()) this.#activate(this.#tabs[0]!.id);
+    } else if (!this.#own().length) this.#newTab();
+    else if (!this.#current()) this.#activate(this.#own()[0]!.id);
     if (this.#shown) this.#activate(this.#active);
   }
 
@@ -279,8 +291,8 @@ export class BrowserHost implements BridgeHost<Tab> {
     this.#shown = true;
     this.#profile();
     this.#restore();
-    if (!this.#tabs.length) this.#newTab();
-    else this.#activate(this.#current()?.id ?? this.#tabs[0]!.id);
+    if (!this.#own().length) this.#newTab();
+    else this.#activate(this.#current()?.id ?? this.#own()[0]!.id);
     if (!this.#current()?.url) this.#command('address');
   }
 
@@ -291,6 +303,7 @@ export class BrowserHost implements BridgeHost<Tab> {
     if (tab?.fullscreen) this.window?.setFullScreen(false);
     tab?.contents?.stopFindInPage('clearSelection');
     this.#shown = false;
+    this.#sourceKey = '';
     this.#offer = null;
     this.#layout();
     this.#save();
@@ -314,7 +327,7 @@ export class BrowserHost implements BridgeHost<Tab> {
   }
 
   #save(): void {
-    const own = this.#tabs.filter((t) => t.owner === 'user' && /^(https?|file):/.test(t.url));
+    const own = this.#own().filter((t) => t.owner === 'user' && /^(https?|file):/.test(t.url));
     const session = this.data.session.value as { tabs: { url: string; title: string }[]; active: number; size?: [number, number]; maximized?: boolean };
     // ohne je geöffnet gewesen zu sein, bliebe sonst die Liste vom letzten Mal nicht erhalten
     if (this.#restored) {
@@ -335,6 +348,7 @@ export class BrowserHost implements BridgeHost<Tab> {
     if (this.quitting) return;
     this.#save();
     this.#shown = false;
+    this.#sourceKey = '';
     for (const tab of this.#tabs) {
       tab.fullscreen = false;
       if (tab.view && !this.bridge.isShared(tab)) this.#dropView(tab);
@@ -354,8 +368,19 @@ export class BrowserHost implements BridgeHost<Tab> {
 
   /* ---------- Tabs ---------- */
 
+  /** Der Tab, der gerade vorn ist: der der offenen Quelle, sonst der im Browser gewählte. */
   #current(): Tab | undefined {
-    return this.#tabs.find((t) => t.id === this.#active);
+    return this.#sourceKey ? this.#sourceTab(this.#sourceKey) : this.#tabs.find((t) => t.id === this.#active);
+  }
+
+  /** Die Tabs des Browsers, ohne die der Quellen. */
+  #own(): Tab[] {
+    return this.#tabs.filter((t) => !t.source);
+  }
+
+  /** Der oberste Tab einer Quelle: ein Anmeldefenster liegt über der Seite, die es geöffnet hat. */
+  #sourceTab(key: string): Tab | undefined {
+    return this.#tabs.findLast((t) => t.source === key);
   }
 
   #tab(id: unknown): Tab | undefined {
@@ -398,6 +423,11 @@ export class BrowserHost implements BridgeHost<Tab> {
     else this.#tabs.push(tab);
     if (url) this.#load(tab, url);
     if (!options.background) {
+      // aus einer Quelle heraus: der neue Tab gehört in den Browser, also dorthin wechseln
+      if (this.#sourceKey) {
+        this.#sourceKey = '';
+        this.#deps.open();
+      }
       this.#activate(tab.id);
       if (!url) this.#command('address');
     } else this.#push();
@@ -445,16 +475,19 @@ export class BrowserHost implements BridgeHost<Tab> {
   #closeTab(tab: Tab): void {
     const at = this.#tabs.indexOf(tab);
     if (at < 0) return;
-    if (tab.owner === 'user' && /^https?:/.test(tab.url)) this.#closed = [...this.#closed, { url: tab.url, title: tab.title }].slice(-20);
+    if (tab.owner === 'user' && !tab.source && /^https?:/.test(tab.url)) this.#closed = [...this.#closed, { url: tab.url, title: tab.title }].slice(-20);
     if (tab.fullscreen) this.window?.setFullScreen(false);
     this.#tabs.splice(at, 1);
     this.#dropView(tab);
     if (this.#active === tab.id) {
-      const next = this.#tabs[at] ?? this.#tabs[at - 1];
+      const next = this.#tabs.slice(at).find((t) => !t.source) ?? this.#tabs.slice(0, at).findLast((t) => !t.source);
       this.#active = 0;
-      if (next) this.#activate(next.id);
-      else if (this.#shown) this.#newTab();
+      if (next && !this.#sourceKey) this.#activate(next.id);
+      else if (next) this.#active = next.id;
+      else if (this.#shown && !this.#sourceKey) this.#newTab();
     }
+    // das Anmeldefenster ist zu: die Seite darunter wieder nach vorn
+    if (tab.source && tab.source === this.#sourceKey) this.#current()?.contents?.focus();
     this.#layout();
     this.#save();
     this.#push();
@@ -481,10 +514,10 @@ export class BrowserHost implements BridgeHost<Tab> {
     const arrived = (url: string) => {
       tab.url = url === 'about:blank' ? '' : url;
       // der Verlauf ist deiner; was Eddie ansieht, gehört nicht hinein
-      if (tab.owner === 'user') this.data.visit(url, wc.getTitle());
+      if (tab.owner === 'user' && !tab.source) this.data.visit(url, wc.getTitle());
       this.#save();
       void this.#sync(tab);
-      if (tab.id === this.#active) void this.#refreshLogins();
+      if (tab === this.#current()) void this.#refreshLogins();
       this.#push();
     };
     wc.on('did-navigate', (_e, url) => arrived(url));
@@ -524,9 +557,11 @@ export class BrowserHost implements BridgeHost<Tab> {
         createWindow: (options) => {
           const child = new Tab(++this.#next, tab.owner);
           child.choice = tab.choice;
+          child.source = tab.source;
           this.#tabs.splice(this.#tabs.indexOf(tab) + 1, 0, child);
           const contents = this.#createView(child, (options as { webContents?: WebContents }).webContents);
-          const front = disposition !== 'background-tab' && this.#active === tab.id;
+          // in einer Quelle liegt das neue Fenster obenauf; Zurück schließt es wieder
+          const front = !child.source && disposition !== 'background-tab' && this.#active === tab.id;
           if (front) setImmediate(() => this.#activate(child.id));
           else setImmediate(() => (this.#layout(), this.#push()));
           return contents;
@@ -535,17 +570,17 @@ export class BrowserHost implements BridgeHost<Tab> {
     });
     wc.on('context-menu', (_e, params) => this.#context(tab, params));
     // nur aus dem Tab, den der Mensch vor sich hat: Eddies Tastendrücke in seinem Tab bedienen nicht deinen Browser
-    wc.on('before-input-event', (event, input) => this.#shown && tab.id === this.#active && this.#key(event, input));
+    wc.on('before-input-event', (event, input) => this.#shown && tab === this.#current() && this.#key(event, input));
     wc.on('zoom-changed', (_e, direction) => this.#zoom(tab, direction === 'in' ? 0.5 : -0.5));
     wc.on('enter-html-full-screen', () => {
       tab.fullscreen = true;
-      if (this.#active === tab.id) this.window?.setFullScreen(true);
+      if (this.#current() === tab) this.window?.setFullScreen(true);
       this.#layout();
       this.#push();
     });
     wc.on('leave-html-full-screen', () => {
       tab.fullscreen = false;
-      if (this.#active === tab.id) this.window?.setFullScreen(false);
+      if (this.#current() === tab) this.window?.setFullScreen(false);
       this.#layout();
       this.#push();
     });
@@ -603,13 +638,16 @@ export class BrowserHost implements BridgeHost<Tab> {
     if (this.quitting) return;
     const win = this.#shown && this.window?.isVisible() ? this.window : null;
     let parked = 0;
+    const current = this.#current();
     for (const tab of this.#tabs) {
       if (!tab.view) continue;
-      const front = !!win && tab.id === this.#active && !tab.error && (this.#area.visible || tab.fullscreen);
+      const front = !!win && tab === current && !tab.error && (this.#area.visible || tab.fullscreen);
       if (front) {
         this.#attach(tab, win);
         const [width, height] = win.getContentSize();
         tab.view.setBounds(tab.fullscreen ? { x: 0, y: 0, width: width!, height: height! } : { x: this.#area.x, y: this.#area.y, width: this.#area.width, height: this.#area.height });
+        // im Browser reicht die Seite bis an den Rand, in einer Quelle ist sie eine Fläche mit runden Ecken
+        tab.view.setBorderRadius(tab.source && !tab.fullscreen ? 12 : 0);
         tab.view.setVisible(true);
       } else if (this.bridge.isShared(tab)) {
         const stage = this.#stageWindow();
@@ -677,7 +715,7 @@ export class BrowserHost implements BridgeHost<Tab> {
 
   inUse(tab: Tab): boolean {
     const win = this.window;
-    return tab.id === this.#active && this.#shown && !!win && win.isVisible() && win.isFocused();
+    return tab === this.#current() && this.#shown && !!win && win.isVisible() && win.isFocused();
   }
 
   acting(tab: Tab): void {
@@ -788,6 +826,9 @@ export class BrowserHost implements BridgeHost<Tab> {
     const key = input.key.toLowerCase();
     const tab = this.#current();
     let job: (() => void) | null = null;
+    // in einer Quelle gibt es weder Tabs noch Adresszeile
+    if (this.#sourceKey && ctrl && !['r', '+', '=', '-', '0', 'p'].includes(key)) return;
+    if (this.#sourceKey && ['f3', 'f6'].includes(key)) return;
     if (ctrl && !input.alt) {
       if (key === 't') job = input.shift ? () => this.#reopen() : () => void this.#newTab();
       else if (key === 'n') job = () => void this.#newTab();
@@ -964,11 +1005,29 @@ export class BrowserHost implements BridgeHost<Tab> {
 
   /* ---------- Oberfläche ---------- */
 
+  /** Was die Leiste einer Quelle zeigt. */
+  sourceState() {
+    const key = this.#sourceKey;
+    const tab = this.#current();
+    const wc = tab?.contents;
+    return {
+      key,
+      url: tab?.url ?? '',
+      title: tab ? shownTitle(tab) : '',
+      error: tab?.error ?? '',
+      loading: !!tab?.loading,
+      canBack: !!wc?.navigationHistory.canGoBack() || this.#tabs.filter((t) => t.source === key).length > 1,
+      offer: this.#offer,
+      logins: this.#logins.url === (tab?.url ?? '') ? this.#logins.list : [],
+      shared: !!tab && this.bridge.isShared(tab),
+    };
+  }
+
   state() {
     const tab = this.#current();
     const wc = tab?.contents;
     return {
-      tabs: this.#tabs.map((t) => ({
+      tabs: this.#own().map((t) => ({
         id: t.id,
         title: shownTitle(t),
         url: t.url,
@@ -1004,10 +1063,39 @@ export class BrowserHost implements BridgeHost<Tab> {
       this.#pushing = undefined;
       const win = this.window;
       if (!win || !this.#shown) return;
+      if (this.#sourceKey) {
+        const source = this.sourceState();
+        win.setTitle(`${source.title || 'Quelle'} – Eddie`);
+        return void win.webContents.send('eddie:event', 'web.source.state', source);
+      }
       const state = this.state();
       win.setTitle(`${state.tabs.find((t) => t.id === state.active)?.title ?? 'Neuer Tab'} – Eddie`);
       win.webContents.send('eddie:event', 'web.state', state);
     }, 30);
+  }
+
+  #measured(p: any) {
+    const n = (v: unknown) => Math.max(0, Math.round(Number(v) || 0));
+    return { x: n(p.x), y: n(p.y), width: n(p.width), height: n(p.height), visible: p.visible !== false };
+  }
+
+  /**
+   * Die Seite einer Quelle. Sie bleibt, wie man sie verlassen hat; steht der Tab inzwischen auf einer anderen Website
+   * (weil Eddie darin gearbeitet hat), geht er zurück auf die Seite der Quelle.
+   */
+  #openSource(key: string, url: string, eddie: boolean): void {
+    if (!/^[\w-]{1,80}$/.test(key) || !/^https?:\/\//i.test(url)) throw new Error('Diese Seite kann ich nicht öffnen.');
+    this.#profile();
+    let tab = this.#sourceTab(key);
+    if (!tab) {
+      tab = new Tab(++this.#next, eddie ? 'eddie' : 'user');
+      tab.source = key;
+      this.#tabs.push(tab);
+    }
+    const changed = this.#homes.get(key) !== undefined && this.#homes.get(key) !== url;
+    this.#homes.set(key, url);
+    if (changed || !tab.url || siteOf(tab.url) !== siteOf(url)) this.#load(tab, url);
+    else if (!tab.view) this.#load(tab, tab.url);
   }
 
   /** Befehle aus der Leiste des Browsers. */
@@ -1018,12 +1106,56 @@ export class BrowserHost implements BridgeHost<Tab> {
         void this.#refreshLogins();
         return this.state();
       case 'web.bounds': {
-        const n = (v: unknown) => Math.max(0, Math.round(Number(v) || 0));
-        this.#area = { x: n(p.x), y: n(p.y), width: n(p.width), height: n(p.height), visible: p.visible !== false };
-        return this.#shown ? this.#layout() : this.#enter();
+        const wasSource = !!this.#sourceKey;
+        this.#sourceKey = '';
+        this.#area = this.#measured(p);
+        return this.#shown && !wasSource ? this.#layout() : this.#enter();
       }
       case 'web.leave':
-        return this.#leave();
+        // die Ansicht einer Quelle meldet sich selbst ab; der Browser darf sie nicht mitnehmen
+        return this.#sourceKey ? undefined : this.#leave();
+      case 'web.source.open':
+        return this.#openSource(String(p.key ?? ''), String(p.url ?? ''), p.eddie === true);
+      case 'web.source.bounds': {
+        const key = String(p.key ?? '');
+        if (!this.#sourceTab(key)) return;
+        const fresh = this.#sourceKey !== key || !this.#shown;
+        this.#sourceKey = key;
+        this.#shown = true;
+        this.#area = this.#measured(p);
+        this.#layout();
+        if (!fresh) return;
+        if (this.window?.isFocused()) this.#current()?.contents?.focus();
+        void this.#refreshLogins();
+        return this.#push();
+      }
+      case 'web.source.leave':
+        return this.#sourceKey === String(p.key ?? '') ? this.#leave() : undefined;
+      case 'web.source.state':
+        return this.sourceState();
+      case 'web.source.back': {
+        const front = this.#current();
+        if (!this.#sourceKey || !front) return;
+        const history = front.contents?.navigationHistory;
+        if (history?.canGoBack()) return history.goBack();
+        if (this.#tabs.filter((t) => t.source === this.#sourceKey).length > 1) this.#closeTab(front);
+        return;
+      }
+      case 'web.source.reload':
+        return this.#sourceKey ? this.#go('reload') : undefined;
+      case 'web.source.home': {
+        const front = this.#current();
+        const home = this.#homes.get(this.#sourceKey);
+        if (front && home) this.#load(front, home);
+        return front?.contents?.focus();
+      }
+      case 'web.source.close': {
+        const key = String(p.key ?? '');
+        if (this.#sourceKey === key) this.#leave();
+        for (const gone of this.#tabs.filter((t) => t.source === key)) this.#closeTab(gone);
+        this.#homes.delete(key);
+        return;
+      }
       case 'web.new':
         return void this.#newTab(p.url ? String(p.url) : undefined, p.eddie === true ? { owner: 'eddie' } : {});
       case 'web.activate':

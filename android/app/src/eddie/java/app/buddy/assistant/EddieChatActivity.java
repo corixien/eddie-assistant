@@ -57,8 +57,8 @@ public final class EddieChatActivity extends Screen implements EddieLink.Listene
     private String loadedFrom = "";
 
     private static final String CHAT = "chat";
-    private static final String[][] TABS = {{CHAT, "Chat"}, {"today", "Heute"}, {"services", "Dienste"}, {"brain", "Gehirn"}, {"remote", "Remote"}, {"more", "Mehr"}};
-    private static final int[] TAB_ICONS = {R.drawable.ms_forum, R.drawable.ms_schedule, R.drawable.ms_calendar, R.drawable.ms_memory, R.drawable.ms_devices, R.drawable.ic_eddie_grid};
+    private static final String[][] TABS = {{CHAT, "Chat"}, {"today", "Heute"}, {"sources", "Quellen"}, {"brain", "Gehirn"}, {"remote", "Remote"}, {"more", "Mehr"}};
+    private static final int[] TAB_ICONS = {R.drawable.ms_forum, R.drawable.ms_schedule, R.drawable.ms_notifications, R.drawable.ms_memory, R.drawable.ms_devices, R.drawable.ic_eddie_grid};
     private final ImageView[] tabIcons = new ImageView[TABS.length];
     private final TextView[] tabLabels = new TextView[TABS.length];
     private FrameLayout pages;
@@ -314,7 +314,10 @@ public final class EddieChatActivity extends Screen implements EddieLink.Listene
             }
         }
         chatPage.setVisibility(next.equals(CHAT) ? View.VISIBLE : View.GONE);
-        if (web != null) web.view().setVisibility(next.equals(CHAT) ? View.GONE : View.VISIBLE);
+        if (web != null) {
+            web.view().setVisibility(next.equals(CHAT) ? View.GONE : View.VISIBLE);
+            web.front(!next.equals(CHAT));
+        }
         paintTabs(next);
         sync();
     }
@@ -328,9 +331,15 @@ public final class EddieChatActivity extends Screen implements EddieLink.Listene
     }
 
     @Override
-    public void openChat() {
+    public void openChat(String words) {
         choose(EddieViews.EDDIE);
         select(CHAT);
+        if (words != null) composer.setText(words);
+    }
+
+    @Override
+    public FrameLayout pageArea() {
+        return pages;
     }
 
     @Override
@@ -355,8 +364,9 @@ public final class EddieChatActivity extends Screen implements EddieLink.Listene
             }
             return;
         }
+        if (web != null && web.back()) return;
         String shown = web == null ? CHAT : web.shown();
-        if (shown.equals("browser") || shown.equals("sources") || shown.equals("settings") || shown.equals("logs")) select("more");
+        if (shown.equals("browser") || shown.equals("settings") || shown.equals("logs")) select("more");
         else select(CHAT);
     }
 
@@ -398,7 +408,9 @@ public final class EddieChatActivity extends Screen implements EddieLink.Listene
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (way == EddieViews.CODE && code != null) code.onActivityResult(request, result, data);
+        if (request == EddieSources.FILE_REQUEST) {
+            if (web != null) web.files(result, data);
+        } else if (way == EddieViews.CODE && code != null) code.onActivityResult(request, result, data);
         else composer.onActivityResult(request, result, data);
     }
 

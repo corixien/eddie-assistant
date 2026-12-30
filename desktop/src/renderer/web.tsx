@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { app, call, errorText, useEvent, useServer, when } from './api.ts';
 import { SaveOffer } from './browser.tsx';
+import { usePageArea } from './page-area.ts';
 import { Eddie, Empty, Icon, IconButton } from './ui.tsx';
 import { usePinnedKey, VaultPanel, type VaultStatus } from './vault.tsx';
 
@@ -54,42 +55,6 @@ const bare = (url: string) => url.replace(/^https:\/\//, '').replace(/^www\./, '
 const size = (bytes: number) => (bytes > 1_048_576 ? `${(bytes / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 const web = (action: string, params?: unknown) => app(`web.${action}`, params);
 
-/** Misst, wo die Seite hingehört, und sagt es dem Hauptprozess, sobald sich etwas ändert. */
-function usePageArea(covered: boolean) {
-  const area = useRef<HTMLDivElement>(null);
-  const last = useRef('');
-  const hidden = useRef(covered);
-  hidden.current = covered;
-  const report = useCallback(() => {
-    const el = area.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    // ein Dialog liegt in der Leiste: die Seite würde ihn verdecken
-    const dialog = !!document.querySelector('dialog[open]');
-    const next = { x: r.left, y: r.top, width: r.width, height: r.height, visible: !hidden.current && !dialog };
-    const key = JSON.stringify(next);
-    if (key === last.current) return;
-    last.current = key;
-    void web('bounds', next);
-  }, []);
-  useEffect(() => {
-    const resize = new ResizeObserver(report);
-    if (area.current) resize.observe(area.current);
-    const changes = new MutationObserver(report);
-    changes.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'], childList: true });
-    addEventListener('resize', report);
-    return () => {
-      resize.disconnect();
-      changes.disconnect();
-      removeEventListener('resize', report);
-      // die Ansicht ist weg: die Seiten dürfen nicht über der nächsten liegen bleiben
-      void web('leave');
-    };
-  }, [report]);
-  useEffect(report);
-  return area;
-}
-
 export function WebBrowser() {
   const [state, setState] = useState<State | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -116,7 +81,7 @@ export function WebBrowser() {
   useEffect(() => void (status.data && web('vaultChanged')), [status.data?.locked, status.data?.initialized]);
 
   const newTab = !!state && !state.url && !state.loading && !state.error;
-  const area = usePageArea(!state || newTab || !!state.error);
+  const area = usePageArea(!state || newTab || !!state.error, (rect) => void web('bounds', rect), () => void web('leave'));
   const tab = state?.tabs.find((t) => t.id === state.active);
   const toggle = (name: Panel) => setPanel((p) => (p === name ? null : name));
   const running = state?.downloads.filter((d) => d.state === 'progressing').length ?? 0;

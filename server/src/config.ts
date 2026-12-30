@@ -95,6 +95,8 @@ export const settingsSchema = z.object({
   screen: z.object({ display: z.string().regex(/^[\w.-]*:\d+(\.\d+)?$/).nullable().default(null) }).prefault({}),
   keeper: z.object({ socket: z.string().nullable().default(null), headless: z.boolean().default(true), executable: z.string().nullable().default(null) }).prefault({}),
   claudePath: z.string().nullable().default(null),
+  /** Adresse der eigenen Dayloop-App; sie erscheint unter „Quellen“ als Seite in Eddie. Leer: noch keine. */
+  dayloopUrl: z.string().max(300).regex(/^(https?:\/\/[^\s"'<>]+)?$/, 'Das ist keine Webadresse').default(''),
   /** Eddie auch in der Claude-App anbieten (Remote Control); braucht eine Anmeldung bei claude.ai */
   claudeApp: z.boolean().default(false),
   mcpServers: z.record(z.string(), mcpServer).default({}),

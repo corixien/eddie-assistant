@@ -237,8 +237,8 @@ function AddMenu({ onFiles }: { onFiles(files: File[]): void }) {
   );
 }
 
-export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Eddie', autoFocus, attach, claude }: { onSend(text: string, via: Via, images?: string[], files?: Outgoing['files']): Promise<boolean>; onStop(): void; busy: boolean; placeholder?: string; autoFocus?: boolean; attach?: boolean; claude?: boolean }) {
-  const [text, setText] = useState('');
+export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Eddie', autoFocus, attach, claude, initial = '' }: { initial?: string; onSend(text: string, via: Via, images?: string[], files?: Outgoing['files']): Promise<boolean>; onStop(): void; busy: boolean; placeholder?: string; autoFocus?: boolean; attach?: boolean; claude?: boolean }) {
+  const [text, setText] = useState(initial);
   const attached = useAttachments();
   // Anhänge gibt es hier am PC; am Handy hat die App ihre eigene Eingabe
   const attaching = !!attach && !onPhone();
@@ -263,7 +263,10 @@ export function Composer({ onSend, onStop, busy, placeholder = 'Nachricht an Edd
     el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
   }, [text, recording]);
   useEffect(() => {
-    if (autoFocus) field.current?.focus();
+    if (!autoFocus) return;
+    field.current?.focus();
+    // hinter den vorgegebenen Anfang, nicht davor
+    field.current?.setSelectionRange(field.current.value.length, field.current.value.length);
   }, [autoFocus]);
   // ältere Voiceo-Versionen tippen in das fokussierte Feld: es bleibt auch während der Aufnahme fokussiert
   useEffect(() => {

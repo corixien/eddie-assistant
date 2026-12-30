@@ -24,7 +24,7 @@ const MAX_FRAME = 24 * 1024 * 1024;
 // Der Server kann öffentlich erreichbar sein: ohne Anmeldung gibt es nur wenig Platz und wenige Plätze.
 const HELLO_FRAME = 8 * 1024;
 const MAX_WAITING = 20;
-const SETTABLE = ['avatar', 'language', 'ownerName', 'model', 'quiet', 'briefing', 'nightRun', 'shell', 'watchers', 'mcpServers', 'allowRules', 'publicUrl', 'backup', 'claudePath', 'allowTerminal', 'vault', 'claudeApp', 'ask'];
+const SETTABLE = ['avatar', 'language', 'ownerName', 'model', 'quiet', 'briefing', 'nightRun', 'shell', 'watchers', 'mcpServers', 'allowRules', 'publicUrl', 'backup', 'claudePath', 'allowTerminal', 'vault', 'claudeApp', 'ask', 'dayloopUrl'];
 const KEEPER_METHODS = ['vault.status', 'vault.init', 'vault.unlock', 'vault.lock', 'vault.list', 'vault.save', 'vault.remove', 'browser.view', 'browser.pointer', 'browser.userType', 'browser.userEdit', 'browser.site', 'browser.userKey', 'browser.go', 'browser.nav', 'browser.newTab', 'browser.show', 'browser.dismiss', 'browser.offer', 'browser.userFill'];
 
 const hidden = '••••';
@@ -340,16 +340,11 @@ export class Api {
         db.addLog('einstellung', `${connection.name} hinterlegte ein Passwort für die Quelle ${id}`);
         return file;
       },
-      // Die Seite „Dienste“
+      // Die eigenen Ansichten unter „Quellen“
       'services.state': () => app.services.state(),
       'services.calendar': (p) => app.services.calendar(Number(p.days) || 14),
-      'services.tasks': () => app.services.tasks(),
-      'services.task.done': (p) => app.services.taskDone(String(p.id), p.done === true),
-      'services.task.point': (p) => app.services.taskPoint(String(p.id), String(p.point), p.done === true),
-      'services.task.add': (p) => app.services.taskAdd(String(p.title ?? ''), p.due ? String(p.due) : null),
-      'services.mail': (p) => app.services.mail(p.account === 'gmail' ? 'gmail' : 'school', p.refresh === true),
-      'services.mail.read': (p) => app.services.mailRead(p.account === 'gmail' ? 'gmail' : 'school', String(p.id)),
-      'services.school': (p) => app.services.school(String(p.klasse ?? '')),
+      'services.mail': (p) => app.services.mail(p.refresh === true),
+      'services.mail.read': (p) => app.services.mailRead(String(p.id)),
       'services.timetable': (p) => app.services.timetable(p.refresh === true, typeof p.sheet === 'string' ? p.sheet : undefined),
       'services.messages': () => app.services.messages(),
       'services.reply': async (p) => {

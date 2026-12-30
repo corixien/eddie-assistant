@@ -290,9 +290,9 @@ public final class EddiePairActivity extends Activity {
                 () -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
     }
 
-    /** What the phone brings to the "Dienste" page. */
+    /** What the phone brings to "Quellen". */
     private void services() {
-        section("Dienste", 20);
+        section("Quellen", 20);
         step("Kalender anzeigen (Google und Samsung)",
                 checkSelfPermission(android.Manifest.permission.READ_CALENDAR) == android.content.pm.PackageManager.PERMISSION_GRANTED,
                 () -> requestPermissions(new String[]{android.Manifest.permission.READ_CALENDAR}, 4));

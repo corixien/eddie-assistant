@@ -1,4 +1,4 @@
-/** Was die Seite „Dienste“ zeigt: Kalender, Aufgaben, Post, Schule und Nachrichten. */
+/** Die eigenen Ansichten unter „Quellen“: Kalender, Nachrichten, Stundenplan und Gmail. */
 
 export interface ServicesState {
   /** Der Website-MCP (Dayloop, Schulmail, Vertretungsplan, Moodle, Navigium) */
@@ -6,6 +6,8 @@ export interface ServicesState {
   phone: { online: boolean };
   /** Adresse des Stundenplan-Sheets; leer, solange keines eingetragen ist */
   sheet: string;
+  /** Adresse der eigenen Dayloop-App; leer, solange keine eingetragen ist */
+  dayloop: string;
 }
 
 export interface Appointment {
@@ -28,19 +30,6 @@ export interface Agenda {
   notes: string[];
 }
 
-export interface Task {
-  id: string;
-  title: string;
-  /** JJJJ-MM-TT, evtl. mit Uhrzeit */
-  due: string | null;
-  priority: string | null;
-  note: string | null;
-  points: { id: string; title: string; done: boolean }[];
-  repeating: boolean;
-}
-
-export type MailAccount = 'school' | 'gmail';
-
 export interface Mail {
   id: string;
   from: string;
@@ -56,13 +45,6 @@ export interface MailBody {
   date: string;
   text: string;
   attachments: string[];
-}
-
-export interface SchoolInfo {
-  substitution: { updated: string; days: { title: string; news: string[]; entries: string[] }[] } | null;
-  deadlines: { name: string; due: string; course: string; url: string }[] | null;
-  latin: string[] | null;
-  notes: string[];
 }
 
 export interface Timetable {

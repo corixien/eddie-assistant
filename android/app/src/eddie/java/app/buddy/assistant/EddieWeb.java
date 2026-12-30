@@ -34,7 +34,11 @@ final class EddieWeb implements EddieLink.Listener {
         /** The page shows this view now (today, brain, remote, more, …). */
         void viewShown(String view);
 
-        void openChat();
+        /** The chat with Eddie, with these words already in its field (null: as it was). */
+        void openChat(String words);
+
+        /** Where the pages under "Quellen" lie, over the app's page. */
+        android.widget.FrameLayout pageArea();
 
         /** Claude Code on this phone, under the chat tab. */
         void openCode();
@@ -50,6 +54,8 @@ final class EddieWeb implements EddieLink.Listener {
     private final Activity activity;
     private final Host host;
     private String view;
+    private EddieSources sources;
+    private boolean detail; // a source is open: "back" closes it first
 
     EddieWeb(Activity activity, Host host, String start) {
         this.activity = activity;
@@ -90,6 +96,29 @@ final class EddieWeb implements EddieLink.Listener {
         return view;
     }
 
+    /** "Back" within the open source: first in its page, then to the list. */
+    boolean back() {
+        if (sources != null && sources.back()) return true;
+        if (!detail) return false;
+        emit("native.back", null);
+        return true;
+    }
+
+    /** The chat covers the page, or not any more. */
+    void front(boolean on) {
+        if (sources != null) sources.front(on);
+    }
+
+    /** What a page under "Quellen" asked to upload. */
+    void files(int result, Intent data) {
+        if (sources != null) sources.files(result, data);
+    }
+
+    private EddieSources sources() {
+        if (sources == null) sources = new EddieSources(activity, host.pageArea(), state -> emit("web.source.state", state));
+        return sources;
+    }
+
     void exitFullscreen() {
         emit("exit-fullscreen", null);
     }
@@ -113,6 +142,8 @@ final class EddieWeb implements EddieLink.Listener {
     }
 
     void destroy() {
+        if (sources != null) sources.destroy();
+        sources = null;
         EddieLink.get().unlisten(this);
         if (web != null) web.destroy();
         web = null;
@@ -252,6 +283,34 @@ final class EddieWeb implements EddieLink.Listener {
             case "native.setup":
                 activity.startActivity(new Intent(activity, EddiePairActivity.class));
                 break;
+            case "web.source.open":
+                if (params == null || !sources().open(params.optString("key"), params.optString("url"))) {
+                    reply(id, false, "Diese Seite kann ich nicht öffnen.");
+                    return;
+                }
+                break;
+            case "web.source.bounds":
+                if (params != null) sources().bounds(params.optString("key"), params.optDouble("x", 0), params.optDouble("y", 0),
+                        params.optDouble("width", 0), params.optDouble("height", 0), params.optBoolean("visible"));
+                break;
+            case "web.source.leave":
+                if (params != null) sources().leave(params.optString("key"));
+                break;
+            case "web.source.reload":
+                if (params != null) sources().reload(params.optString("key"));
+                break;
+            case "web.source.home":
+                if (params != null) sources().home(params.optString("key"));
+                break;
+            case "web.source.back":
+                sources().back();
+                break;
+            case "web.source.close":
+                if (params != null) sources().close(params.optString("key"));
+                break;
+            case "native.detail":
+                detail = params != null && params.optBoolean("open");
+                break;
             case "native.local":
                 host.openCode();
                 break;
@@ -260,7 +319,7 @@ final class EddieWeb implements EddieLink.Listener {
                 host.viewShown(view);
                 break;
             case "native.chat":
-                host.openChat();
+                host.openChat(params == null || params.isNull("text") ? null : params.optString("text", null));
                 break;
             case "native.keyboard":
                 keyboard(params != null && params.optBoolean("show"));

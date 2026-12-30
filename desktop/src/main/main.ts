@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, hostname } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -747,6 +747,16 @@ const actions: Record<string, Action> = {
     return shell.openPath(dir);
   },
   openExternal: (p) => (/^https?:\/\//i.test(String(p.url)) ? shell.openExternal(String(p.url)) : undefined),
+  // „Gmail öffnen“: in Chrome, denn ist Eddie selbst der Standardbrowser, landete man wieder hier, wo Google nicht anmeldet
+  openOutside: (p) => {
+    const url = String(p.url);
+    if (!/^https:\/\//i.test(url)) return undefined;
+    const chrome = [process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)'], process.env.LOCALAPPDATA]
+      .map((root) => (root ? join(root, 'Google', 'Chrome', 'Application', 'chrome.exe') : ''))
+      .find((path) => path && existsSync(path));
+    if (!chrome) return shell.openExternal(url);
+    spawn(chrome, [url], { detached: true, stdio: 'ignore' }).unref();
+  },
   signIn: async (p) => {
     const url = String(p.url);
     if (!/^https?:\/\//i.test(url)) return;
@@ -756,7 +766,7 @@ const actions: Record<string, Action> = {
   quit: () => app.quit(),
 };
 
-const SLOW: Record<string, number> = { 'briefing.now': 180_000, 'watchers.run': 180_000, 'backup.now': 300_000, 'browser.open': 90_000, 'vault.init': 60_000, 'ext.catalog': 90_000, 'mcp.add': 180_000, 'mcp.probe': 90_000, 'mcp.test': 180_000, 'mcp.login': 90_000, 'skills.add': 180_000, 'plugins.preview': 180_000, 'plugins.add': 300_000, 'services.mail': 180_000, 'services.mail.read': 180_000, 'services.timetable': 180_000, 'services.school': 150_000, 'services.calendar': 150_000, 'services.tasks': 150_000 };
+const SLOW: Record<string, number> = { 'briefing.now': 180_000, 'watchers.run': 180_000, 'backup.now': 300_000, 'browser.open': 90_000, 'vault.init': 60_000, 'ext.catalog': 90_000, 'mcp.add': 180_000, 'mcp.probe': 90_000, 'mcp.test': 180_000, 'mcp.login': 90_000, 'skills.add': 180_000, 'plugins.preview': 180_000, 'plugins.add': 300_000, 'services.mail': 180_000, 'services.mail.read': 180_000, 'services.timetable': 180_000, 'services.calendar': 150_000 };
 
 const ours = (event: IpcMainInvokeEvent) => !!event.senderFrame?.url.startsWith(page);
 

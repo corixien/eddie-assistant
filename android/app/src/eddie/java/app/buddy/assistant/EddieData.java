@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * What the phone brings to the server's "Dienste" page: the calendars on it (Google, Samsung) and, only while the
+ * What the phone brings to the server's "Quellen" page: the calendars on it (Google, Samsung) and, only while the
  * user has switched it on, what messenger notifications show. A reply typed in the app goes out through the
  * notification's own reply field, as typing it there would.
  */

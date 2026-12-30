@@ -102,10 +102,32 @@ try {
   await go('more');
   await shot('Mehr', '3-mehr');
 
-  // Dienste: erst ohne Website-MCP, dann mit nachgestellten Antworten
-  await go('services');
+  // Quellen: eine Liste, jede öffnet sich ganz; oben links und mit Androids „Zurück“ geht es wieder raus
+  const row = (name) => page.locator('.source-row').filter({ has: page.locator('strong', { hasText: new RegExp(`^${name}$`) }) });
+  const toList = () => page.getByRole('button', { name: 'Zurück zu den Quellen' }).tap();
+  const asked = (method) => native.filter(([m]) => m === method).map(([, p]) => p);
+  /** Kopfzeile: alle Knöpfe groß genug für den Daumen, gleich weit auseinander, nichts ragt hinaus */
+  const header = async (label) => {
+    await page.waitForTimeout(600); // erst wenn das Einblenden durch ist
+    const boxes = await page.locator('.source-head button').evaluateAll((list) => list.map((e) => e.getBoundingClientRect().toJSON()));
+    assert.ok(boxes.every((b) => b.width >= 36 && b.height >= 36), `${label}: zu kleine Knöpfe ${boxes.map((b) => `${b.width}×${b.height}`)}`);
+    assert.ok(boxes.every((b) => b.left >= 0 && b.right <= 390), `${label}: Knopf ragt hinaus ${boxes.map((b) => `${Math.round(b.left)}-${Math.round(b.right)}`)}`);
+    assert.equal(new Set(boxes.map((b) => Math.round(b.top + b.height / 2))).size, 1, `${label}: nicht auf einer Linie`);
+    const title = await page.locator('.source-title').boundingBox();
+    assert.ok(title.width >= 90, `${label}: für den Namen bleiben nur ${title.width}px`);
+  };
+  await go('sources');
+  await row('Dayloop').waitFor();
+  await shot('Quellen', '3a-quellen');
+  await row('Kalender').tap();
   await page.getByText('Website-MCP verbinden').waitFor();
-  await shot('Dienste ohne Verbindung', '3a-dienste-leer');
+  assert.deepEqual(asked('native.detail').at(-1), { open: true });
+  await header('Kalender');
+  await shot('Kalender ohne Verbindung', '3b-kalender-leer');
+  await page.evaluate(() => window.__eddie.event('native.back', null));
+  await row('Kalender').waitFor();
+  assert.deepEqual(asked('native.detail').at(-1), { open: false });
+  console.log('· Androids „Zurück“ führt zur Liste');
   const today = new Date().toLocaleDateString('sv');
   server.config.update({ mcpServers: { website: { type: 'http', url: 'https://example.invalid/mcp', allow: [] } } });
   const ticked = [];
@@ -129,43 +151,90 @@ try {
   await phone.peer.request('messages.push', { app: 'whatsapp', who: 'Lena Beispiel', canReply: true, messages: [{ from: 'Lena', text: 'Kommst du morgen mit ins Kino?', at: Date.now() - 120_000, mine: false }] });
   await phone.peer.request('messages.push', { app: 'discord', who: 'Lerngruppe', canReply: false, messages: [{ from: 'Tom', text: 'Hat jemand die Mathe-Lösungen?', at: Date.now() - 600_000, mine: false }] });
 
-  await page.getByRole('button', { name: 'Neu laden' }).tap();
+  await row('Kalender').tap();
   await page.getByText('Zahnarzt').waitFor();
   await page.getByText('Physik-Protokoll abgeben').waitFor();
-  await shot('Dienste Kalender', '3b-dienste-kalender');
-  await page.getByRole('tab', { name: 'Aufgaben' }).tap();
-  await page.getByText('Vokabeln lernen').waitFor();
-  await page.getByRole('checkbox', { name: 'Lektion 4' }).tap();
-  await page.getByRole('checkbox', { name: 'Vokabeln lernen abhaken' }).tap();
-  await page.waitForTimeout(300);
-  assert.deepEqual(ticked, [{ aufgabe_id: 'a', punkt: 'y', erledigt: true }, { aufgabe_id: 'a', erledigt: true }]);
-  await page.getByRole('button', { name: 'Termin' }).tap();
-  await shot('Dienste Aufgaben', '3c-dienste-aufgaben');
-  await page.getByRole('tab', { name: 'Post' }).tap();
-  await page.getByRole('button', { name: /Elternabend/ }).tap();
-  await page.getByText('der Elternabend beginnt').waitFor();
-  await shot('Dienste Post', '3d-dienste-post');
-  await page.getByRole('tab', { name: 'Schule' }).tap();
-  await page.getByText('Aufsatz hochladen').waitFor();
-  await shot('Dienste Schule', '3e-dienste-schule');
-  await page.getByRole('tab', { name: 'Nachrichten' }).tap();
+  await shot('Kalender', '3c-kalender');
+  await toList();
+  await row('Nachrichten').tap();
   await page.getByRole('button', { name: /Lena Beispiel/ }).tap();
   await page.getByPlaceholder('Antwort an Lena Beispiel').fill('Ja, gern');
   await page.getByRole('button', { name: 'Senden' }).tap();
   await page.locator('.bubble-row.mine', { hasText: 'Ja, gern' }).waitFor();
   assert.equal(replies[0].text, 'Ja, gern');
-  await shot('Dienste Nachrichten', '3f-dienste-nachrichten');
+  await shot('Nachrichten', '3d-nachrichten');
+  await toList();
+  await row('Stundenplan').tap();
+  await page.getByLabel('Link zum Google-Sheet').waitFor();
+  await shot('Stundenplan', '3e-stundenplan');
+  await toList();
+  await row('Gmail').tap();
+  await page.getByRole('button', { name: 'Gmail öffnen' }).tap();
+  assert.deepEqual(asked('openExternal').at(-1), { url: 'https://mail.google.com/mail/' });
+  await page.locator('.source-body .note').first().waitFor({ timeout: 15_000 });
+  await header('Gmail');
+  await shot('Gmail', '3f-gmail');
+  await toList();
 
-  await tile('Quellen', '4-quellen');
+  // Dayloop: die Adresse eintragen, dann legt die App ihre WebView in die frei gehaltene Fläche
+  await row('Dayloop').tap();
+  await page.getByLabel('Adresse deiner Dayloop-App').fill('dayloop.example');
+  await shot('Dayloop-Adresse', '3g-dayloop-adresse');
+  await page.getByRole('button', { name: 'Speichern' }).tap();
+  await page.locator('.source-page').waitFor();
+  const placed = async (key) => {
+    const area = await page.locator('.source-page').evaluate((e) => e.getBoundingClientRect().toJSON());
+    await assertSoon(() => {
+      const b = asked('web.source.bounds').at(-1);
+      return b && b.key === key && b.visible && ['x', 'y', 'width', 'height'].every((k) => Math.abs(b[k] - area[k]) <= 1);
+    }, `die Fläche für ${key}`);
+    assert.ok(area.width >= 389 && area.height > 650, `${key}: Fläche ${area.width}×${area.height}`);
+  };
+  const assertSoon = async (check, what) => {
+    for (let i = 0; i < 50 && !check(); i++) await page.waitForTimeout(100);
+    assert.ok(check(), what);
+  };
+  await placed('p_dayloop');
+  assert.deepEqual(asked('web.source.open').at(-1), { key: 'p_dayloop', url: 'https://dayloop.example', eddie: false });
+  await page.evaluate(() => window.__eddie.event('web.source.state', { key: 'p_dayloop', url: 'https://dayloop.example/', title: 'Dayloop', error: '', loading: false, canBack: false }));
+  await header('Dayloop');
+  await shot('Dayloop', '3h-dayloop');
+  // lädt die Seite nicht, steht da, was los ist, und die WebView verschwindet
+  await page.evaluate(() => window.__eddie.event('web.source.state', { key: 'p_dayloop', url: 'https://dayloop.example/', title: '', error: 'net::ERR_INTERNET_DISCONNECTED', loading: false, canBack: false }));
+  await page.getByText('Die Seite ist nicht erreichbar').waitFor();
+  await assertSoon(() => asked('web.source.bounds').at(-1).visible === false, 'die WebView verschwindet bei einem Fehler');
+  await shot('Dayloop offline', '3i-dayloop-fehler');
+  await toList();
+  await assertSoon(() => asked('web.source.leave').at(-1)?.key === 'p_dayloop', 'die WebView geht beim Verlassen weg');
+
+  // eine Webseite als Quelle, und „Fragen“ führt in den nativen Chat
+  await phone.peer.request('settings.set', { patch: { watchers: [{ id: 'schulmail', name: 'Schulmail', type: 'browser', url: 'https://mail.schule.example', enabled: false, everyMinutes: 60, instruction: '' }] } });
+  await row('Schulmail').tap();
+  await placed('schulmail');
+  await header('Schulmail');
+  await shot('Schulmail', '3j-schulmail');
+  await page.getByRole('button', { name: 'Eddie dazu fragen' }).tap();
+  await assertSoon(() => asked('native.chat').at(-1)?.text === 'Zu meiner Quelle „Schulmail“: ', '„Fragen“ geht an den Chat der App');
+  await page.getByRole('button', { name: 'Ändern', exact: true }).tap();
+  await page.getByLabel('Adresse der Seite').waitFor();
+  await assertSoon(() => asked('web.source.bounds').at(-1).visible === false, 'beim Ändern ist die WebView weg');
+  await shot('Schulmail ändern', '3k-schulmail-aendern');
+  await page.getByRole('button', { name: 'Abbrechen' }).tap();
+  await placed('schulmail');
+  await toList();
+  console.log('· Quellen am Handy: eigene Ansichten, Dayloop, Webseite, Fragen, Ändern');
+
+  await go('sources');
+  await shot('Quellen mit Seite', '4-quellen');
   await page.getByRole('button', { name: 'Quelle hinzufügen' }).tap();
   await page.getByText('Was soll ich im Blick behalten?').waitFor();
   await page.screenshot({ path: join(out, '4a-quellen-chat.png') });
   await page.getByRole('button', { name: 'Von Hand' }).tap();
-  await page.getByRole('button', { name: /Kalender/ }).tap();
+  await page.locator('.source-kind').filter({ has: page.locator('strong', { hasText: /^Kalender$/ }) }).tap();
   await page.getByLabel('iCal-Adresse').fill('http://localhost:1/kalender.ics');
   await page.screenshot({ path: join(out, '4b-quelle.png') });
   await page.getByRole('button', { name: 'Hinzufügen', exact: true }).tap();
-  await page.locator('.source', { hasText: 'Kalender' }).waitFor();
+  await page.locator('.source-row strong', { hasText: /^Kalender$/ }).nth(1).waitFor();
 
   const picture = (await page.screenshot({ type: 'jpeg', quality: 50 })).toString('base64');
   pc.peer.handle('pc.screen', () => ({ data: picture, same: false, hash: 'bild', width: 1920, height: 1080, cursor: { fx: 0.5, fy: 0.5 } }));

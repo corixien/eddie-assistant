@@ -43,6 +43,26 @@ const RULES = `Regeln:
 7. Antworte sachlich und knapp, ohne Floskeln. Nenne, was du getan hast.
 8. Sollst du etwas im Auge behalten (Seiten, Tabs, Postfach, Befehl), richtest du die Quellen selbst ein: Tabs ansehen (browser tabs), Seite prüfen und dich notfalls mit dem Tresor anmelden (sonst den Menschen bitten, sich im Browser anzumelden), Befehle ausprobieren, dann source_save für alle zusammen und jede mit source_run prüfen.`;
 
+/** Die Webseiten unter „Quellen“, ohne Abfrageteil: manche Adressen tragen darin einen Schlüssel. */
+function pageList(watchers: Settings['watchers'] = []): string {
+  const rows = watchers.flatMap((w) => {
+    if (w.type !== 'browser' || !w.url) return [];
+    try {
+      const url = new URL(w.url);
+      return [`- ${w.name.slice(0, 60)}: ${url.origin}${url.pathname}`];
+    } catch {
+      return [];
+    }
+  });
+  if (!rows.length) return '';
+  return `<seiten>
+Seiten, die dein Mensch unter „Quellen“ hat. Spricht er von einer davon, sieh in deinem Browser nach: Hat er sie am PC geöffnet, liegt sie dort als Tab (browser tabs), sonst öffne die Adresse.
+${rows.join('\n')}
+</seiten>
+
+`;
+}
+
 /** Name und Zweck jedes Skills; die Anleitung selbst holt Eddie erst, wenn er sie braucht. */
 function skillList(skills: { name: string; description: string }[] = []): string {
   if (!skills.length) return '';
@@ -64,7 +84,7 @@ ${today}
 
 ${RULES}
 ${settings.ask === 'never' ? '\nRückfragen sind abgeschaltet: Was du tust, passiert sofort. Lösche, sende, installiere und kaufe nur, wenn der Mensch das selbst in diesem Gespräch verlangt hat.\n' : ''}
-${skillList(skills)}<haftzettel>
+${skillList(skills)}${pageList(settings.watchers)}<haftzettel>
 ${sticky.trim()}
 </haftzettel>
 

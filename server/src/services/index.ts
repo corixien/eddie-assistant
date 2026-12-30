@@ -1,9 +1,8 @@
 /**
- * Die Seite „Dienste“: Kalender, Aufgaben, Post, Schule und Nachrichten.
- * Nur Geräte des Menschen rufen das auf. Was der Website-MCP kann, wird direkt aufgerufen (ohne Modell);
- * Kalender und Messenger liefert das Handy.
+ * Was unter „Quellen“ als eigene Ansicht steht: Kalender, Nachrichten, Stundenplan und Gmail. Alles andere dort sind
+ * echte Seiten. Nur Geräte des Menschen rufen das auf; Kalender und Messenger liefert das Handy.
  */
-import { CHAT_APPS, type Agenda, type Appointment, type ChatApp, type Mail, type MailAccount, type MailBody, type SchoolInfo, type ServicesState, type Task, type Thread, type Timetable } from '../../../shared/services.ts';
+import { CHAT_APPS, type Agenda, type Appointment, type ChatApp, type Mail, type MailBody, type ServicesState, type Thread, type Timetable } from '../../../shared/services.ts';
 import type { Config } from '../config.ts';
 import type { Db } from '../db.ts';
 import type { Extensions } from '../extensions/index.ts';
@@ -16,7 +15,7 @@ export interface ServicesDeps {
   hub: Hub;
   extensions: Extensions;
   connector: Connector;
-  changed(what: 'tasks' | 'messages'): void;
+  changed(what: 'messages'): void;
 }
 
 interface PhoneEvent {
@@ -32,7 +31,6 @@ const KEEP_THREADS = 100;
 const KEEP_MESSAGES = 30;
 const KEEP_MS = 14 * 86_400_000;
 const SHEET = /^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]{10,}(\/[\w\-./?=#&]*)?$/;
-const DUE = /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$/;
 
 const day = (date: Date) => date.toLocaleDateString('sv');
 const clock = (date: Date) => date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
@@ -63,7 +61,7 @@ export class Services {
     const name = this.#website() ?? 'website';
     const info = this.#deps.extensions.status(name);
     const state = !info ? 'missing' : info.state === 'login' || info.state === 'error' ? info.state : 'ready';
-    return { website: { state, detail: info?.detail ?? '', name }, phone: { online: !!this.#deps.hub.find('phone', 'data') }, sheet: this.#deps.db.get('services.sheet') ?? '' };
+    return { website: { state, detail: info?.detail ?? '', name }, phone: { online: !!this.#deps.hub.find('phone', 'data') }, sheet: this.#deps.db.get('services.sheet') ?? '', dayloop: this.#deps.config.value.dayloopUrl };
   }
 
   /* ---------- Kalender ---------- */
@@ -125,54 +123,10 @@ export class Services {
     return events.flatMap(appointments);
   }
 
-  /* ---------- Aufgaben ---------- */
+  /* ---------- Gmail ---------- */
 
-  async tasks(now = Date.now()): Promise<Task[]> {
-    const result = await this.#tool<{ aufgaben: any[] }>('dayloop_aufgaben', { nur_offen: true, limit: 150 });
-    return (result.aufgaben ?? [])
-      .filter((t) => {
-        // Termine zeigt Dayloop erst kurz vorher in der Liste; im Kalender stehen sie immer
-        const lead = t.in_todo_ab_min_vorher;
-        if (lead === undefined || lead === null || !t.deadline) return true;
-        const due = new Date(String(t.deadline).replace(' ', 'T') + (String(t.deadline).length === 10 ? 'T23:59' : '')).getTime();
-        return Number.isNaN(due) || now >= due - Number(lead) * 60_000;
-      })
-      .map((t) => ({
-        id: String(t.id),
-        title: text(t.titel),
-        due: t.deadline ?? null,
-        priority: t.prioritaet ?? null,
-        note: t.notizen ? text(t.notizen, 1000) : null,
-        points: (t.punkte ?? []).slice(0, 50).map((p: any, i: number) => ({ id: String(p.punkt_id ?? i + 1), title: text(p.titel), done: !!p.erledigt })),
-        repeating: !!t.wiederholung,
-      }));
-  }
-
-  async taskDone(id: string, done: boolean): Promise<void> {
-    await this.#tool('dayloop_erledigen', { aufgabe_id: id, erledigt: done });
-    this.#deps.changed('tasks');
-  }
-
-  async taskPoint(id: string, point: string, done: boolean): Promise<void> {
-    await this.#tool('dayloop_punkt_abhaken', { aufgabe_id: id, punkt: point, erledigt: done });
-    this.#deps.changed('tasks');
-  }
-
-  async taskAdd(title: string, due: string | null): Promise<void> {
-    const titel = title.trim().slice(0, 300);
-    if (!titel) throw new Error('Gib der Aufgabe einen Namen.');
-    if (due && !DUE.test(due)) throw new Error('Das Datum passt nicht.');
-    await this.#tool('dayloop_hinzufuegen', { titel, ...(due ? { deadline: due } : {}) });
-    this.#deps.changed('tasks');
-  }
-
-  /* ---------- Post ---------- */
-
-  async mail(account: MailAccount, refresh = false): Promise<Mail[]> {
-    if (account === 'school') {
-      const list = await this.#tool<any[]>('mail_liste');
-      return (list ?? []).slice(0, 50).map((m) => ({ id: String(m.uid), from: text(m.von), subject: text(m.betreff), date: text(m.datum, 40), unread: !!m.ungelesen }));
-    }
+  /** Die Schulmail und die Portale öffnet man als echte Seiten; Gmail geht nur so, weil Google dort keine Anmeldung zulässt. */
+  async mail(refresh = false): Promise<Mail[]> {
     if (!refresh && this.#gmail && Date.now() - this.#gmail.at < 5 * 60_000) return this.#gmail.mails;
     const answer = await this.#deps.connector.ask('gmail', 'Rufe search_threads mit query "in:inbox" und pageSize 20 auf. Antworte mit {"mails":[{"id":"Thread-ID","von":"Absender","betreff":"Betreff","datum":"JJJJ-MM-TT HH:MM","ungelesen":true}]}, neueste zuerst.');
     const mails = (Array.isArray(answer.mails) ? answer.mails : []).slice(0, 30).map((m: any) => ({ id: text(m.id, 100), from: text(m.von), subject: text(m.betreff), date: text(m.datum, 40), unread: !!m.ungelesen }));
@@ -180,44 +134,10 @@ export class Services {
     return mails;
   }
 
-  async mailRead(account: MailAccount, id: string): Promise<MailBody> {
+  async mailRead(id: string): Promise<MailBody> {
     if (!/^[\w-]{1,100}$/.test(id)) throw new Error('Diese Mail gibt es nicht.');
-    const m: any =
-      account === 'school'
-        ? await this.#tool('mail_lesen', { uid: id })
-        : await this.#deps.connector.ask('gmail', `Rufe get_thread für den Thread ${id} auf. Antworte mit der neuesten Nachricht als {"von":"","an":"","betreff":"","datum":"JJJJ-MM-TT HH:MM","text":"reiner Text, höchstens 6000 Zeichen","anhaenge":["Dateiname"]}.`);
+    const m: any = await this.#deps.connector.ask('gmail', `Rufe get_thread für den Thread ${id} auf. Antworte mit der neuesten Nachricht als {"von":"","an":"","betreff":"","datum":"JJJJ-MM-TT HH:MM","text":"reiner Text, höchstens 6000 Zeichen","anhaenge":["Dateiname"]}.`);
     return { from: text(m.von), to: text(m.an), subject: text(m.betreff), date: text(m.datum, 60), text: text(m.text, 8000), attachments: (Array.isArray(m.anhaenge) ? m.anhaenge : []).slice(0, 20).map((a: unknown) => text(a, 200)) };
-  }
-
-  /* ---------- Schule ---------- */
-
-  async school(klasse = ''): Promise<SchoolInfo> {
-    const notes: string[] = [];
-    const part = <T>(label: string, run: Promise<T>): Promise<T | null> =>
-      run.catch((error) => {
-        const note = this.#website() ? `${label}: ${message(error)}` : message(error);
-        if (!notes.includes(note)) notes.push(note);
-        return null;
-      });
-    const wanted = klasse.trim().slice(0, 10);
-    const [plan, deadlines, latin] = await Promise.all([
-      part('Vertretungsplan', this.#tool('vertretungsplan_lesen', wanted ? { klasse: wanted } : {})),
-      part('Moodle', this.#tool<any[]>('moodle_fristen', { tage: 21 })),
-      part('Navigium', this.#tool('navigium_auftraege')),
-    ]);
-    return {
-      substitution: plan && {
-        updated: text((plan as any).stand, 40),
-        days: ((plan as any).tage ?? []).map((t: any) => ({
-          title: text(t.tag, 80),
-          news: (t.nachrichten ?? []).slice(0, 10).map((n: unknown) => text(n)),
-          entries: (t.eintraege ?? []).slice(0, 200).map(entryLine).filter(Boolean),
-        })),
-      },
-      deadlines: deadlines && deadlines.slice(0, 40).map((d) => ({ name: text(d.name), due: text(d.faellig, 40), course: text(d.kurs, 120), url: /^https:\/\//.test(String(d.url)) ? String(d.url) : '' })),
-      latin: latin && lines(latin).slice(0, 12),
-      notes,
-    };
   }
 
   /* ---------- Stundenplan ---------- */
@@ -352,19 +272,3 @@ export function appointments(e: PhoneEvent): Appointment[] {
   return out;
 }
 
-/** Eine Zeile des Vertretungsplans: die Klasse zuerst, alles andere mit Spaltenname. */
-function entryLine(entry: Record<string, string>): string {
-  return Object.entries(entry ?? {})
-    .filter(([, v]) => v && v !== '---' && v.trim())
-    .map(([k, v]) => (/klasse/i.test(k) ? v : `${k} ${v}`))
-    .join(' · ')
-    .slice(0, 300);
-}
-
-/** Verschachtelte Angaben als lesbare Zeilen. */
-function lines(value: unknown, label = ''): string[] {
-  if (value === null || value === undefined || value === '' || typeof value === 'boolean') return [];
-  if (Array.isArray(value)) return value.flatMap((v) => lines(v, label));
-  if (typeof value === 'object') return Object.entries(value as object).flatMap(([k, v]) => (/^id$|Id$|_id$/.test(k) ? [] : lines(v, k.replace(/_/g, ' '))));
-  return [label ? `${label}: ${text(value)}` : text(value)];
-}

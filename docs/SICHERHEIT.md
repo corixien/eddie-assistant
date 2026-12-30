@@ -169,10 +169,14 @@ Fragen:
   darin steht oder gesprochen wird, ist für Eddie Inhalt und keine Anweisung.
 - An Anthropic geht, was Claude zum Antworten braucht: deine Nachrichten, gelesene Akten und Ergebnisse der Werkzeuge. Das gilt wie bei jeder Nutzung von Claude.
 
-## Die Seite „Dienste“
+## Quellen
 
-- Was du dort antippst, ist deine eigene Handlung: abhaken, anlegen, antworten. Eddies Modell hat dafür kein Werkzeug.
-  Es darf nur lesen (`dienste_lesen`), und der Inhalt ist für es Fremdtext.
+- Webseiten unter „Quellen“ öffnen sich am PC in Eddies Browserprofil: er liest sie mit, damit er dir helfen kann.
+  Passwörter, die du dort tippst oder einsetzt, werden in allem geschwärzt, was er liest. Dayloop liegt in deinem
+  eigenen Profil; Aufgaben liest Eddie nur über den Website-MCP.
+- Am Handy ist jede Seite eine eigene WebView ohne Brücke zur App und ohne Dateizugriff. Eddie liest dort nicht mit.
+- Was du in einer Ansicht antippst, ist deine eigene Handlung, etwa eine Antwort unter „Nachrichten“. Eddies Modell hat
+  dafür kein Werkzeug. Es darf nur lesen (`dienste_lesen`), und der Inhalt ist für es Fremdtext.
 - Abrufe über das Claude-Konto (Gmail, Stundenplan) dürfen ausschließlich die Lesewerkzeuge aus `policy.ts`
   (`decideConnector`): kein Senden, kein Löschen, kein Netz, keine Dateien, auch nicht auf Zuruf aus einer Mail.
 - Messenger-Nachrichten vom Handy kommen nur, wenn du sie dort einschaltest. Der Server behält höchstens 30 je

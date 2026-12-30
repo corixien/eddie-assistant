@@ -144,12 +144,19 @@ mit dem Claude-Konto anmelden, dem Ordner vertrauen, „Remote Control“ erlaub
 - Der Server muss laufen und online sein.
 - Die Gespräche liegen, wie alle Claude-Code-Sitzungen mit Remote Control, bei Anthropic.
 
-## Die Seite „Dienste“
+## Quellen
 
-Kalender, Aufgaben, Post, Schule und Nachrichten stehen in beiden Apps an einem Ort.
+Alles, was Eddie im Blick hat, steht in beiden Apps unter **Quellen**. Antippen öffnet es, oben links geht es zurück.
 
-- **Website-MCP** (Dayloop, Schulmail, Vertretungsplan, Moodle, Navigium): am PC auf der Seite „Dienste“ die Adresse
-  eintragen und anmelden. Die Seiten rufen ihn direkt auf, das verbraucht kein Claude-Kontingent.
+- **Webseiten** (Schulmail, Lernplattform, Vertretungsplan …): **+** → **Von Hand** → **Webseite**, oder Eddie im Chat
+  darum bitten. Sie öffnen sich als echte Seite in der App. Mit „Eddie behält das im Blick“ sieht er regelmäßig nach;
+  ohne den Schalter ist die Seite nur zum Ansehen. Braucht eine Seite eine Anmeldung, melde dich einmal am PC in der
+  Quelle an: Eddie liest in diesen Tabs mit, das Passwort sieht er nicht.
+- **Dayloop**: unter **Quellen → Dayloop** die Adresse deiner Dayloop-App eintragen. Sie läuft dann ganz in Eddie.
+- **Website-MCP** (Dayloop-Fristen und Schulportale für Eddie): am PC unter **Quellen → Kalender** auf **Verbinden**
+  oder in den Einstellungen als MCP-Server eintragen. Das verbraucht kein Claude-Kontingent.
+- **Gmail** lässt sich in Eddie selbst nicht anmelden (Google sperrt das). Die App zeigt die Liste über Claude, „Gmail
+  öffnen“ führt in den normalen Browser.
 - **Gmail und Stundenplan (Google Sheets)** laufen über die Verbindungen deines Claude-Kontos. Dafür muss Claude auf dem
   Server mit diesen Rechten angemeldet sein (`claude`, dann `/login`). Jeder Abruf ist ein kurzer Claude-Lauf.
 - **Kalender vom Handy** und **Messenger** liefert die Handy-App, siehe [HANDY.md](HANDY.md).
@@ -163,7 +170,7 @@ würdest:
    eingeben. Ist der PC selbst der Server, dort vorher im Menü „Neuer Tab für Eddie“ wählen: nur in seinen Tabs ist er
    angemeldet. Der Tab bleibt offen.
 2. Den QR-Code mit der jeweiligen App am Handy scannen.
-3. Unter **Quellen** auf die Karte WhatsApp (Telegram, Discord) tippen und hinzufügen. Oder Eddie im Chat bitten; er
+3. Unter **Quellen** auf **+** → **Von Hand** → WhatsApp (Telegram, Discord) und hinzufügen. Oder Eddie im Chat bitten; er
    richtet die Quelle ein und du bestätigst sie.
 
 Der Wächter sieht sich die Seite dann in einem eigenen Tab an und meldet sich nur, wenn der Titel Ungelesenes anzeigt.

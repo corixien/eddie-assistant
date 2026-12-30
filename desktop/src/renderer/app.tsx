@@ -9,7 +9,6 @@ import { WebBrowser } from './web.tsx';
 import { Logs, Settings } from './admin.tsx';
 import { LocalChat, useWho, WhoSwitch, type Who } from './local.tsx';
 import { QuickPane } from './quick.tsx';
-import { Services } from './services.tsx';
 import { Sources } from './sources.tsx';
 import { RemoteView } from './screen.tsx';
 import { nextHour, WhenPicker } from './select.tsx';
@@ -17,10 +16,9 @@ import { nextHour, WhenPicker } from './select.tsx';
 const VIEWS = [
   ['today', 'today', 'Heute'],
   ['chat', 'chat', 'Chat'],
-  ['services', 'calendar', 'Dienste'],
+  ['sources', 'bell', 'Quellen'],
   ['brain', 'brain', 'Gehirn'],
   ['browser', 'globe', 'Browser'],
-  ['sources', 'bell', 'Quellen'],
   ['logs', 'clock', 'Protokoll'],
   ['remote', 'monitor', 'Remote Control'],
   ['settings', 'gear', 'Einstellungen'],
@@ -33,12 +31,15 @@ type View = (typeof VIEWS)[number][0] | 'more' | 'web';
 
 const MORE = [
   ['browser', 'globe', 'Browser', 'Eddies Tabs und gespeicherte Konten'],
-  ['sources', 'bell', 'Quellen', 'Was Eddie regelmäßig prüft'],
   ['settings', 'gear', 'Einstellungen', 'Eddie, Geräte, Erweiterungen'],
   ['logs', 'clock', 'Protokoll', 'Was Eddie getan hat, Archiv'],
 ] as const;
 
-const startView = (): View => (new URLSearchParams(location.search).get('start') as View) || 'today';
+// „services“: so hieß die Seite früher; alte Knöpfe landen bei den Quellen
+const startView = (): View => {
+  const wanted = new URLSearchParams(location.search).get('start');
+  return wanted === 'services' ? 'sources' : (wanted as View) || 'today';
+};
 
 const CONNECTION = { online: 'Verbunden', connecting: 'Verbinde …', offline: 'Nicht erreichbar', rejected: 'Nicht mehr gekoppelt' };
 
@@ -87,11 +88,10 @@ export function App() {
           {view === 'more' && <More open={setView} />}
           {view === 'today' && <TodayView goChat={() => (onPhone() ? void app('native.chat') : setView('chat'))} />}
           {view === 'chat' && <ChatView />}
-          {view === 'services' && <Services />}
           {view === 'brain' && <Brain />}
           {browsing && <WebBrowser />}
           {view === 'browser' && !native && <BrowserView />}
-          {view === 'sources' && <Sources />}
+          {view === 'sources' && <Sources goChat={() => setView('chat')} />}
           {view === 'logs' && <Logs />}
           {view === 'remote' && <RemoteView />}
           {view === 'settings' && <Settings state={state} />}
@@ -346,6 +346,9 @@ function ChatView() {
   const approvals = useApprovals();
   const [who, setWho] = useWho();
   useEvent('attach', () => setWho('eddie'));
+  // „Fragen“ aus einer Quelle: der Anfang der Frage steht schon im Feld
+  const [prefill] = useState(() => sessionStorage.getItem('eddie.prefill') ?? '');
+  useEffect(() => sessionStorage.removeItem('eddie.prefill'), []);
   const state = useAppState();
   // Claude Code und „Fragen“ gibt es so nur am PC; am Handy hat die App eigene Wege
   const local = who === 'local' && !onPhone();
@@ -366,7 +369,7 @@ function ChatView() {
           <Messages {...chat} empty={<Empty title="Was steht an?" examples={['Was ist heute wichtig?', 'Lerne mich kennen: stell mir Fragen', 'Was weißt du über mich?']} onExample={(t) => void chat.send(t)} />} />
           <Approvals list={approvals} />
           {chat.error && <p className="note danger">{chat.error}</p>}
-          <Composer onSend={chat.send} onStop={chat.stop} busy={chat.busy} autoFocus attach claude />
+          <Composer onSend={chat.send} onStop={chat.stop} busy={chat.busy} initial={prefill} autoFocus attach claude />
         </>
       )}
     </div>
