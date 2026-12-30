@@ -322,8 +322,21 @@ body[data-platform="phone"] .browser.full .toolbar { padding-block: 2px; }
 
 /* ---------- Quellen ---------- */
 .source-add { width: 36px; height: 36px; }
+/* die drei Reiter: unter der Überschrift, im Browser als eigene schmale Leiste */
+.seg.panes { justify-self: start; }
+.seg.panes button { padding: 0 var(--ob-3); white-space: nowrap; }
+.quellen-browser { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.quellen-bar { display: flex; flex: none; padding: var(--ob-2); border-bottom: 1px solid var(--ob-border); }
+.quellen-browser > .web, .quellen-browser > .browser { flex: 1; height: auto; min-height: 0; }
+.quellen-browser > .empty, .quellen-browser > .ob-empty { margin: auto; }
+.content:has(> .quellen-browser) { overflow: hidden; }
+.tool-all { justify-self: start; }
+.tool-task { display: grid; align-content: start; gap: var(--ob-3); flex: 1; min-height: 0; overflow: auto; padding: var(--ob-3); }
+.tool-task p { margin: 0; }
+.tool-path { overflow-wrap: anywhere; }
+.tool-buttons { flex-wrap: wrap; }
 /* die Zwischenüberschriften sind Etiketten, keine Titel */
-.sources h2 { margin: 0; color: var(--ob-text-muted); font-size: var(--ob-text-sm); font-weight: var(--ob-medium); line-height: 18px; }
+.sources h2, .sources h3 { margin: 0; color: var(--ob-text-muted); font-size: var(--ob-text-sm); font-weight: var(--ob-medium); line-height: 18px; }
 .source-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--ob-3); }
 .source-row { display: flex; align-items: center; gap: var(--ob-3); min-width: 0; min-height: 60px; padding: var(--ob-3); border: 0; border-radius: var(--ob-r-card); background: var(--ob-bg-surface); color: var(--ob-text); font: inherit; text-align: left; cursor: pointer; transition: box-shadow var(--ob-slow) var(--ob-ease-smooth), transform var(--ob-fast) var(--ob-ease-out); animation: rise var(--ob-slow) var(--ob-ease-out) backwards; }
 .source-row:active { transform: scale(0.97); }
@@ -635,9 +648,6 @@ body[data-view="web"] { overflow: hidden; background: var(--ob-bg-frame); }
 .web-address .ob-btn[aria-label^="Lesezeichen entfernen"] { color: var(--ob-pop-orange); }
 .web-address .ob-btn[aria-label^="Lesezeichen entfernen"] .ico svg { fill: currentColor; }
 .web-unsafe { flex: none; color: var(--ob-warning); font-size: var(--ob-text-xs); }
-.web-share { gap: var(--ob-1); padding: 0 var(--ob-2); border-radius: var(--ob-r-pill); color: var(--ob-text-muted); font-size: var(--ob-text-xs); }
-.web-share .ico svg { width: 14px; height: 14px; }
-.web-share.on { background: color-mix(in srgb, var(--eddie) 18%, transparent); color: var(--ob-text); }
 .web-fill { flex: none; max-width: 200px; margin-right: var(--ob-1); border-radius: var(--ob-r-pill); animation: rise var(--ob-slow) var(--ob-ease-out); }
 .web-fill span:last-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .web-find { display: flex; align-items: center; justify-content: flex-end; gap: var(--ob-1); flex: none; padding: var(--ob-1) var(--ob-2); background: var(--ob-bg-surface); border-top: 1px solid var(--ob-border); }

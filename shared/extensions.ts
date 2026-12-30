@@ -119,3 +119,25 @@ export interface LoginStart {
   done: boolean;
   url: string;
 }
+
+/** Ein Befehlsprogramm auf dem Rechner, auf dem Eddie läuft. */
+export interface Program {
+  name: string;
+  path: string;
+  /** wozu es da ist; leer, wenn Eddie das Programm nicht kennt */
+  label: string;
+  /** steht oben; der Rest liegt hinter „Alle anzeigen“ */
+  main: boolean;
+}
+
+/** Was Eddie mit einem Programm oder einer Verbindung tun soll, in den Worten des Menschen. */
+export interface ToolNote {
+  kind: 'cli' | 'mcp';
+  name: string;
+  task: string;
+}
+
+export interface ToolsState {
+  programs: Program[];
+  notes: ToolNote[];
+}

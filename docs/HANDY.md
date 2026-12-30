@@ -18,9 +18,9 @@ Umschalter und die Leiste unten bleiben stehen.
 
 Ein langer Druck auf das App-Symbol bietet Sprechen, Claude Code und Fragen direkt an.
 
-Alles, was die PC-App kann, steht in der Leiste unten: **Chat, Heute, Gehirn, Remote** (Remote Control: Bildschirm und
-Befehlszeile) und **Mehr** (Browser, Quellen, Einstellungen mit Geräten und Erweiterungen, Protokoll, Dieses Handy,
-Claude Code).
+Alles, was die PC-App kann, steht in der Leiste unten: **Chat, Heute, Quellen, Gehirn, Remote** (Remote Control: Bildschirm und
+Befehlszeile) und **Mehr** (Einstellungen mit Geräten und Erweiterungen, Protokoll, Dieses Handy, Claude Code).
+**Quellen** hat die drei Reiter Übersicht, Browser und CLI & MCP.
 
 ## Bauen und installieren
 

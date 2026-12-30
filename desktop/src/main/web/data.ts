@@ -19,8 +19,6 @@ export interface Session {
 }
 export interface WebSettings {
   search: 'google' | 'duckduckgo';
-  /** was Eddie vom Browser sieht: nur, was du ihm freigibst, oder alles außer Bank- und Bezahlseiten */
-  eddieSees: 'shared' | 'all';
   /** Antworten auf Rückfragen von Seiten (Kamera, Standort, Mitteilungen …), je Adresse */
   permissions: Record<string, Record<string, boolean>>;
 }
@@ -114,7 +112,7 @@ export class WebData {
     this.history = new JsonFile<Visit[]>(join(dir, 'browser-verlauf.json'), []);
     this.bookmarks = new JsonFile<Bookmark[]>(join(dir, 'browser-lesezeichen.json'), []);
     this.session = new JsonFile<Session>(join(dir, 'browser-tabs.json'), { tabs: [], active: 0 });
-    this.settings = new JsonFile<WebSettings>(join(dir, 'browser.json'), { search: 'google', eddieSees: 'shared', permissions: {} });
+    this.settings = new JsonFile<WebSettings>(join(dir, 'browser.json'), { search: 'google', permissions: {} });
   }
 
   visit(url: string, title: string, now = Date.now()): void {

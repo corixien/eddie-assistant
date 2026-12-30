@@ -10,6 +10,8 @@ import type { ServicesState } from '../../../shared/services.ts';
 import { Approvals, Composer, Eddie, Empty, Icon, IconButton, Messages } from './ui.tsx';
 import { ask, Select } from './select.tsx';
 import { Calendar, ChatThreads, Gmail, TimetableView } from './places.tsx';
+import type { ToolNote } from '../../../shared/extensions.ts';
+import { ToolRow, Tools, type ToolRef } from './tools.tsx';
 import { DayloopAddress, domain, WebPage } from './web-page.tsx';
 
 export interface Source {
@@ -164,7 +166,15 @@ function Head({ look, title, sub, back, children }: { look: Look; title: string;
   );
 }
 
-/** Zum Chat mit Eddie, mit dem Anfang der Frage schon im Feld. */
+/** Zum Chat mit Eddie, der Text steht schon im Feld. */
+function talkTo(text: string, goChat: () => void): void {
+  if (onPhone()) return void app('native.chat', { text });
+  sessionStorage.setItem('eddie.prefill', text);
+  localStorage.setItem('chat.who', 'eddie');
+  dispatchEvent(new Event('eddie:who'));
+  goChat();
+}
+
 function AskEddie({ about, goChat }: { about: string; goChat(): void }) {
   return (
     <button
@@ -173,14 +183,7 @@ function AskEddie({ about, goChat }: { about: string; goChat(): void }) {
       data-size="sm"
       title="Eddie dazu fragen"
       aria-label="Eddie dazu fragen"
-      onClick={() => {
-        const text = `Zu ${about}: `;
-        if (onPhone()) return void app('native.chat', { text });
-        sessionStorage.setItem('eddie.prefill', text);
-        localStorage.setItem('chat.who', 'eddie');
-        dispatchEvent(new Event('eddie:who'));
-        goChat();
-      }}
+      onClick={() => talkTo(`Zu ${about}: `, goChat)}
     >
       <Eddie size={16} />
       <span>Fragen</span>
@@ -188,8 +191,28 @@ function AskEddie({ about, goChat }: { about: string; goChat(): void }) {
   );
 }
 
-export function Sources({ goChat }: { goChat(): void }) {
-  const settings = useServer<{ watchers: Source[]; mcpServers: Record<string, unknown> }>('settings.get', undefined, ['settings']);
+/** Die drei Reiter von „Quellen“: was Eddie im Blick hat, sein Browser, und die Programme und Verbindungen. */
+export type Pane = 'overview' | 'browser' | 'tools';
+const PANES: [Pane, string][] = [
+  ['overview', 'Übersicht'],
+  ['browser', 'Browser'],
+  ['tools', 'CLI & MCP'],
+];
+
+export function PaneTabs({ pane, onPane }: { pane: Pane; onPane(pane: Pane): void }) {
+  return (
+    <div className="seg panes" role="tablist" aria-label="Quellen">
+      {PANES.map(([id, label]) => (
+        <button key={id} type="button" role="tab" aria-selected={pane === id} onClick={() => onPane(id)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Sources({ goChat, pane, onPane, browser }: { goChat(): void; pane: Pane; onPane(pane: Pane): void; browser: ReactNode }) {
+  const settings = useServer<{ watchers: Source[]; mcpServers: Record<string, unknown>; toolNotes: ToolNote[] }>('settings.get', undefined, ['settings']);
   const status = useServer<Status>('status.get', undefined, ['today', 'settings']);
   const services = useServer<ServicesState>('services.state', undefined, ['settings']);
   const [form, setForm] = useState<{ source: Source; secret: string; fresh: boolean } | null>(null);
@@ -198,6 +221,9 @@ export function Sources({ goChat }: { goChat(): void }) {
   const [adding, setAdding] = useState<'chat' | 'manual' | null>(null);
   /** „p:dayloop“ für eine eingebaute Ansicht, „s:<id>“ für eine Quelle */
   const [open, setOpen] = useState<string | null>(null);
+  /** das Programm oder die Verbindung, deren Auftrag gerade offen ist */
+  const [tool, setTool] = useState<ToolRef | null>(null);
+  const notes = settings.data?.toolNotes ?? [];
   const list = settings.data?.watchers ?? [];
   const place = PLACES.find((p) => open === `p:${p.id}`);
   const source = list.find((s) => open === `s:${s.id}`);
@@ -291,6 +317,26 @@ export function Sources({ goChat }: { goChat(): void }) {
     return { text: state?.lastRun ? `geprüft ${when(state.lastRun)}` : `wird ${every(s.everyMinutes)} geprüft`, bad: false };
   };
 
+  const tabs = <PaneTabs pane={pane} onPane={(next) => (close(), setAdding(null), setTool(null), onPane(next))} />;
+  const header = (action?: ReactNode) => (
+    <>
+      <header className="view-head">
+        <h1>Quellen</h1>
+        {action}
+      </header>
+      {tabs}
+    </>
+  );
+
+  if (pane === 'browser')
+    return (
+      <div className="quellen-browser">
+        <div className="quellen-bar">{tabs}</div>
+        {browser}
+      </div>
+    );
+  if (pane === 'tools') return <Tools head={header()} open={tool} onOpen={setTool} talk={(text) => talkTo(text, goChat)} />;
+
   if (place) return <PlaceView place={place} dayloop={services.data?.dayloop ?? null} saved={() => void services.reload()} back={close} goChat={goChat} />;
 
   if (source) {
@@ -344,12 +390,11 @@ export function Sources({ goChat }: { goChat(): void }) {
 
   return (
     <div className="column wide sources">
-      <header className="view-head">
-        <h1>Quellen</h1>
+      {header(
         <button className="round primary source-add" aria-label="Quelle hinzufügen" title="Quelle hinzufügen" onClick={() => setAdding('chat')}>
           <Icon name="plus" />
-        </button>
-      </header>
+        </button>,
+      )}
       {(error || settings.error) && !form && <p className="note danger">{error ?? settings.error}</p>}
       {adding === 'chat' && <SourceChat onClose={() => setAdding(null)} onManual={() => (setForm(null), setAdding('manual'))} />}
 
@@ -383,6 +428,17 @@ export function Sources({ goChat }: { goChat(): void }) {
           })}
         </div>
       </section>
+
+      {!!notes.length && (
+        <section>
+          <h2>Programme und Verbindungen</h2>
+          <div className="source-grid">
+            {notes.map((n) => (
+              <ToolRow key={`${n.kind}:${n.name}`} tool={n} detail={n.task} onClick={() => (setTool({ kind: n.kind, name: n.name }), onPane('tools'))} />
+            ))}
+          </div>
+        </section>
+      )}
 
       <section>
         <h2>Deine Ansichten</h2>
@@ -534,7 +590,7 @@ function SourceForm({ form, servers, error, onChange, onSubmit, onCancel, onRemo
       {s.type === 'mcp' && (
         <>
           <label className="field">
-            <span>MCP-Server (Einstellungen → Erweiterungen)</span>
+            <span>MCP-Server (Quellen → CLI &amp; MCP)</span>
             <Select label="MCP-Server" value={s.server ?? ''} onChange={(server) => onChange({ server })} choices={servers.map((name) => ({ value: name, label: name }))} />
           </label>
           {field('Werkzeug', s.tool ?? '', (tool) => onChange({ tool }), { required: true })}

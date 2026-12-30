@@ -13,7 +13,10 @@ addEventListener(
   'input',
   (event) => {
     const field = event.target;
-    if (event.isTrusted && field instanceof HTMLInputElement && field.type === 'password') typed.add(field);
+    if (!event.isTrusted || !(field instanceof HTMLInputElement) || field.type !== 'password') return;
+    typed.add(field);
+    // bleibt auch verdeckt, wenn „Passwort anzeigen“ das Feld zu Text macht: Eddie sieht jeden Tab
+    field.setAttribute('data-eddie-secret', '1');
   },
   true,
 );

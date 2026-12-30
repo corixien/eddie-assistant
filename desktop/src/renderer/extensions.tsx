@@ -1,4 +1,4 @@
-/** Einstellungen → Erweiterungen: Verbindungen (MCP), Skills und Plugins hinzufügen und entfernen. */
+/** Skills und Plugins unter Einstellungen → Erweiterungen; Verbindungen (MCP) unter Quellen → CLI & MCP. */
 import { useEffect, useState } from 'react';
 import type { CatalogEntry, ExtensionKind, Installed, LoginStart, McpAuth, McpInfo, PluginPreview } from '../../../shared/extensions.ts';
 import { app, call, errorText, useServer } from './api.ts';
@@ -7,15 +7,14 @@ import { ask } from './select.tsx';
 import { Icon, IconButton } from './ui.tsx';
 
 const KINDS = [
-  ['mcp', 'Verbindungen'],
   ['skill', 'Skills'],
   ['plugin', 'Plugins'],
 ] as const;
 
 type Run = (what: string, action: () => Promise<unknown>) => Promise<void>;
 
-export function Extensions() {
-  const [kind, setKind] = useState<ExtensionKind>('mcp');
+/** Was beide Seiten brauchen: der Stand, ein laufender Schritt und die Anmeldung im Browser. */
+function useInstalled() {
   const installed = useServer<Installed>('ext.installed', undefined, ['settings']);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -49,46 +48,63 @@ export function Extensions() {
     return () => clearInterval(timer);
   }, [waiting, installed.reload]);
 
+  const notes = (
+    <>
+      {(error || installed.error) && <p className="note danger">{error ?? installed.error}</p>}
+      {waiting && <p className="note">Melde dich für „{login}“ in deinem Browser an. Danach ist die Verbindung fertig.</p>}
+    </>
+  );
+  return { installed, busy, run, signIn, notes, clearError: () => setError(null) };
+}
+
+/** Die MCP-Verbindungen: verbunden, entdecken, selbst eintragen. */
+export function Connectors({ taskOf, onTask }: { taskOf(name: string): string; onTask(name: string): void }) {
+  const { installed, busy, run, signIn, notes } = useInstalled();
+  return (
+    <>
+      {notes}
+      <Connections servers={installed.data?.servers ?? []} busy={busy} run={run} signIn={signIn} taskOf={taskOf} onTask={onTask} />
+      <Catalog
+        kind="mcp"
+        title="Entdecken"
+        search="Dienst suchen, z. B. Notion"
+        installedCount={installed.data?.servers.length ?? 0}
+        busy={busy}
+        add={(entry, values) =>
+          run(entry.id, async () => {
+            if (entry.local && !(await ask(`„${entry.title}“ startet ein Programm auf deinem Server:\n${entry.target}\nNur hinzufügen, wenn du der Quelle traust.`, 'Hinzufügen'))) return;
+            const info = await call<McpInfo>('mcp.add', { id: entry.id, values });
+            if (info.state === 'login') await signIn(info.name);
+          })
+        }
+      />
+      <OwnConnector
+        added={(info, auth) =>
+          void run(info.name, async () => {
+            // „OAuth“ meldet sofort an, „bei Bedarf“ erst, wenn der Dienst danach fragt
+            if (auth === 'oauth') await signIn(info.name);
+          })
+        }
+      />
+      <OwnProgram busy={busy === 'program'} add={(input) => run('program', () => call('mcp.add', input))} />
+    </>
+  );
+}
+
+export function Extensions() {
+  const [kind, setKind] = useState<ExtensionKind>('skill');
+  const { installed, busy, run, notes, clearError } = useInstalled();
+
   return (
     <>
       <div className="seg fill" role="tablist" aria-label="Art der Erweiterung">
         {KINDS.map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={kind === id} onClick={() => (setKind(id), setError(null))}>
+          <button key={id} role="tab" aria-selected={kind === id} onClick={() => (setKind(id), clearError())}>
             {label}
           </button>
         ))}
       </div>
-      {(error || installed.error) && <p className="note danger">{error ?? installed.error}</p>}
-      {waiting && <p className="note">Melde dich für „{login}“ in deinem Browser an. Danach ist die Verbindung fertig.</p>}
-
-      {kind === 'mcp' && (
-        <>
-          <Connections servers={installed.data?.servers ?? []} busy={busy} run={run} signIn={signIn} />
-          <Catalog
-            kind="mcp"
-            title="Entdecken"
-            search="Dienst suchen, z. B. Notion"
-            installedCount={installed.data?.servers.length ?? 0}
-            busy={busy}
-            add={(entry, values) =>
-              run(entry.id, async () => {
-                if (entry.local && !(await ask(`„${entry.title}“ startet ein Programm auf deinem Server:\n${entry.target}\nNur hinzufügen, wenn du der Quelle traust.`, 'Hinzufügen'))) return;
-                const info = await call<McpInfo>('mcp.add', { id: entry.id, values });
-                if (info.state === 'login') await signIn(info.name);
-              })
-            }
-          />
-          <OwnConnector
-            added={(info, auth) =>
-              void run(info.name, async () => {
-                // „OAuth“ meldet sofort an, „bei Bedarf“ erst, wenn der Dienst danach fragt
-                if (auth === 'oauth') await signIn(info.name);
-              })
-            }
-          />
-          <OwnProgram busy={busy === 'program'} add={(input) => run('program', () => call('mcp.add', input))} />
-        </>
-      )}
+      {notes}
 
       {kind === 'skill' && (
         <>
@@ -172,10 +188,10 @@ const STATE: Record<McpInfo['state'], [string, string]> = {
 const WAY: Record<NonNullable<McpInfo['auth']>, string> = { oauth: 'OAuth', ondemand: 'bei Bedarf', key: 'API-Schlüssel', none: 'ohne Anmeldung' };
 const canSignIn = (s: McpInfo) => s.type === 'http' && s.auth !== 'key' && s.auth !== 'none';
 
-function Connections({ servers, busy, run, signIn }: { servers: McpInfo[]; busy: string | null; run: Run; signIn(name: string): Promise<void> }) {
+function Connections({ servers, busy, run, signIn, taskOf, onTask }: { servers: McpInfo[]; busy: string | null; run: Run; signIn(name: string): Promise<void>; taskOf(name: string): string; onTask(name: string): void }) {
   return (
     <section>
-      <h3>Verbunden</h3>
+      <h2>Verbindungen (MCP)</h2>
       {!servers.length && <p className="ob-muted">Noch keine. Such dir unten einen Dienst aus.</p>}
       <div className="list">
         {servers.map((s) => {
@@ -186,7 +202,9 @@ function Connections({ servers, busy, run, signIn }: { servers: McpInfo[]; busy:
                 <strong>{s.name}</strong> <span className={`chip ${tone}`}>{busy === s.name ? 'prüft …' : s.state === 'ready' ? `${label} · ${s.tools} Werkzeuge` : label}</span>
                 <span className="ob-muted small block">{s.detail || s.target}</span>
                 {s.auth && <span className="ob-muted small block">{WAY[s.auth]}</span>}
+                {taskOf(s.name) && <span className="small block">Auftrag: {taskOf(s.name)}</span>}
               </span>
+              <IconButton icon="pen" label={`Auftrag zu ${s.name}`} onClick={() => onTask(s.name)} />
               {canSignIn(s) && (s.state === 'login' || s.state === 'unknown') ? (
                 <button className="ob-btn" disabled={busy !== null} onClick={() => void run(s.name, () => signIn(s.name))}>
                   Anmelden

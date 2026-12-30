@@ -220,7 +220,22 @@ export class Services {
 
   /* ---------- für Eddie selbst ---------- */
 
-  async digest(what: 'nachrichten' | 'kalender'): Promise<string> {
+  async digest(what: 'nachrichten' | 'kalender' | 'gmail' | 'stundenplan', id?: string): Promise<string> {
+    if (what === 'gmail') {
+      if (id) {
+        const m = await this.mailRead(id);
+        return [`Von: ${m.from}`, `An: ${m.to}`, `Betreff: ${m.subject}`, `Datum: ${m.date}`, m.attachments.length ? `Anhänge: ${m.attachments.join(', ')}` : '', '', m.text].filter((line, i) => line || i === 5).join('\n');
+      }
+      const mails = await this.mail();
+      return mails.length ? mails.map((m) => `[${m.id}] ${m.date}${m.unread ? ' (ungelesen)' : ''} ${m.from}: ${m.subject}`).join('\n') : 'Der Posteingang ist leer.';
+    }
+    if (what === 'stundenplan') {
+      let plan = await this.timetable(false);
+      // ein Tag alt oder noch nie geholt: neu aus dem Sheet, sonst reicht der gemerkte Stand
+      if (this.#deps.db.get('services.sheet') && (!plan || Date.now() - plan.at > 86_400_000)) plan = await this.timetable(true).catch((error) => plan ?? Promise.reject(error));
+      if (!plan) return 'Kein Stundenplan eingerichtet. Den Link zum Google-Sheet trägt der Mensch unter Quellen → Stundenplan ein.';
+      return [`Stand: ${new Date(plan.at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}`, ...plan.rows.map((row) => row.join(' | '))].join('\n');
+    }
     if (what === 'kalender') {
       const agenda = await this.calendar(14);
       const rows = agenda.items.map((a) => `${a.day}${a.time ? ` ${a.time}${a.end ? `–${a.end}` : ''}` : ''}: ${a.title} [${a.source}${a.overdue ? ', überfällig' : ''}]`);

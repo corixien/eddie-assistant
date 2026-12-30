@@ -8,6 +8,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import QRCode from 'qrcode';
 import { WebSocketServer, type WebSocket } from 'ws';
+import type { ToolsState } from '../../shared/extensions.ts';
 import type { DeviceKind, Status, Today } from '../../shared/protocol.ts';
 import { PROTOCOL_VERSION } from '../../shared/protocol.ts';
 import { RpcPeer } from '../../shared/rpc.ts';
@@ -16,7 +17,9 @@ import { createArchive } from './backup.ts';
 import type { App } from './app.ts';
 import { parseWhen } from './agent/tools.ts';
 import type { Connection } from './hub.ts';
+import { scanPrograms } from './programs.ts';
 import { PHONE_MODES } from './quiet.ts';
+import { saveToolNote } from './tool-notes.ts';
 import { maxWidth, screenInput, waitTime } from '../../shared/screen.ts';
 
 const AUTH_TIMEOUT = 8000;
@@ -229,6 +232,9 @@ export class Api {
     const app = this.#app;
     const { db, brain, chat, calls, approvals, config, jobs, hub } = app;
     const changed = (what: string) => hub.broadcast('changed', { what });
+    // der Scan liest viele Ordner: eine Minute lang reicht der letzte Stand
+    let scanned: { at: number; list: ReturnType<typeof scanPrograms> } | null = null;
+    const programs = () => (scanned && Date.now() - scanned.at < 60_000 ? scanned : (scanned = { at: Date.now(), list: scanPrograms() })).list;
     const watched = new Set<string>();
     const watch = (target: string) => {
       if (!config.value.allowTerminal) throw new Error('Fernsteuerung ist abgeschaltet');
@@ -324,6 +330,13 @@ export class Api {
       'claudeApp.retry': async () => {
         await app.claudeApp.apply(config.value.claudeApp);
         return app.claudeApp.status();
+      },
+      'tools.list': (): ToolsState => ({ programs: programs(), notes: config.value.toolNotes }),
+      'tools.task': (p) => {
+        const notes = saveToolNote(config, { kind: p.kind, name: p.name, task: p.task });
+        db.addLog('einstellung', `${connection.name} änderte den Auftrag zu ${String(p.name).slice(0, 80)}`);
+        changed('settings');
+        return notes;
       },
       'watchers.run': async (p) => {
         await jobs.watch(String(p.id));

@@ -7,6 +7,7 @@ import { Brain } from '../src/brain.ts';
 import { Calls, RING_MS } from '../src/calls.ts';
 import { Config, paths } from '../src/config.ts';
 import { Db, ftsQuery } from '../src/db.ts';
+import { runEnv } from '../src/agent/runner.ts';
 import { quietReason } from '../src/quiet.ts';
 import { parseReceive } from '../src/signal.ts';
 import { parseIcs, split } from '../src/watchers.ts';
@@ -167,4 +168,13 @@ test('Sicherung: verschlüsselt, wiederherstellbar, falscher Schlüssel scheiter
   writeFileSync(evil, seal(pack([{ path: '../raus.txt', data: Buffer.from('x') }]), 'k'));
   assert.throws(() => restore(evil, 'k', join(tempDir(), 'z')), /Unzulässiger Pfad/);
   assert.deepEqual(unpack(pack([{ path: 'a', data: Buffer.from('1') }])).map((f) => [f.path, String(f.data)]), [['a', '1']]);
+});
+
+test('Läufe mit Konto-Verbindungen warten darauf und laden Werkzeuge erst bei Bedarf', () => {
+  const env = { PATH: '/bin', CLAUDECODE: '1', MCP_CONNECTION_NONBLOCKING: 'true' };
+  const withAccount = runEnv(true, env);
+  assert.equal(withAccount.MCP_CONNECTION_NONBLOCKING, 'false');
+  assert.equal(withAccount.ENABLE_TOOL_SEARCH, 'true');
+  assert.equal(runEnv(false, env).ENABLE_TOOL_SEARCH, 'false');
+  assert.equal(withAccount.CLAUDECODE, undefined);
 });

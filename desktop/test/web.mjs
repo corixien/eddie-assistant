@@ -1,4 +1,4 @@
-// Prüft den Browser der PC-App: als Mensch bedienen, Eddie mitbenutzen lassen, Passwörter, Privates.
+// Prüft den Browser der PC-App: als Mensch bedienen, Eddie mitbenutzen lassen, Passwörter, Bankseiten.
 // Aufruf: node build.mjs && node test/web.mjs <ordner-fuer-bilder>
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -178,25 +178,17 @@ try {
   /* ---------- Andere Ansicht und zurück ---------- */
   await ui.getByRole('button', { name: 'Gehirn' }).click();
   await until('Seite ausgeblendet', async () => !(await pageVisible()));
-  await ui.getByRole('button', { name: 'Browser', exact: true }).click();
+  await ui.getByRole('button', { name: 'Quellen' }).click();
   await until('Seite wieder da', pageVisible);
   assert.equal((await state()).tabs.length, 1);
   await shot('05-zurueck-im-browser');
   step('Ansicht gewechselt und zurück: die Seite liegt nur im Browser, der Tab bleibt');
 
-  /* ---------- Privat ist privat ---------- */
-  await inTab("document.title = 'Ganz privat'; history.replaceState(null, '', '/privat-geheim')");
-  await until('privater Tab', async () => (await state()).url.endsWith('/privat-geheim'));
-  assert.equal((await state()).tabs[0].shared, false);
-  const before = await eddie('browser.tabs');
-  assert.doesNotMatch(before, /privat/i, `Eddie sieht den privaten Tab: ${before}`);
-  const snapshot = await eddie('browser.snapshot');
-  assert.doesNotMatch(snapshot, /privat-geheim|Willkommen/, 'Eddie liest den privaten Tab');
-  const own = (await state()).tabs.find((t) => t.eddie);
-  assert.ok(own, 'Eddie arbeitet in einem eigenen Tab');
-  const viewed = await eddie('browser.view', { viewer: { id: 'handy', width: 400, height: 800, mobile: true } });
-  assert.ok(viewed.tabs.every((t) => !/privat/i.test(`${t.title} ${t.url}`)), 'Das Handy sieht den privaten Tab');
-  step('Eddie und Handy sehen den privaten Tab nicht');
+  /* ---------- Ein Profil: Eddie sieht jeden Tab ---------- */
+  await inTab("document.title = 'Mein Tab'; history.replaceState(null, '', '/bleibt-hier')");
+  await until('umbenannt', async () => (await state()).url.endsWith('/bleibt-hier'));
+  await until('Eddie sieht den Tab', async () => /bleibt-hier/.test(await eddie('browser.tabs')));
+  step('Eddie sieht den Tab des Menschen ohne Freigabe');
 
   /* ---------- Eddie in seinem eigenen Tab (nicht sichtbar, auf der Werkbank) ---------- */
   let page = await eddie('browser.open', { url: base });
@@ -210,29 +202,26 @@ try {
   page = await eddie('browser.back');
   page = await eddie('browser.click', { ref: ref('fragen') });
   assert.match(page, /Meldung der Seite: Sicher\?/);
-  assert.equal((await state()).url.endsWith('/privat-geheim'), true, 'Eddie hat dem Menschen den Tab weggenommen');
+  assert.equal((await state()).url.endsWith('/bleibt-hier'), true, 'Eddie hat dem Menschen den Tab weggenommen');
   step('Eddie öffnet, klickt, fotografiert in seinem Tab, ohne dem Menschen dazwischenzugehen');
 
-  // deine Anmeldungen (Cookies) gehören deinem Profil: Eddies eigene Tabs haben sie nicht
+  // ein Profil: wo der Mensch angemeldet ist, ist es auch Eddie
   await inTab("document.cookie = 'konto=mensch; path=/; max-age=600'");
-  assert.match(await inTab("fetch('/wer').then((r) => r.text())"), /Angemeldet als Mensch/);
-  assert.match(await eddie('browser.open', { url: `${base}/wer` }), /Niemand angemeldet/);
-  step('Eddies Tabs kennen deine Anmeldungen nicht');
+  assert.match(await eddie('browser.open', { url: `${base}/wer` }), /Angemeldet als Mensch/);
+  step('Eddie hat dieselben Anmeldungen');
 
-  /* ---------- Freigeben ---------- */
+  /* ---------- Bankseiten sieht er nie ---------- */
+  const bank = base.replace('//localhost', '//sparkasse.localhost');
   await action('activate', { id: (await state()).tabs[0].id });
-  await ui.getByRole('button', { name: 'Privat', exact: true }).click();
-  await until('freigegeben', async () => (await state()).tabs[0].shared);
-  const shared = await until('Eddie sieht den Tab', async () => {
-    const text = await eddie('browser.snapshot');
-    return /privat-geheim/.test(text) && text;
-  });
-  assert.match(shared, /Willkommen/);
-  await shot('06-freigegeben');
-  await ui.getByRole('button', { name: 'Eddie sieht mit' }).click();
-  await until('Freigabe beendet', async () => !(await state()).tabs[0].shared);
-  await until('wieder unsichtbar', async () => !/privat-geheim/.test(await eddie('browser.tabs')));
-  step('Freigeben und Zurücknehmen wirken sofort');
+  await action('navigate', { input: `${bank}/kontostand` });
+  await until('Bankseite', async () => (await state()).url.endsWith('/kontostand') && !(await state()).loading);
+  await until('unsichtbar für Eddie', async () => !/kontostand/.test(await eddie('browser.tabs')));
+  const viewed = await eddie('browser.view', { viewer: { id: 'handy', width: 400, height: 800, mobile: true } });
+  assert.ok(viewed.tabs.every((t) => !/kontostand|sparkasse/i.test(`${t.title} ${t.url}`)), 'Das Handy sieht die Bankseite');
+  await shot('06-bankseite');
+  await action('navigate', { input: base });
+  await until('wieder da', async () => (await state()).url === `${base}/`);
+  step('Bank- und Bezahlseiten sieht Eddie nie, auch nicht am Handy');
 
   /* ---------- Passwörter ---------- */
   await action('navigate', { input: `${base}/login` });
@@ -259,10 +248,26 @@ try {
   await until('ausgefüllt', async () => (await inTab("document.getElementById('p').value")) === PASSWORD);
   assert.equal(await inTab("document.getElementById('u').value"), 'testkonto');
   assert.equal(await inTab("getComputedStyle(document.getElementById('p')).webkitTextSecurity"), 'disc');
-  assert.equal((await state()).tabs[0].shared, false, 'Nach dem Ausfüllen wieder privat');
-  assert.doesNotMatch(await eddie('browser.tabs'), /Testportal/);
   await shot('09-ausgefuellt');
-  step('Zugang selbst eingesetzt, der Tab blieb privat');
+  // Eddie sieht den Tab mit: das eingesetzte Passwort bleibt für ihn geheim
+  const index = async (title) => Number(new RegExp(`^(\\d+)[^\\n]*${title}`, 'm').exec(await eddie('browser.tabs'))?.[1]);
+  assert.match(await eddie('browser.tab', { tab: await index('Testportal') }), /ausgefüllt, geheim/);
+  step('Zugang selbst eingesetzt, Eddie sieht den Tab, aber nicht das Passwort');
+
+  // selbst getippt und mit „Passwort anzeigen“ aufgedeckt, noch nicht abgeschickt: auch das bleibt verdeckt
+  await action('navigate', { input: `${base}/login?getippt` });
+  await until('leeres Formular', async () => (await state()).url.endsWith('?getippt') && !(await state()).loading);
+  await app.evaluate(({ app: electronApp }) => (electronApp.focus({ steal: true }), globalThis.harness.host.window.focus()));
+  await sleep(500);
+  await type('#p', 'noch-geheimer-42');
+  await inTab("document.getElementById('p').type = 'text'");
+  assert.doesNotMatch(await eddie('browser.snapshot'), /noch-geheimer-42/);
+  assert.equal(await inTab("getComputedStyle(document.getElementById('p')).webkitTextSecurity"), 'disc');
+  await inTab("document.getElementById('p').value = ''");
+  // weg von der Anmeldeseite: die nächsten Schritte suchen Eddies Tab an seiner Adresse
+  await action('navigate', { input: base });
+  await until('wieder die Startseite', async () => (await state()).url === `${base}/` && !(await state()).loading);
+  step('Auch ein aufgedecktes, selbst getipptes Passwort liest Eddie nicht');
 
   await ui.getByRole('button', { name: 'Gespeicherte Zugänge' }).click();
   await ui.locator('.login', { hasText: 'testkonto' }).waitFor();

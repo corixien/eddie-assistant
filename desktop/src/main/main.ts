@@ -823,7 +823,7 @@ void app.whenReady().then(async () => {
     encrypt: (text) => safeStorage.encryptString(text).toString('base64'),
     decrypt: (data) => safeStorage.decryptString(Buffer.from(data, 'base64')),
   });
-  host = new ServerHost(dist);
+  host = new ServerHost(dist, app.getPath('userData'));
   pc = new PcControl(join(dist, 'input.ps1'));
   const link = new KeeperLink();
   web = new BrowserHost({

@@ -16,7 +16,6 @@ interface Tab {
   icon: string;
   loading: boolean;
   eddie: boolean;
-  shared: boolean;
   busy: boolean;
   audible: boolean;
   muted: boolean;
@@ -82,7 +81,6 @@ export function WebBrowser() {
 
   const newTab = !!state && !state.url && !state.loading && !state.error;
   const area = usePageArea(!state || newTab || !!state.error, (rect) => void web('bounds', rect), () => void web('leave'));
-  const tab = state?.tabs.find((t) => t.id === state.active);
   const toggle = (name: Panel) => setPanel((p) => (p === name ? null : name));
   const running = state?.downloads.filter((d) => d.state === 'progressing').length ?? 0;
 
@@ -99,12 +97,6 @@ export function WebBrowser() {
           {state && state.zoom !== 100 && (
             <button type="button" className="ob-btn web-zoom ob-num" data-size="sm" title="Zoom zurücksetzen" onClick={() => act('zoomReset')}>
               {state.zoom} %
-            </button>
-          )}
-          {state?.eddie && tab && !!state.url && (
-            <button type="button" className={`ob-btn web-share ${tab.shared ? 'on' : ''}`} data-size="sm" data-variant="ghost" aria-pressed={tab.shared} title={tab.shared ? 'Eddie sieht diesen Tab. Klicken, um das zu beenden.' : 'Eddie sieht diesen Tab nicht. Klicken, um ihn freizugeben.'} onClick={() => act('share', { id: tab.id, on: !tab.shared })}>
-              <Icon name={tab.shared ? 'eye' : 'eyeoff'} />
-              <span>{tab.shared ? 'Eddie sieht mit' : 'Privat'}</span>
             </button>
           )}
           {!!state?.url && <IconButton icon="star" label={state.bookmarked ? 'Lesezeichen entfernen (Strg+D)' : 'Als Lesezeichen (Strg+D)'} pressed={state.bookmarked} onClick={() => act('bookmark')} />}
@@ -219,11 +211,6 @@ function Tabs({ tabs, active, act }: { tabs: Tab[]; active: number; act: Act }) 
           <button className="tab-name" title={tab.url ? `${tab.title}\n${tab.url}` : tab.title} onClick={() => act('activate', { id: tab.id })}>
             <Favicon tab={tab} />
             <span>{tab.title}</span>
-            {tab.shared && !tab.eddie && (
-              <span className="tab-mark" title="Eddie sieht diesen Tab">
-                <Icon name="eye" />
-              </span>
-            )}
             {tab.eddie && tab.icon && (
               <span className="tab-mark" title="Von Eddie geöffnet">
                 <Eddie size={13} />
@@ -395,13 +382,7 @@ function Start({ state, act }: { state: State; act: Act }) {
       </form>
       {tiles(state.bookmarks, 'Lesezeichen')}
       {tiles(state.top, 'Oft besucht')}
-      {state.eddie && (
-        <p className="ob-muted small">
-          {state.tabs.find((t) => t.id === state.active)?.eddie
-            ? 'Dieser Tab gehört Eddie. Wo du dich hier anmeldest, ist auch er angemeldet.'
-            : 'Deine Tabs sind privat. Eddie sieht einen Tab erst, wenn du ihn freigibst.'}
-        </p>
-      )}
+      {state.eddie && <p className="ob-muted small">Eddie benutzt dieselben Tabs und Anmeldungen wie du. Bank- und Bezahlseiten sieht er nie.</p>}
     </div>
   );
 }

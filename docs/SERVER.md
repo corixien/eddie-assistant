@@ -103,10 +103,12 @@ Danach `sudo systemctl restart eddie`. Die Erlaubnis gibt dem Benutzer `eddie` v
 auch Claude, das unter ihm läuft. Richte sie nur auf einem Rechner ein, an dem du selbst nicht arbeitest. Abschalten
 lässt sich die Fernsteuerung unter Einstellungen → Geräte oder mit `"allowTerminal": false`.
 
-## Erweiterungen
+## Erweiterungen und Programme
 
-Unter **Einstellungen → Erweiterungen** kommen Verbindungen (MCP-Server), Skills und Plugins dazu. Verlangt eine
-Verbindung eine Anmeldung, öffnet sich die Seite im Standardbrowser des Geräts, an dem du sitzt. Die Rückkehr geht an
+Verbindungen (MCP-Server) kommen unter **Quellen → CLI & MCP** dazu, Skills und Plugins unter **Einstellungen →
+Erweiterungen**. Unter **CLI & MCP** stehen auch die Befehlsprogramme, die auf dem Rechner mit dem Server gefunden werden.
+Zu jedem Programm und jeder Verbindung kannst du eintragen, was Eddie damit tun soll; er kann das auch selbst
+vorschlagen, du bestätigst. Verlangt eine Verbindung eine Anmeldung, öffnet sich die Seite im Standardbrowser des Geräts, an dem du sitzt. Die Rückkehr geht an
 `http://localhost:<port>/oauth/callback`, also ohne öffentliche Adresse; läuft der Server woanders, fängt die App sie
 auf und reicht sie weiter. Verbindungen, die ein Programm starten,
 brauchen `npx` bzw. `uvx` auf dem Server.
@@ -166,9 +168,8 @@ Alles, was Eddie im Blick hat, steht in beiden Apps unter **Quellen**. Antippen 
 WhatsApp, Telegram und Discord laufen in Eddies Browser auf dem Server, so wie du sie auf einem zweiten Rechner öffnen
 würdest:
 
-1. In der App **Browser** öffnen und `web.whatsapp.com` (oder `web.telegram.org`, `discord.com/login`) als Adresse
-   eingeben. Ist der PC selbst der Server, dort vorher im Menü „Neuer Tab für Eddie“ wählen: nur in seinen Tabs ist er
-   angemeldet. Der Tab bleibt offen.
+1. In der App **Quellen → Browser** öffnen und `web.whatsapp.com` (oder `web.telegram.org`, `discord.com/login`) als
+   Adresse eingeben. Die Anmeldung gilt auch für Eddie. Der Tab bleibt offen.
 2. Den QR-Code mit der jeweiligen App am Handy scannen.
 3. Unter **Quellen** auf **+** → **Von Hand** → WhatsApp (Telegram, Discord) und hinzufügen. Oder Eddie im Chat bitten; er
    richtet die Quelle ein und du bestätigst sie.
@@ -189,7 +190,16 @@ sudo -u eddie -H signal-cli link -n Eddie
 Den angezeigten Link als QR-Code darstellen (`qrencode -t ansiutf8 'sgnl://…'`) und in Signal unter „Gekoppelte Geräte“
 scannen. Danach unter **Quellen** die Karte Signal hinzufügen.
 
+Läuft auf dem Rechner schon ein signal-cli-Dienst (`signal-cli daemon --http`, zum Beispiel der von OpenBot auf Port
+7583), liest Eddie dort mit und sendet darüber; das Programm, das den Dienst gestartet hat, verliert dabei nichts. Gesucht
+wird auf Port 7583 und 8080 dieses Rechners, ein anderer Port über `EDDIE_SIGNAL_URL`. Ohne Dienst sucht Eddie
+signal-cli im PATH, in den üblichen Ordnern und in OpenBots Ordner. Holt Eddie die Nachrichten so selbst ab, bekommt
+OpenBot diese später nicht mehr. Ein Neustart von Eddie ist nach dem Einrichten nicht nötig.
+
 ## Sicherung
+
+Gesichert werden Gehirn, Datenbank (Chats, Protokoll, Archiv), Einstellungen sowie offene Tabs und Lesezeichen. Nie
+dabei: Passwörter, Tresor, Anmeldungen (Cookies) und die Schlüssel von Verbindungen.
 
 Eddie sichert nachts verschlüsselt nach `/home/eddie/sicherung`. Den Schlüssel **einmal notieren**, ohne ihn ist die
 Sicherung wertlos:
@@ -201,6 +211,9 @@ eddie backup-key
 Für eine zweite Kopie bei GitHub: ein **privates** Repo anlegen, für den Benutzer `eddie` einen SSH-Schlüssel als
 Deploy-Key mit Schreibrecht hinterlegen, das Repo nach `/home/eddie/sicherung` klonen und in den Einstellungen
 `"backup": { "dir": "/home/eddie/sicherung", "push": true }` setzen. Die PC-App legt zusätzlich eine Kopie auf dem PC ab.
+
+Ist der PC selbst der Server, das private Repo in deinen Benutzerordner klonen und `backup.dir` in
+`%USERPROFILE%\.eddie\settings.json` auf diesen Ordner setzen (bei geschlossener App).
 
 ## Aktualisieren
 

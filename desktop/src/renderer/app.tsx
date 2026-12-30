@@ -9,7 +9,7 @@ import { WebBrowser } from './web.tsx';
 import { Logs, Settings } from './admin.tsx';
 import { LocalChat, useWho, WhoSwitch, type Who } from './local.tsx';
 import { QuickPane } from './quick.tsx';
-import { Sources } from './sources.tsx';
+import { Sources, type Pane } from './sources.tsx';
 import { RemoteView } from './screen.tsx';
 import { nextHour, WhenPicker } from './select.tsx';
 
@@ -18,36 +18,44 @@ const VIEWS = [
   ['chat', 'chat', 'Chat'],
   ['sources', 'bell', 'Quellen'],
   ['brain', 'brain', 'Gehirn'],
-  ['browser', 'globe', 'Browser'],
   ['logs', 'clock', 'Protokoll'],
   ['remote', 'monitor', 'Remote Control'],
   ['settings', 'gear', 'Einstellungen'],
 ] as const;
-/**
- * „Mehr“ ist am Handy die Übersicht über alles, was keinen eigenen Knopf in der Leiste hat. „web“ ist der Browser dieses
- * PCs, wenn Eddie woanders läuft und „Browser“ deshalb den Server zeigt.
- */
-type View = (typeof VIEWS)[number][0] | 'more' | 'web';
+/** „Mehr“ ist am Handy die Übersicht über alles, was keinen eigenen Knopf in der Leiste hat. */
+type View = (typeof VIEWS)[number][0] | 'more';
 
 const MORE = [
-  ['browser', 'globe', 'Browser', 'Eddies Tabs und gespeicherte Konten'],
   ['settings', 'gear', 'Einstellungen', 'Eddie, Geräte, Erweiterungen'],
   ['logs', 'clock', 'Protokoll', 'Was Eddie getan hat, Archiv'],
 ] as const;
 
-// „services“: so hieß die Seite früher; alte Knöpfe landen bei den Quellen
-const startView = (): View => {
-  const wanted = new URLSearchParams(location.search).get('start');
-  return wanted === 'services' ? 'sources' : (wanted as View) || 'today';
-};
+/**
+ * Wohin ein Wunsch wie „browser“ führt. Der Browser liegt unter Quellen; „web“ ist der dieses PCs, wenn Eddie woanders
+ * läuft und der Reiter „Browser“ deshalb den Server zeigt. „services“: so hieß die Quellenseite früher.
+ */
+function route(wanted: string): { view: View; pane?: Pane; own?: boolean } {
+  if (wanted === 'browser' || wanted === 'web') return { view: 'sources', pane: 'browser', own: wanted === 'web' };
+  return { view: wanted === 'services' ? 'sources' : (wanted as View) || 'today' };
+}
+const start = () => route(new URLSearchParams(location.search).get('start') ?? '');
 
 const CONNECTION = { online: 'Verbunden', connecting: 'Verbinde …', offline: 'Nicht erreichbar', rejected: 'Nicht mehr gekoppelt' };
 
 export function App() {
   const state = useAppState();
-  const [view, setView] = useState<View>(startView);
+  const [view, setView] = useState<View>(() => start().view);
+  const [pane, setPane] = useState<Pane>(() => start().pane ?? 'overview');
+  const [own, setOwn] = useState(() => !!start().own);
   const approvals = useApprovals();
-  useEvent('navigate', setView);
+  const go = (wanted: string) => {
+    const to = route(wanted);
+    setView(to.view);
+    if (!to.pane) return;
+    setPane(to.pane);
+    setOwn(!!to.own);
+  };
+  useEvent('navigate', go);
   // „In Claude fragen“ und Bildschirmausschnitte: der Chat mit „Fragen“
   useEvent('way', ({ who }: { who: Who }) => {
     localStorage.setItem('chat.who', who);
@@ -55,8 +63,8 @@ export function App() {
     setView('chat');
   });
   // auf dem PC, auf dem Eddie läuft, ist es ein echter Browser; sonst die Ansicht auf Eddies Tabs
-  const native = !onPhone() && state?.mode === 'local';
-  const browsing = view === 'web' || (view === 'browser' && native);
+  const native = !onPhone() && (own || state?.mode === 'local');
+  const browsing = view === 'sources' && pane === 'browser';
   // am Handy gehört die Leiste unten der App: sie muss wissen, wo die Seite gerade ist
   useEffect(() => {
     if (onPhone()) void app('native.view', { view });
@@ -76,7 +84,7 @@ export function App() {
         {!onPhone() && (
           <nav className="nav" aria-label="Bereiche">
             {VIEWS.map(([id, icon, label]) => (
-              <button key={id} className="nav-item" aria-current={view === id || (id === 'browser' && view === 'web') ? 'page' : undefined} onClick={() => setView(id)}>
+              <button key={id} className="nav-item" aria-current={view === id ? 'page' : undefined} onClick={() => setView(id)}>
                 <Icon name={icon} />
                 <span>{label}</span>
                 {id === 'today' && approvals.length > 0 && <span className="ob-badge ob-num">{approvals.length}</span>}
@@ -84,14 +92,12 @@ export function App() {
             ))}
           </nav>
         )}
-        <main className={browsing ? 'content browsing' : 'content'} key={view}>
+        <main className={browsing && native ? 'content browsing' : 'content'} key={view}>
           {view === 'more' && <More open={setView} />}
           {view === 'today' && <TodayView goChat={() => (onPhone() ? void app('native.chat') : setView('chat'))} />}
           {view === 'chat' && <ChatView />}
           {view === 'brain' && <Brain />}
-          {browsing && <WebBrowser />}
-          {view === 'browser' && !native && <BrowserView />}
-          {view === 'sources' && <Sources goChat={() => setView('chat')} />}
+          {view === 'sources' && <Sources goChat={() => setView('chat')} pane={pane} onPane={setPane} browser={browsing && (native ? <WebBrowser /> : <BrowserView />)} />}
           {view === 'logs' && <Logs />}
           {view === 'remote' && <RemoteView />}
           {view === 'settings' && <Settings state={state} />}

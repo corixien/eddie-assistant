@@ -44,6 +44,7 @@ export function keeperMethods(vault: Vault, browser: Browser): Record<string, (p
     'browser.scroll': (p) => browser.scroll(p.direction),
     'browser.back': () => browser.back(),
     'browser.tabs': () => browser.tabs(),
+    'browser.list': () => browser.tabList(),
     'browser.tab': (p) => browser.tab(Number(p.tab)),
     'browser.close_tab': (p) => browser.closeTab(Number.isInteger(p.tab) ? p.tab : undefined),
     'browser.fill': (p) => browser.fill(p.ref, p.entry, p.field),

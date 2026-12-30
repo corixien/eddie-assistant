@@ -71,6 +71,19 @@ export function cleanEnv(env: NodeJS.ProcessEnv = process.env): Record<string, s
   return out;
 }
 
+/**
+ * Läufe mit den Verbindungen des Claude-Kontos: Die laden sonst nebenher, und beim ersten Schritt fehlt Gmail noch.
+ * Zusammen sind es hunderte Werkzeuge, deshalb holt die Werkzeugsuche nur die gebrauchten.
+ */
+export function runEnv(connectors: boolean, env: NodeJS.ProcessEnv = process.env): Record<string, string> {
+  const out = cleanEnv(env);
+  if (connectors) {
+    out.MCP_CONNECTION_NONBLOCKING = 'false';
+    out.ENABLE_TOOL_SEARCH = 'true';
+  }
+  return out;
+}
+
 export function classifyError(text: string, code?: string): RunError {
   if (code === 'rate_limit' || USAGE_LIMIT_ERROR_PREFIXES.some((p) => text.startsWith(p)) || /usage limit|rate limit|limit reached|hit your .*limit/i.test(text)) return 'limit';
   if (code === 'authentication_failed' || code === 'oauth_org_not_allowed' || /not logged in|authentication|invalid api key|please run \/login|oauth token/i.test(text)) return 'auth';
@@ -105,7 +118,7 @@ export class ClaudeRunner implements Runner {
       includePartialMessages: true,
       maxTurns: request.maxTurns ?? 40,
       abortController: controller,
-      env: cleanEnv(),
+      env: runEnv(!!request.connectors),
       persistSession: request.persist !== false,
       stderr: (data) => {
         stderr.push(data);

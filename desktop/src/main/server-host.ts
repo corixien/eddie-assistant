@@ -30,6 +30,8 @@ export function serverSettings(): { port: number; host: string } {
 
 export class ServerHost {
   #dist: string;
+  /** dort liegen Tabs und Lesezeichen; der Server nimmt sie in seine Sicherung auf */
+  #browserData: string;
   #server: ChildProcess | null = null;
   #keeper: ChildProcess | null = null;
   #stopping = false;
@@ -38,8 +40,9 @@ export class ServerHost {
   /** bekommt den Wächter, sobald er läuft: mit ihm teilt die App ihre Browser-Tabs */
   onKeeper: (child: ChildProcess) => void = () => {};
 
-  constructor(dist: string) {
+  constructor(dist: string, browserData: string) {
     this.#dist = dist;
+    this.#browserData = browserData;
   }
 
   get running(): boolean {
@@ -53,6 +56,7 @@ export class ServerHost {
       ...cleanEnv(),
       ELECTRON_RUN_AS_NODE: '1',
       EDDIE_HOME: home(),
+      EDDIE_BROWSER_DATA: this.#browserData,
       EDDIE_PARENT_PIPE: '1',
       EDDIE_KEEPER_SOCKET: socket,
       ...(claude ? { EDDIE_CLAUDE_PATH: claude } : {}),

@@ -1,7 +1,8 @@
 /**
- * Der Browser der PC-App: echte Chromium-Tabs in der Ansicht „Browser“ des Hauptfensters, für den Menschen ein
- * gewöhnlicher Browser. Die Oberfläche zeichnet die Leiste, die Seiten liegen als eigene Ansichten darüber. Eddie sieht davon nur seine eigenen und die freigegebenen Tabs. Tabs, die er gerade nicht zeigt, aber braucht,
- * liegen auf einer „Werkbank“ außerhalb des Bildschirms: dort bleiben sie bedienbar, ohne zu stören.
+ * Der Browser der PC-App: echte Chromium-Tabs unter „Quellen → Browser“, für den Menschen ein gewöhnlicher Browser.
+ * Die Oberfläche zeichnet die Leiste, die Seiten liegen als eigene Ansichten darüber. Es gibt ein Profil für dich und
+ * Eddie: er benutzt jeden Tab, nur Bank- und Bezahlseiten sieht er nie. Tabs, die gerade nicht vorn sind, liegen auf
+ * einer „Werkbank“ außerhalb des Bildschirms: dort bleiben sie bedienbar, ohne zu stören.
  */
 import { existsSync } from 'node:fs';
 import { join, parse } from 'node:path';
@@ -9,13 +10,12 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, sess
 import { MONEY } from '../../../../server/src/keeper/vault.ts';
 import { CdpBridge, type BridgeHost } from './bridge.ts';
 import { complete, SEARCH, toUrl, WebData, type WebSettings } from './data.ts';
-import { DEFAULT_APPS, registerBrowser } from './default-browser.ts';
 import { KeeperLink } from './link.ts';
 
-/** Zwei getrennte Profile: deine Anmeldungen bekommt Eddie nur über einen Tab, den du ihm freigibst. */
-export const PARTITION = 'persist:browser';
-export const EDDIE_PARTITION = 'persist:eddie';
-const partitionOf = (owner: 'user' | 'eddie') => (owner === 'eddie' ? EDDIE_PARTITION : PARTITION);
+/** Das eine Profil des Browsers: Tabs und Quellen, deine und Eddies Anmeldungen. */
+export const PARTITION = 'persist:eddie';
+/** „Fragen“ ist kein Tab: deine Chats in Claude bleiben für sich, Eddies Browser hat dort keine Anmeldung. */
+export const FRAGEN_PARTITION = 'persist:browser';
 const STAGE = { x: 0, y: 0, width: 1280, height: 800 };
 /** Dateien, die beim Öffnen den PC verändern können: vor dem Speichern wird gefragt. */
 const RISKY = /\.(exe|msi|msix|appx|bat|cmd|com|scr|ps1|vbs|vbe|js|jse|wsf|hta|jar|reg|lnk|iso|img|dll|cpl|pif)$/i;
@@ -28,7 +28,7 @@ export interface BrowserDeps {
   pagePreload: string;
   /** das Hauptfenster, falls es gerade eines gibt */
   window(): BrowserWindow | null;
-  /** Hauptfenster nach vorn holen, mit der Ansicht „Browser“ */
+  /** Hauptfenster nach vorn holen, mit „Quellen → Browser“ */
   open(): void;
   notify(title: string, body: string): void;
   link: KeeperLink;
@@ -42,9 +42,8 @@ class Tab {
   url = '';
   title = '';
   icon = '';
+  /** wer ihn geöffnet hat: Eddies Seiten kommen nicht in deinen Verlauf */
   owner: 'user' | 'eddie';
-  /** vom Menschen für diesen Tab entschieden; null: nach Einstellung */
-  choice: boolean | null = null;
   loading = false;
   error = '';
   /** bis dahin arbeitet Eddie gerade in diesem Tab */
@@ -147,13 +146,12 @@ export class BrowserHost implements BridgeHost<Tab> {
 
   /* ---------- Sitzung: Kennung, Rechte, Downloads ---------- */
 
-  /** Dein Browserprofil, auch für „Fragen“: angemeldet bleibt angemeldet. */
+  /** Das Profil von „Fragen“: angemeldet bleibt angemeldet. */
   profile(): Session {
-    return this.#profile('user');
+    return this.#profile(FRAGEN_PARTITION);
   }
 
-  #profile(owner: 'user' | 'eddie' = 'user'): Session {
-    const partition = partitionOf(owner);
+  #profile(partition: string = PARTITION): Session {
     const known = this.#sessions.get(partition);
     if (known) return known;
     const ses = session.fromPartition(partition);
@@ -388,10 +386,10 @@ export class BrowserHost implements BridgeHost<Tab> {
   }
 
   #createView(tab: Tab, adopt?: WebContents): WebContents {
-    this.#profile(tab.owner);
+    this.#profile();
     const view = new WebContentsView({
       ...(adopt ? { webContents: adopt } : {}),
-      webPreferences: this.#preferences(tab.owner),
+      webPreferences: this.#preferences(),
     });
     view.setBackgroundColor('#ffffff');
     tab.view = view;
@@ -399,8 +397,8 @@ export class BrowserHost implements BridgeHost<Tab> {
     return view.webContents;
   }
 
-  #preferences(owner: 'user' | 'eddie'): Electron.WebPreferences {
-    return { partition: partitionOf(owner), preload: this.#deps.pagePreload, sandbox: true, contextIsolation: true, nodeIntegration: false, nodeIntegrationInSubFrames: true, plugins: true, spellcheck: true };
+  #preferences(): Electron.WebPreferences {
+    return { partition: PARTITION, preload: this.#deps.pagePreload, sandbox: true, contextIsolation: true, nodeIntegration: false, nodeIntegrationInSubFrames: true, plugins: true, spellcheck: true };
   }
 
   #dropView(tab: Tab): void {
@@ -416,7 +414,7 @@ export class BrowserHost implements BridgeHost<Tab> {
   }
 
   #newTab(url?: string, options: { background?: boolean; after?: Tab; owner?: 'user' | 'eddie' } = {}): Tab {
-    // ein Link aus Eddies Tab bleibt in seinem Profil
+    // ein Link aus Eddies Tab gehört auch ihm
     const tab = new Tab(++this.#next, options.owner ?? options.after?.owner ?? 'user');
     const at = options.after ? this.#tabs.indexOf(options.after) + 1 : 0;
     if (at > 0) this.#tabs.splice(at, 0, tab);
@@ -552,11 +550,10 @@ export class BrowserHost implements BridgeHost<Tab> {
       return {
         action: 'allow',
         outlivesOpener: true,
-        overrideBrowserWindowOptions: { webPreferences: this.#preferences(tab.owner) },
+        overrideBrowserWindowOptions: { webPreferences: this.#preferences() },
         // als Tab statt als eigenes Fenster; die Verbindung zur öffnenden Seite bleibt (Anmelde-Fenster)
         createWindow: (options) => {
           const child = new Tab(++this.#next, tab.owner);
-          child.choice = tab.choice;
           child.source = tab.source;
           this.#tabs.splice(this.#tabs.indexOf(tab) + 1, 0, child);
           const contents = this.#createView(child, (options as { webContents?: WebContents }).webContents);
@@ -601,7 +598,7 @@ export class BrowserHost implements BridgeHost<Tab> {
     let data = url.startsWith('data:image/') && url.length < 60_000 ? url : this.#favicons.get(url);
     if (!data && /^https?:/.test(url)) {
       try {
-        const response = await (this.#tabs.find((t) => t === tab)?.contents?.session ?? this.#profile(tab.owner)).fetch(url);
+        const response = await (tab.contents?.session ?? this.#profile()).fetch(url);
         const type = response.headers.get('content-type')?.split(';')[0] ?? '';
         const bytes = Buffer.from(await response.arrayBuffer());
         if (response.ok && type.startsWith('image/') && bytes.length < 200_000) data = `data:${type};base64,${bytes.toString('base64')}`;
@@ -676,7 +673,7 @@ export class BrowserHost implements BridgeHost<Tab> {
     if (url && url !== 'about:blank' && !/^https?:/i.test(url)) return false;
     // Bank- und Bezahlseiten sieht Eddie nie
     if (MONEY.test(hostOf(url))) return false;
-    return tab.choice ?? (tab.owner === 'eddie' || this.data.settings.value.eddieSees === 'all');
+    return true;
   }
 
   async #sync(tab: Tab): Promise<void> {
@@ -809,8 +806,9 @@ export class BrowserHost implements BridgeHost<Tab> {
   }
 
   #cycle(step: number): void {
-    const at = this.#tabs.findIndex((t) => t.id === this.#active);
-    const next = this.#tabs[(at + step + this.#tabs.length) % this.#tabs.length];
+    const own = this.#own();
+    const at = own.findIndex((t) => t.id === this.#active);
+    const next = own[(at + step + own.length) % own.length];
     if (next) this.#activate(next.id);
   }
 
@@ -835,7 +833,7 @@ export class BrowserHost implements BridgeHost<Tab> {
       else if (key === 'w' || key === 'f4') job = () => tab && this.#closeTab(tab);
       else if (key === 'tab' || key === 'pagedown' || key === 'pageup') job = () => this.#cycle(key === 'pageup' || input.shift ? -1 : 1);
       else if (/^[1-9]$/.test(key)) job = () => {
-        const chosen = key === '9' ? this.#tabs.at(-1) : this.#tabs[Number(key) - 1];
+        const chosen = key === '9' ? this.#own().at(-1) : this.#own()[Number(key) - 1];
         if (chosen) this.#activate(chosen.id);
       };
       else if (key === 'l' || key === 'k') job = () => this.#command('address');
@@ -870,13 +868,6 @@ export class BrowserHost implements BridgeHost<Tab> {
     if (!tab?.url) return;
     this.data.toggleBookmark(tab.url, tab.title);
     this.#push();
-  }
-
-  #share(tab: Tab, on: boolean): void {
-    if (on && MONEY.test(hostOf(tab.url))) throw new Error('Bank- und Bezahlseiten gibt Eddie nie frei');
-    tab.choice = on;
-    if (!tab.view && on && tab.url) this.#load(tab, tab.url);
-    void this.#sync(tab);
   }
 
   #context(tab: Tab, params: Electron.ContextMenuParams): void {
@@ -925,7 +916,6 @@ export class BrowserHost implements BridgeHost<Tab> {
       { label: 'Neu laden', enabled: !!tab.contents, click: () => tab.contents?.reload() },
       { label: 'Duplizieren', enabled: !!tab.url, click: () => void this.#newTab(tab.url, { after: tab }) },
       { label: muted ? 'Ton einschalten' : 'Stummschalten', enabled: !!tab.contents, click: () => (tab.contents?.setAudioMuted(!muted), this.#push()) },
-      { label: 'Für Eddie freigeben', type: 'checkbox', checked: this.bridge.isShared(tab), enabled: this.#deps.link.connected, click: (item) => this.#share(tab, item.checked) },
       { type: 'separator' },
       { label: 'Tab schließen', click: () => this.#closeTab(tab) },
       { label: 'Andere Tabs schließen', enabled: this.#tabs.length > 1, click: () => [...this.#tabs].filter((t) => t !== tab).forEach((t) => this.#closeTab(t)) },
@@ -939,12 +929,10 @@ export class BrowserHost implements BridgeHost<Tab> {
     const set = (patch: Partial<WebSettings>) => {
       Object.assign(settings, patch);
       this.data.settings.save();
-      for (const t of this.#tabs) if (t.view) void this.#sync(t);
       this.#push();
     };
     Menu.buildFromTemplate([
       { label: 'Neuer Tab', accelerator: 'Ctrl+T', registerAccelerator: false, click: () => void this.#newTab() },
-      { label: 'Neuer Tab für Eddie (seine Anmeldungen)', enabled: this.#deps.link.connected, click: () => void this.#newTab(undefined, { owner: 'eddie' }) },
       { label: 'Geschlossenen Tab öffnen', accelerator: 'Ctrl+Shift+T', registerAccelerator: false, enabled: !!this.#closed.length, click: () => this.#reopen() },
       { type: 'separator' },
       { label: 'Verlauf', accelerator: 'Ctrl+H', registerAccelerator: false, click: () => this.#command('history') },
@@ -969,30 +957,16 @@ export class BrowserHost implements BridgeHost<Tab> {
           { label: 'DuckDuckGo', type: 'radio', checked: settings.search === 'duckduckgo', click: () => set({ search: 'duckduckgo' }) },
         ],
       },
-      {
-        label: 'Eddie sieht',
-        enabled: this.#deps.link.connected,
-        submenu: [
-          { label: 'Nur seine und freigegebene Tabs', type: 'radio', checked: settings.eddieSees === 'shared', click: () => set({ eddieSees: 'shared' }) },
-          { label: 'Alle Tabs, außer Bank- und Bezahlseiten', type: 'radio', checked: settings.eddieSees === 'all', click: () => set({ eddieSees: 'all' }) },
-        ],
-      },
       { type: 'separator' },
-      { label: 'Als Standardbrowser festlegen …', enabled: process.platform === 'win32' && app.isPackaged && !this.#deps.testing, click: () => void this.makeDefault() },
       { label: 'Browserdaten löschen …', click: () => void this.#clear() },
       { label: 'Entwicklerwerkzeuge', accelerator: 'F12', registerAccelerator: false, enabled: !!tab?.contents, click: () => tab?.contents?.openDevTools({ mode: 'detach' }) },
     ]).popup({ window: this.window, ...(at ?? {}) });
   }
 
-  async makeDefault(): Promise<void> {
-    await registerBrowser(process.execPath);
-    await shell.openExternal(DEFAULT_APPS);
-  }
-
   async #clear(): Promise<void> {
     if (!this.#confirm('Browserdaten löschen?', 'Verlauf, Cookies und Zwischenspeicher werden gelöscht. Du bist danach überall abgemeldet. Lesezeichen und gespeicherte Passwörter bleiben.', 'Löschen')) return;
-    for (const owner of ['user', 'eddie'] as const) {
-      const ses = this.#profile(owner);
+    for (const partition of [PARTITION, FRAGEN_PARTITION]) {
+      const ses = this.#profile(partition);
       await ses.clearStorageData();
       await ses.clearCache();
     }
@@ -1019,7 +993,6 @@ export class BrowserHost implements BridgeHost<Tab> {
       canBack: !!wc?.navigationHistory.canGoBack() || this.#tabs.filter((t) => t.source === key).length > 1,
       offer: this.#offer,
       logins: this.#logins.url === (tab?.url ?? '') ? this.#logins.list : [],
-      shared: !!tab && this.bridge.isShared(tab),
     };
   }
 
@@ -1034,7 +1007,6 @@ export class BrowserHost implements BridgeHost<Tab> {
         icon: t.icon,
         loading: t.loading,
         eddie: t.owner === 'eddie',
-        shared: this.bridge.isShared(t),
         busy: t.busy > Date.now(),
         audible: !!t.contents?.isCurrentlyAudible(),
         muted: !!t.contents?.isAudioMuted(),
@@ -1157,7 +1129,7 @@ export class BrowserHost implements BridgeHost<Tab> {
         return;
       }
       case 'web.new':
-        return void this.#newTab(p.url ? String(p.url) : undefined, p.eddie === true ? { owner: 'eddie' } : {});
+        return void this.#newTab(p.url ? String(p.url) : undefined);
       case 'web.activate':
         return this.#activate(Number(p.id));
       case 'web.close':
@@ -1172,8 +1144,6 @@ export class BrowserHost implements BridgeHost<Tab> {
         return this.#go(name.slice(4) as 'back');
       case 'web.complete':
         return complete(String(p.typed ?? ''), this.data.history.value);
-      case 'web.share':
-        return tab && this.#share(tab, p.on === true);
       case 'web.find':
         if (p.text) tab?.contents?.findInPage(String(p.text), { forward: p.forward !== false, findNext: p.next !== true });
         else tab?.contents?.stopFindInPage('clearSelection');

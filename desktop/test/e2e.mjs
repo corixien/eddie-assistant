@@ -230,6 +230,11 @@ try {
   step('Erinnerung angelegt');
 
   const nav = (label) => main.locator('.nav-item', { hasText: label }).click();
+  /** einer der drei Reiter unter „Quellen“ */
+  const pane = async (label) => {
+    await nav('Quellen');
+    await main.locator('.seg.panes button', { hasText: label }).click();
+  };
 
   await nav('Chat');
   assert.equal(await main.locator('.nav-item', { hasText: 'Fragen' }).count(), 0, '„Fragen“ ist kein eigener Bereich mehr');
@@ -342,7 +347,7 @@ try {
   await main.screenshot({ path: join(out, '02e-dayloop-adresse.png') });
   await main.getByRole('button', { name: 'Speichern' }).click();
   const dayloop = await placed(main, '/dayloop');
-  assert.equal(dayloop.profile, 'browser', 'Dayloop liegt in deinem Profil, nicht in Eddies');
+  assert.equal(dayloop.profile, 'eddie', 'es gibt nur ein Browserprofil');
   await compose('app', '02f-dayloop.png');
   // ein Dialog oder eine andere Ansicht deckt die Seite nicht zu
   await toList();
@@ -363,8 +368,9 @@ try {
   await main.screenshot({ path: join(out, '03-gehirn.png') });
   step('Akte angelegt und gespeichert');
 
-  // „Browser“ zeigt den echten Browser im Hauptfenster; der Wächter hängt über seine private Leitung daran
-  await nav('Browser');
+  // „Quellen → Browser“ zeigt den echten Browser im Hauptfenster; der Wächter hängt über seine private Leitung daran
+  assert.equal(await main.locator('.nav-item', { hasText: 'Browser' }).count(), 0, 'kein eigener Bereich mehr');
+  await pane('Browser');
   const web = main;
   const login = `http://localhost:${site.address().port}/login`;
   const inTab = (code) => app.evaluate(({ webContents }, c) => webContents.getAllWebContents().find((w) => w.getURL().startsWith('http://localhost:'))?.executeJavaScript(c, true), code);
@@ -385,8 +391,7 @@ try {
   await web.getByLabel('Im Netz suchen').fill(login);
   assert.equal(await web.getByLabel('Im Netz suchen').inputValue(), login);
   await web.getByLabel('Im Netz suchen').press('Enter');
-  await web.getByRole('button', { name: 'Privat', exact: true }).waitFor({ timeout: 45_000 });
-  await web.getByRole('tab', { name: 'Testportal' }).waitFor();
+  await web.getByRole('tab', { name: 'Testportal' }).waitFor({ timeout: 45_000 });
   await app.evaluate(({ app: electronApp, BrowserWindow }) => (electronApp.focus({ steal: true }), BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=app'))?.focus()));
   await web.waitForTimeout(500);
   // tippen darf nur, wer das Fenster wirklich vor sich hat: sonst gäbe es keine Frage zum Speichern
@@ -485,7 +490,27 @@ try {
   await main.screenshot({ path: join(out, '05-geraete.png') });
   step('Geräte und Kopplung in den Einstellungen');
 
-  await main.getByRole('tab', { name: 'Erweiterungen' }).click();
+  // Verbindungen und Programme liegen unter „Quellen → CLI & MCP“
+  await pane('CLI & MCP');
+  await main.getByRole('heading', { name: 'Programme' }).waitFor();
+  await main.locator('.source-row strong', { hasText: /^git$/ }).waitFor({ timeout: 30_000 });
+  await main.screenshot({ path: join(out, '05h-programme.png') });
+  await main.getByLabel('Programm suchen').fill('git');
+  await main.locator('.source-row').filter({ has: main.locator('strong', { hasText: /^git$/ }) }).click();
+  const sheet = main.getByRole('dialog', { name: 'Auftrag zu git' });
+  await sheet.getByLabel('Was soll Eddie damit machen?').fill('Sag mir, was sich in meinen Projekten geändert hat.');
+  await main.screenshot({ path: join(out, '05i-auftrag.png') });
+  await sheet.getByRole('button', { name: 'Speichern' }).click();
+  await sheet.waitFor({ state: 'detached' });
+  await pane('Übersicht');
+  await main.getByRole('heading', { name: 'Programme und Verbindungen' }).waitFor();
+  await main.screenshot({ path: join(out, '05j-uebersicht-mit-auftrag.png') });
+  await main.locator('.source-row', { hasText: 'Sag mir, was sich' }).click();
+  await sheet.getByRole('button', { name: 'Streichen' }).click();
+  await sheet.waitFor({ state: 'detached' });
+  step('Programme gefunden, Auftrag gegeben, in der Übersicht gesehen und gestrichen');
+
+  await pane('CLI & MCP');
   await main.getByText('Notion', { exact: true }).waitFor();
   await main.screenshot({ path: join(out, '05b-verbindungen.png') });
 
@@ -518,7 +543,9 @@ try {
   await main.locator('.row-item', { hasText: 'probedienst' }).scrollIntoViewIfNeeded();
   await main.screenshot({ path: join(out, '05g-connector-verbunden.png') });
   step('Eigener Connector mit API-Schlüssel verbunden');
-  await main.getByRole('tab', { name: 'Skills' }).click();
+  await nav('Einstellungen');
+  await main.getByRole('tab', { name: 'Erweiterungen' }).click();
+  assert.equal(await main.getByRole('tab', { name: 'Verbindungen' }).count(), 0, 'die Verbindungen sind umgezogen');
   await main.getByPlaceholder('Name, z. B. vokabeln-abfragen').fill('Testskill');
   await main.getByPlaceholder('Wann soll Eddie das nutzen?').fill('Nur zum Testen');
   await main.getByLabel('Anleitung').fill('Antworte mit Ja.');
@@ -552,19 +579,19 @@ try {
   other.handle('pc.screen', () => ({ data: picture, same: false, hash: 'bild', width: 1100, height: 720, cursor: { fx: 0.5, fy: 0.5 } }));
   other.handle('pc.input', (input) => (inputs.push(input), true));
 
-  // Server → Wächter → App: das Handy sieht nur, was freigegeben ist, und kann selbst einen Tab öffnen
+  // Server → Wächter → App: das Handy sieht dieselben Tabs und kann selbst einen öffnen
   const viewer = { id: 'testhandy', width: 400, height: 800, mobile: true, claim: true };
   const seenByPhone = await other.request('browser.view', { viewer }, 30_000);
-  assert.ok(seenByPhone.tabs.every((t) => !t.url.includes('/login')), `Der private Tab ist für das Handy sichtbar: ${JSON.stringify(seenByPhone.tabs)}`);
+  assert.ok(seenByPhone.tabs.some((t) => t.url.includes('/von-aussen')), `Der Tab vom PC fehlt am Handy: ${JSON.stringify(seenByPhone.tabs)}`);
   await other.request('browser.newTab', {}, 30_000);
   await other.request('browser.go', { url: `http://localhost:${site.address().port}/vom-handy` }, 30_000);
   const after = await other.request('browser.view', { viewer }, 30_000);
   assert.ok(after.tabs.some((t) => t.url.endsWith('/vom-handy')), JSON.stringify(after.tabs));
-  await nav('Browser');
+  await pane('Browser');
   await main.locator('.tab.eddie-tab').first().waitFor({ timeout: 15_000 });
   await nav('Remote Control');
   await main.getByRole('tab', { name: 'Bildschirm' }).click();
-  step('Vom Handy aus einen Tab geöffnet, der eigene private bleibt verborgen');
+  step('Vom Handy aus einen Tab geöffnet, die Tabs vom PC sind auch dort');
 
   // die echte Aufnahme dieses PCs: nur die Maße ansehen, das Bild nirgends speichern
   const targets = await other.request('screen.targets', {});
@@ -591,7 +618,7 @@ try {
   socket.close();
   step('Fernen Bildschirm gesehen, geklickt und getippt');
 
-  await nav('Quellen');
+  await pane('Übersicht');
   const manual = async (kind) => {
     await main.getByRole('button', { name: 'Quelle hinzufügen' }).click();
     await main.getByRole('button', { name: 'Von Hand' }).click();
@@ -628,7 +655,6 @@ try {
   await main.getByRole('heading', { name: 'Testpost' }).waitFor();
   const post = await placed(main, '/post');
   assert.equal(post.profile, 'eddie');
-  await main.getByText('Eddie sieht mit', { exact: false }).waitFor({ timeout: 15_000 });
   const previous = main.getByRole('button', { name: 'Seite zurück' });
   assert.ok(await previous.isDisabled(), 'noch nichts zum Zurückgehen');
   await inSource('/post', 'document.querySelector("input").value = "ich"; document.querySelector("form").submit()');
@@ -670,12 +696,13 @@ try {
   await placed(main, '/post');
   assert.equal(await inSource('/post', 'document.querySelector("input").value'), 'bleibt stehen');
   // der Tab der Quelle steht nicht in der Tableiste des Browsers
-  await nav('Browser');
+  await main.getByRole('button', { name: 'Zurück zu den Quellen' }).click();
+  await pane('Browser');
   await main.locator('.web-tabs .tab').first().waitFor();
   assert.equal(await main.locator('.web-tabs .tab', { hasText: 'Testpost' }).count(), 0);
   assert.equal((await sourcePage('/post')).shown, false);
   // „Fragen“ führt in den Chat, der Anfang steht schon da
-  await nav('Quellen');
+  await pane('Übersicht');
   await main.locator('.source-row', { hasText: 'Testpost' }).click();
   await placed(main, '/post');
   await main.getByRole('button', { name: 'Eddie dazu fragen' }).click();

@@ -46,10 +46,13 @@ direkt in Eddie, ohne eigenes Fenster.
 
 ## Der Browser
 
-Die PC-App bringt unter „Browser“ einen richtigen Browser mit (Chromium, über Electron): Tabs, Verlauf, Lesezeichen,
-Downloads, PDF, Passwörter, als Standardbrowser einstellbar (Menü → „Als Standardbrowser festlegen“). Deine Tabs sind privat, Eddie sieht nur seine
-eigenen und die, die du ihm freigibst. Was nicht geht: Chrome-Erweiterungen und Videodienste mit Kopierschutz (Netflix,
-Disney+ und ähnliche).
+Die PC-App bringt unter **Quellen → Browser** einen richtigen Browser mit (Chromium, über Electron): Tabs, Verlauf,
+Lesezeichen, Downloads, PDF, Passwörter. Er ist für deine Quellen da und hat ein einziges Profil: Eddie benutzt dieselben
+Tabs und Anmeldungen wie du. Bank- und Bezahlseiten sieht er nie, Passwörter auch nicht. Was nicht geht:
+Chrome-Erweiterungen und Videodienste mit Kopierschutz (Netflix, Disney+ und ähnliche).
+
+Unter **Quellen → CLI & MCP** stehen die Befehlsprogramme des Rechners und Eddies Verbindungen; zu jedem kannst du ihm
+sagen, was er damit tun soll.
 
 ## Eigener Server (Linux)
 

@@ -69,6 +69,9 @@ function expand(path: string, cwd: string): string {
 const READ_ONLY = new Set(['ls', 'dir', 'pwd', 'date', 'whoami', 'id', 'uname', 'hostname', 'df', 'du', 'free', 'uptime', 'cat', 'head', 'tail', 'wc', 'grep', 'rg', 'find', 'stat', 'file', 'echo', 'printf', 'which', 'tree', 'sort', 'uniq', 'cut', 'tr', 'jq', 'basename', 'dirname', 'realpath', 'cal', 'true']);
 const READ_ONLY_GIT = new Set(['status', 'log', 'diff', 'show', 'branch', 'rev-parse', 'ls-files']);
 
+/** Der signal-cli-Dienst hat keine Anmeldung: Ein Aufruf dorthin kann Nachrichten senden */
+const SIGNAL_DAEMON = /\/api\/v1\/rpc\b|(localhost|127\.0\.0\.1|\[::1\]):7583\b/i;
+
 /** Löschen, Installieren, nach außen senden, Rechte ändern: immer fragen, nie merken */
 const RISKY = [
   /(^|[\s;&|(`])(rm|rmdir|shred|dd|mkfs\S*|fdisk|parted|wipefs|truncate)(\s|$)/,
@@ -81,6 +84,7 @@ const RISKY = [
   /(^|[\s;&|(`])(chmod|chown|chgrp|chattr|crontab|at|useradd|usermod|passwd|visudo|iptables|nft|ufw|mount|umount|docker|podman)(\s|$)/,
   /(^|[\s;&|])find\s[^;&|]*-(delete|exec|execdir|fprint|ok)\b/,
   /\/dev\/tcp\//,
+  SIGNAL_DAEMON,
 ];
 
 const SECRET_HINTS = [/\.claude\b/i, /\.ssh\b/i, /\.gnupg\b/, /credentials/i, /\bsecrets\//, /eddie-keeper/, /backup\.key/, /id_(rsa|ed25519|ecdsa)/, /\/etc\/shadow/, /\/proc\/(\d+|self)\/(environ|mem)/, /CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_(API_KEY|AUTH_TOKEN)/i, /eddie\.db/i, /settings\.json/i, /vault\.(key|json)/i, /ProtectedData/i];
@@ -123,6 +127,7 @@ const PS_RISKY = [
   /(^|[\s;&|{(])(pip3?|pipx|cargo|gem)\s+(install|uninstall)\b/i,
   /(^|[\s;&|{(])git\s+[^;&|]*(push|send-email|reset\s+--hard|clean)\b/i,
   /\[\s*(System\.)?(IO|Net|Diagnostics)\./i,
+  SIGNAL_DAEMON,
 ];
 
 export function isHarmlessPowerShell(command: string, work: string, more?: ReadonlySet<string>): boolean {

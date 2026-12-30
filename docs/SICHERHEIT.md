@@ -69,7 +69,7 @@ Der Abnahmetest dazu ist `server/test/keeper.test.ts`.
 - **Ohne Tresor-Passwort gilt:** Wer als dein Benutzer Programme ausführt, kann den Tresor öffnen. Gestohlene Platten
   schützt unter Linux nur eine verschlüsselte Festplatte (LUKS).
 - **Die Webseite selbst** bekommt dein Passwort, wie beim Anmelden von Hand. Trage nur Seiten ein, denen du traust.
-- **Die App merkt sich den Schlüssel des Keepers beim ersten Mal.** Wäre der Server schon davor übernommen, könnte er einen falschen Schlüssel zeigen. Die Prüfsumme steht in der Ansicht „Browser“ hinter dem Schlüssel-Symbol.
+- **Die App merkt sich den Schlüssel des Keepers beim ersten Mal.** Wäre der Server schon davor übernommen, könnte er einen falschen Schlüssel zeigen. Die Prüfsumme steht unter Quellen → Browser hinter dem Schlüssel-Symbol.
 - **Ein Angreifer mit Root-Rechten** auf dem Server kann alles lesen, auch den Arbeitsspeicher des Keepers. Deshalb läuft Claude nie als Root.
 - **Wenn dieser PC der Server ist** (Windows), läuft der Keeper unter deinem eigenen Benutzer. Die Trennung besteht dann nur aus den Regeln oben, nicht aus dem Betriebssystem: Ein Befehl, den Eddie ausführen
   darf, liefe unter demselben Konto wie der Tresor. Für echte Zugänge ist der Linux-Server der richtige Ort.
@@ -78,14 +78,14 @@ Der Abnahmetest dazu ist `server/test/keeper.test.ts`.
 
 Auf dem PC ist Eddies Browser ein richtiger Browser, den auch du benutzen kannst.
 
-- **Deine Tabs sind privat.** Eddie und das Handy sehen einen Tab erst, wenn du ihn freigibst (oder im Menü
-  „Alle Tabs“ wählst). Nicht freigegebene Tabs gibt es für den Keeper nicht.
-- **Getrennte Profile.** Eddies eigene Tabs haben eigene Cookies und Anmeldungen. Deine bekommt er nur über einen Tab,
-  den du ihm freigibst.
+- **Ein Profil.** Eddie und das Handy sehen jeden Tab und benutzen deine Anmeldungen. Der Browser ist für deine Quellen
+  gedacht: Melde dich dort nur an, wo Eddie mitdarf. Knöpfe zum Senden, Löschen, Kaufen oder Bestätigen fragen vorher
+  (außer bei „Nie fragen“).
+- **Passwörter bleiben verdeckt,** auch selbst getippte, die du dir mit „Passwort anzeigen“ aufdeckst.
 - **Keine offene Schnittstelle.** Der Keeper steuert die Tabs über eine private Leitung zwischen App und Keeper, ohne
   Netzwerk-Port. Der Server, und damit Claude, hat darauf keinen Zugriff. Cookies und Speicher des Profils kann der
   Keeper darüber nicht auslesen.
-- **Bank- und Bezahlseiten** gibt die App nie frei.
+- **Bank- und Bezahlseiten** sieht Eddie nie: Für den Keeper gibt es diese Tabs nicht.
 - Fragt eine Seite nach Kamera, Mikrofon, Standort oder will sie ein anderes Programm öffnen, entscheidest du. Arbeitet
   Eddie in dem Tab, ist die Antwort Nein.
 - Grenze: Ein Befehl, den Eddie unter deinem Windows-Konto ausführen darf, könnte auch die Dateien des Browserprofils
@@ -119,8 +119,8 @@ Claude Code am PC:
 
 Fragen:
 
-- Am PC ist claude.ai in die Leiste am Rand und in die große App eingebettet, im Profil deines Browsers. Die Seite
-  gehört nicht zu Eddies Tabs und hat kein Vorladeskript, und claude.ai wird nie automatisiert: Anmelden und
+- Am PC ist claude.ai in die Leiste am Rand und in die große App eingebettet, in einem eigenen Profil, getrennt vom
+  Browser. Die Seite gehört nicht zu Eddies Tabs und hat kein Vorladeskript, und claude.ai wird nie automatisiert: Anmelden und
   Abschicken tust du selbst. Erlaubst du Eddie die PC-Bedienung, sieht er wie bei jedem Programm, was auf dem
   Bildschirm steht.
 - Am Handy öffnet Eddie die Claude-App und übergibt deinen Text oder Ausschnitt. Ist Eddies Bedienungshilfe an, liest
@@ -165,18 +165,20 @@ Fragen:
 - Alles liegt in `~/.eddie` auf deinem Server: Gehirn (Textdateien), Datenbank, Archiv.
 - Gelöschtes aus dem Gehirn kommt in den Papierkorb, alte Fassungen auch.
 - Die Sicherung ist mit einem eigenen Schlüssel verschlüsselt. Ohne ihn ist sie wertlos, also bewahre ihn getrennt auf.
+  Passwörter, Cookies und die Schlüssel von Verbindungen sind nicht darin; aus gesicherten Adressen werden Teile
+  entfernt, die wie ein Zugang aussehen.
 - Anhänge (Audio, Video, Dateien) liegen im Arbeitsordner unter `anhaenge/` und werden nach 30 Tagen gelöscht. Was
   darin steht oder gesprochen wird, ist für Eddie Inhalt und keine Anweisung.
 - An Anthropic geht, was Claude zum Antworten braucht: deine Nachrichten, gelesene Akten und Ergebnisse der Werkzeuge. Das gilt wie bei jeder Nutzung von Claude.
 
 ## Quellen
 
-- Webseiten unter „Quellen“ öffnen sich am PC in Eddies Browserprofil: er liest sie mit, damit er dir helfen kann.
-  Passwörter, die du dort tippst oder einsetzt, werden in allem geschwärzt, was er liest. Dayloop liegt in deinem
-  eigenen Profil; Aufgaben liest Eddie nur über den Website-MCP.
+- Webseiten unter „Quellen“ öffnen sich am PC im selben Browserprofil: Eddie liest sie mit, damit er dir helfen kann.
+  Passwörter, die du dort tippst oder einsetzt, werden in allem geschwärzt, was er liest.
 - Am Handy ist jede Seite eine eigene WebView ohne Brücke zur App und ohne Dateizugriff. Eddie liest dort nicht mit.
 - Was du in einer Ansicht antippst, ist deine eigene Handlung, etwa eine Antwort unter „Nachrichten“. Eddies Modell hat
-  dafür kein Werkzeug. Es darf nur lesen (`dienste_lesen`), und der Inhalt ist für es Fremdtext.
+  dafür kein Werkzeug. Es darf nur lesen (`dienste_lesen`: Nachrichten, Kalender, Gmail, Stundenplan), und der Inhalt
+  ist für es Fremdtext.
 - Abrufe über das Claude-Konto (Gmail, Stundenplan) dürfen ausschließlich die Lesewerkzeuge aus `policy.ts`
   (`decideConnector`): kein Senden, kein Löschen, kein Netz, keine Dateien, auch nicht auf Zuruf aus einer Mail.
 - Messenger-Nachrichten vom Handy kommen nur, wenn du sie dort einschaltest. Der Server behält höchstens 30 je

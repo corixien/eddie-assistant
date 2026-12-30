@@ -302,7 +302,9 @@ export class Jobs {
     const { config, db } = this.#deps;
     const { dir, keep, push } = config.value.backup;
     if (!dir) return [];
-    const files = await writeBackup(config.paths, db, { dir, keep, push });
+    // die PC-App legt ihre Tabs selbst ab; ohne sie weiß sie nur Eddies Browser
+    const tabs = process.env.EDDIE_BROWSER_DATA ? undefined : await this.#deps.keeper?.call('browser.list').catch(() => undefined);
+    const files = await writeBackup(config.paths, db, { dir, keep, push, tabs });
     db.set('backup.last', String(Date.now()));
     db.addLog('sicherung', files.join(', '));
     return files;

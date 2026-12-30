@@ -366,7 +366,7 @@ public final class EddieChatActivity extends Screen implements EddieLink.Listene
         }
         if (web != null && web.back()) return;
         String shown = web == null ? CHAT : web.shown();
-        if (shown.equals("browser") || shown.equals("settings") || shown.equals("logs")) select("more");
+        if (shown.equals("settings") || shown.equals("logs")) select("more");
         else select(CHAT);
     }
 

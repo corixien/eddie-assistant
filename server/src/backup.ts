@@ -69,13 +69,69 @@ function walk(dir: string, base: string): { path: string; data: Buffer }[] {
   });
 }
 
-export function createArchive(paths: Paths, db: Db): Buffer {
+/** Adressteile, die wie ein Zugang wirken (Anmelde-Links, Sitzungen): sie kommen nicht mit in die Sicherung. */
+const SECRET_PARAM = /^(access_?token|id_?token|refresh_?token|token|key|api_?key|auth|code|password|passwd|pwd|secret|session|sessionid|sid|sig|signature)$/i;
+
+export function cleanUrl(input: string): string {
+  try {
+    const url = new URL(input);
+    url.username = '';
+    url.password = '';
+    for (const name of [...url.searchParams.keys()]) if (SECRET_PARAM.test(name)) url.searchParams.delete(name);
+    if (/token|key=|code=/i.test(url.hash)) url.hash = '';
+    return url.href;
+  } catch {
+    return '';
+  }
+}
+
+type Page = { url: string; title: string };
+const pages = (list: unknown): Page[] =>
+  (Array.isArray(list) ? list : []).flatMap((entry: any) => {
+    const url = cleanUrl(String(entry?.url ?? ''));
+    return /^(https?|file):/.test(url) ? [{ url, title: String(entry?.title ?? '').slice(0, 200) }] : [];
+  });
+const file = (path: string, value: unknown) => ({ path, data: Buffer.from(`${JSON.stringify(value, null, 2)}\n`) });
+
+/** Offene Tabs und Lesezeichen der PC-App, ohne Anmeldungen: das Browserprofil selbst bleibt draußen. */
+function browserFiles(dir: string | undefined): { path: string; data: Buffer }[] {
+  if (!dir) return [];
+  const read = (name: string): any => {
+    try {
+      return JSON.parse(readFileSync(join(dir, name), 'utf8'));
+    } catch {
+      return null;
+    }
+  };
+  return [file('browser/tabs.json', pages(read('browser-tabs.json')?.tabs)), file('browser/lesezeichen.json', pages(read('browser-lesezeichen.json')))];
+}
+
+/** Die Einstellungen ohne Schlüssel von Verbindungen: die trägt man nach dem Zurückholen neu ein. */
+function settingsWithoutSecrets(text: string): Buffer {
+  try {
+    const settings = JSON.parse(text.replace(/^\uFEFF/, ''));
+    for (const server of Object.values<any>(settings.mcpServers ?? {})) {
+      delete server.env;
+      delete server.headers;
+      if (server.url) server.url = cleanUrl(server.url) || server.url;
+    }
+    return Buffer.from(`${JSON.stringify(settings, null, 2)}\n`);
+  } catch {
+    // unlesbar: dann lieber gar nicht als mit Schlüsseln
+    return Buffer.from('{}\n');
+  }
+}
+
+export function createArchive(paths: Paths, db: Db, tabs?: unknown): Buffer {
   const snapshot = join(paths.home, 'snapshot.db');
   rmSync(snapshot, { force: true });
   db.snapshot(snapshot);
   try {
     const files = [...walk(paths.brain, paths.home), { path: 'eddie.db', data: readFileSync(snapshot) }];
-    if (existsSync(paths.settings)) files.push({ path: 'settings.json', data: readFileSync(paths.settings) });
+    if (existsSync(paths.settings)) files.push({ path: 'settings.json', data: settingsWithoutSecrets(readFileSync(paths.settings, 'utf8')) });
+    const browser = browserFiles(process.env.EDDIE_BROWSER_DATA);
+    // ohne PC-App: die Tabs, die Eddies Browser auf dem Server gerade offen hat
+    files.push(...(browser.length || !tabs ? browser : [file('browser/tabs.json', pages(tabs))]));
     return seal(pack(files), passphrase(paths));
   } finally {
     rmSync(snapshot, { force: true });
@@ -91,10 +147,10 @@ function git(cwd: string, args: string[]): Promise<void> {
 }
 
 /** Schreibt die Sicherung in den Ordner, behält die letzten N Tage und schiebt sie auf Wunsch per git weg. */
-export async function writeBackup(paths: Paths, db: Db, options: { dir: string; keep: number; push: boolean }): Promise<string[]> {
+export async function writeBackup(paths: Paths, db: Db, options: { dir: string; keep: number; push: boolean; tabs?: unknown }): Promise<string[]> {
   const dir = resolve(options.dir);
   mkdirSync(dir, { recursive: true });
-  const archive = createArchive(paths, db);
+  const archive = createArchive(paths, db, options.tabs);
   const name = `eddie-${day()}.bak`;
   for (const old of readdirSync(dir)) if (old === name || old.startsWith(`${name}.part`)) rmSync(join(dir, old));
   const written: string[] = [];

@@ -48,7 +48,7 @@ export function createApp(options: AppOptions = {}) {
   });
   const socket = config.value.keeper.socket ?? process.env.EDDIE_KEEPER_SOCKET ?? null;
   const keeper = socket ? new KeeperClient(socket) : null;
-  const signal = config.value.watchers.some((w) => w.type === 'signal' && w.enabled) ? SignalBridge.detect() : null;
+  const signal = new SignalBridge({ source: () => config.value.watchers.find((w) => w.type === 'signal' && w.enabled) });
   const claudePath = () => config.value.claudePath ?? process.env.EDDIE_CLAUDE_PATH ?? null;
   const runner = options.runner ?? new ClaudeRunner(claudePath);
   const notify = (title: string, text: string) => {

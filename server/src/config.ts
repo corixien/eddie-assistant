@@ -101,6 +101,11 @@ export const settingsSchema = z.object({
   claudeApp: z.boolean().default(false),
   mcpServers: z.record(z.string(), mcpServer).default({}),
   watchers: z.array(watcher).default([]),
+  /** Programme und Verbindungen, zu denen der Mensch Eddie gesagt hat, was er damit tun soll */
+  toolNotes: z
+    .array(z.object({ kind: z.enum(['cli', 'mcp']), name: z.string().min(1).max(80), task: z.string().min(1).max(600) }))
+    .max(40)
+    .default([]),
   /** Vom Menschen mit „immer erlauben“ bestätigte Muster */
   allowRules: z.array(z.string()).default([]),
 });

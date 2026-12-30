@@ -63,6 +63,17 @@ ${rows.join('\n')}
 `;
 }
 
+/** Was der Mensch zu einzelnen Programmen und Verbindungen gesagt hat. */
+function noteList(notes: Settings['toolNotes'] = []): string {
+  if (!notes.length) return '';
+  return `<programme>
+Programme und Verbindungen, zu denen dein Mensch dir gesagt hat, was du damit tun sollst. Halte dich daran, soweit es den Regeln oben nicht widerspricht.
+${notes.map((n) => `- ${n.name} (${n.kind === 'mcp' ? 'Verbindung' : 'Programm'}): ${n.task.replaceAll('\n', ' ')}`).join('\n')}
+</programme>
+
+`;
+}
+
 /** Name und Zweck jedes Skills; die Anleitung selbst holt Eddie erst, wenn er sie braucht. */
 function skillList(skills: { name: string; description: string }[] = []): string {
   if (!skills.length) return '';
@@ -84,7 +95,7 @@ ${today}
 
 ${RULES}
 ${settings.ask === 'never' ? '\nRückfragen sind abgeschaltet: Was du tust, passiert sofort. Lösche, sende, installiere und kaufe nur, wenn der Mensch das selbst in diesem Gespräch verlangt hat.\n' : ''}
-${skillList(skills)}${pageList(settings.watchers)}<haftzettel>
+${skillList(skills)}${noteList(settings.toolNotes)}${pageList(settings.watchers)}<haftzettel>
 ${sticky.trim()}
 </haftzettel>
 

@@ -342,8 +342,20 @@ try {
   await page.waitForTimeout(1500);
   assert.deepEqual(patches, [{ allowControl: true }], 'der Schalter kommt beim PC an');
   await page.getByRole('tab', { name: 'Erweiterungen' }).tap();
-  await page.getByText('Notion', { exact: true }).waitFor();
+  await page.getByRole('tab', { name: 'Skills' }).waitFor();
   await shot('Erweiterungen', '7c-erweiterungen');
+
+  // Programme und Verbindungen: Quellen → CLI & MCP
+  const pane = (label) => page.locator('.seg.panes button', { hasText: label }).tap();
+  await go('sources');
+  await pane('CLI & MCP');
+  await page.locator('.source-row strong', { hasText: /^git$/ }).waitFor({ timeout: 30_000 });
+  await shot('CLI und MCP', '7g-programme');
+  await page.locator('.source-row').filter({ has: page.locator('strong', { hasText: /^git$/ }) }).tap();
+  await page.getByRole('dialog', { name: 'Auftrag zu git' }).waitFor();
+  await shot('Auftrag', '7h-auftrag');
+  await page.getByRole('button', { name: 'Schließen' }).tap();
+  await page.getByText('Notion', { exact: true }).waitFor();
 
   // Eigener Connector am Handy: dieselben Schritte wie am PC
   server.extensions.probe = async (url) => ({ url, name: 'beispiel', transport: 'http', reachable: true, detail: '', auth: 'oauth', client: 'cimd', detected: true, redirect: 'http://localhost:4517/oauth/callback' });
@@ -370,8 +382,12 @@ try {
   assert.equal(await page.locator('dialog.connector').count(), 0, 'Dialog ist zu');
   await page.locator('.row-item', { hasText: 'beispiel' }).scrollIntoViewIfNeeded();
   await shot('Connector in der Liste', '7f-connector-liste');
-  await tile('Browser', '8-browser');
-  assert.ok(native.some(([m, p]) => m === 'native.view' && p.view === 'browser'), 'die App erfährt die Ansicht');
+  await pane('Browser');
+  await page.locator('.quellen-browser .browser').waitFor();
+  await shot('Browser', '8-browser');
+  assert.ok(native.some(([m, p]) => m === 'native.view' && p.view === 'sources'), 'die App erfährt die Ansicht');
+  await go('more');
+  assert.equal(await page.locator('.tile', { hasText: 'Browser' }).count(), 0, 'kein eigener Eintrag mehr');
 
   assert.deepEqual(errors, []);
   console.log('OK');
