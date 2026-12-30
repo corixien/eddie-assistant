@@ -63,22 +63,16 @@ Die App fragt nichts von selbst. Unter den Einstellungen (Regler oben rechts) st
 | Im Hintergrund verbunden bleiben | Android trennt die Verbindung sonst nach einer Weile |
 | Mikrofon | Diktieren |
 | Über anderen Apps anzeigen | Eddie am Displayrand |
-| Zugriff auf Benachrichtigungen | Modi erkennen (freiwillig) |
+| Zugriff auf Benachrichtigungen | nur um Modi zu erkennen (freiwillig) |
 | Bedienungshilfe | „Ausschnitt“ und dass Eddie das Handy bedient |
 | Standort | nur wenn Eddie danach fragt |
 | Kalender | Google- und Samsung-Kalender unter „Quellen“ (freiwillig) |
 
-Unter **Dieses Handy → Quellen** schaltest du außerdem „Messenger in Eddie zeigen“ ein. Ab Werk ist es aus. Dann geht
-das, was Benachrichtigungen von WhatsApp, Signal, Telegram, Discord und Teams zeigen, an deinen Server, und eine
-Antwort aus der App läuft über das Antwortfeld der Benachrichtigung. Alte Verläufe gibt es so nicht.
+## Dienste unter „Quellen“
 
-## Seiten unter „Quellen“
-
-Webseiten und Dayloop laufen am Handy in der App selbst, jede in einer eigenen Ansicht ohne Zugang zur App. Oben links
-(oder mit „Zurück“) geht es wieder zur Liste, die Seite bleibt, wie du sie verlassen hast. Die Anmeldungen am Handy sind
-getrennt von denen am PC; einmal anmelden reicht.
-
-Dayloop ist hier die Web-App. Widgets und Erinnerungen kommen weiter von der Dayloop-App.
+Gmail, Signal, Kalender und der Stundenplan öffnen sich in ihrer eigenen App. Webseiten (WhatsApp Web, Schulportale,
+Dayloop) zeigt der Reiter **Browser**: das sind Eddies Tabs auf dem Server, ein Tab je Dienst, mit denselben Anmeldungen
+wie am PC. Benachrichtigungen anderer Apps liest Eddie nicht mit.
 
 ## Eddie am Displayrand
 

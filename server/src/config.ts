@@ -106,6 +106,8 @@ export const settingsSchema = z.object({
     .array(z.object({ kind: z.enum(['cli', 'mcp']), name: z.string().min(1).max(80), task: z.string().min(1).max(600) }))
     .max(40)
     .default([]),
+  /** „Zusammenfassen“: welche Dienste nicht dabei sind und was Eddie bei einem tun soll. Ohne Eintrag ist ein Dienst dabei. */
+  summary: z.object({ off: z.array(z.string().max(100)).default([]), tasks: z.record(z.string(), z.string().max(600)).default({}) }).prefault({}),
   /** Vom Menschen mit „immer erlauben“ bestätigte Muster */
   allowRules: z.array(z.string()).default([]),
 });
@@ -192,7 +194,8 @@ function deepMerge(base: any, patch: any): any {
   const out: any = { ...(base && typeof base === 'object' && !Array.isArray(base) ? base : {}) };
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue;
-    out[key] = key === 'mcpServers' ? value : deepMerge(out[key], value);
+    // ganze Listen nach Namen werden ersetzt, sonst ließe sich nichts daraus streichen
+    out[key] = key === 'mcpServers' || key === 'tasks' ? value : deepMerge(out[key], value);
   }
   return out;
 }

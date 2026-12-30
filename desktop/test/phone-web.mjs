@@ -14,7 +14,18 @@ const out = resolve(process.argv[2] ?? 'phone-bilder');
 mkdirSync(out, { recursive: true });
 const assets = resolve(import.meta.dirname, '../../android/app/src/eddie/assets/eddie-web');
 const home = mkdtempSync(join(tmpdir(), 'eddie-phone-'));
-const server = createApp({ home, runner: { run: async () => ({ text: 'ok', sessionId: '1', error: null, errorText: '' }) } });
+// antwortet beim Zusammenfassen wie Claude, sonst nur „ok“
+const answer = (request) => {
+  if (request.system.startsWith('Du holst Daten')) return JSON.stringify({ mails: [{ id: 't1', von: 'Sportverein', betreff: 'Training fällt aus', datum: '2026-12-29 18:00', text: 'Am Freitag kein Training.' }] });
+  if (!request.system.startsWith('Du fasst')) return 'ok';
+  const ids = [...request.prompt.matchAll(/<dienst id="([^"]+)"/g)].map((m) => m[1]);
+  return JSON.stringify({ dienste: ids.map((id) => ({
+    id,
+    text: id === 'gmail' ? 'Der Sportverein sagt das Training am Freitag ab.' : id === 'schulmail' ? 'Das Sekretariat lädt für Dienstag um 18 Uhr zum Elternabend ein.' : 'Nichts Dringendes.',
+    vorschlaege: id === 'gmail' ? [{ art: 'loeschen', was: 'Training fällt aus', wer: 'Sportverein' }, { art: 'termin', was: 'Kein Training', frist: '2027-01-01' }] : id === 'schulmail' ? [{ art: 'todo', was: 'Elternabend eintragen', frist: '2027-01-05' }] : [],
+  })) });
+};
+const server = createApp({ home, runner: { run: async (request) => ({ text: answer(request), sessionId: '1', error: null, errorText: '' }) } });
 server.config.update({ quiet: { nightFrom: '00:00', nightTo: '00:00', schoolFrom: null, schoolTo: null }, briefing: { enabled: false } });
 server.db.set('night.last', new Date().toLocaleDateString('sv'));
 const port = await server.start({ port: 0, host: '127.0.0.1' });
@@ -102,139 +113,110 @@ try {
   await go('more');
   await shot('Mehr', '3-mehr');
 
-  // Quellen: eine Liste, jede öffnet sich ganz; oben links und mit Androids „Zurück“ geht es wieder raus
-  const row = (name) => page.locator('.source-row').filter({ has: page.locator('strong', { hasText: new RegExp(`^${name}$`) }) });
-  const toList = () => page.getByRole('button', { name: 'Zurück zu den Quellen' }).tap();
+  // Quellen: eine Liste, jeder Dienst einmal; Antippen öffnet Seite oder App, das Zahnrad stellt ihn ein
   const asked = (method) => native.filter(([m]) => m === method).map(([, p]) => p);
-  /** Kopfzeile: alle Knöpfe groß genug für den Daumen, gleich weit auseinander, nichts ragt hinaus */
-  const header = async (label) => {
-    await page.waitForTimeout(600); // erst wenn das Einblenden durch ist
-    const boxes = await page.locator('.source-head button').evaluateAll((list) => list.map((e) => e.getBoundingClientRect().toJSON()));
-    assert.ok(boxes.every((b) => b.width >= 36 && b.height >= 36), `${label}: zu kleine Knöpfe ${boxes.map((b) => `${b.width}×${b.height}`)}`);
-    assert.ok(boxes.every((b) => b.left >= 0 && b.right <= 390), `${label}: Knopf ragt hinaus ${boxes.map((b) => `${Math.round(b.left)}-${Math.round(b.right)}`)}`);
-    assert.equal(new Set(boxes.map((b) => Math.round(b.top + b.height / 2))).size, 1, `${label}: nicht auf einer Linie`);
-    const title = await page.locator('.source-title').boundingBox();
-    assert.ok(title.width >= 90, `${label}: für den Namen bleiben nur ${title.width}px`);
-  };
-  await go('sources');
-  await row('Dayloop').waitFor();
-  await shot('Quellen', '3a-quellen');
-  await row('Kalender').tap();
-  await page.getByText('Website-MCP verbinden').waitFor();
-  assert.deepEqual(asked('native.detail').at(-1), { open: true });
-  await header('Kalender');
-  await shot('Kalender ohne Verbindung', '3b-kalender-leer');
-  await page.evaluate(() => window.__eddie.event('native.back', null));
-  await row('Kalender').waitFor();
-  assert.deepEqual(asked('native.detail').at(-1), { open: false });
-  console.log('· Androids „Zurück“ führt zur Liste');
-  const today = new Date().toLocaleDateString('sv');
-  server.config.update({ mcpServers: { website: { type: 'http', url: 'https://example.invalid/mcp', allow: [] } } });
-  const ticked = [];
-  server.extensions.call = async (_name, tool, args) => {
-    if (tool === 'dayloop_kalender') return { heute: today, deadlines: { [today]: [{ id: '1', titel: 'Physik-Protokoll abgeben', uhrzeit: '18:00' }] } };
-    if (tool === 'dayloop_aufgaben') return { aufgaben: [{ id: 'a', titel: 'Vokabeln lernen', deadline: `${today} 20:00`, prioritaet: 'hoch', punkte: [{ titel: 'Lektion 3', erledigt: true, punkt_id: 'x' }, { titel: 'Lektion 4', erledigt: false, punkt_id: 'y' }] }, { id: 'b', titel: 'Zimmer aufräumen', wiederholung: 'weekly alle 1' }] };
-    if (tool === 'dayloop_erledigen' || tool === 'dayloop_punkt_abhaken') return ticked.push(args), {};
-    if (tool === 'mail_liste') return [{ uid: 7, von: 'Sekretariat', betreff: 'Elternabend am Dienstag', datum: '27.12. 09:12', ungelesen: true }, { uid: 6, von: 'Herr Beispiel', betreff: 'Material zur Stunde', datum: '20.12. 14:00', ungelesen: false }];
-    if (tool === 'mail_lesen') return { von: 'Sekretariat', an: 'Klasse 9', betreff: 'Elternabend', datum: '27.12.', text: 'Liebe Eltern,\nder Elternabend beginnt um 18 Uhr.', anhaenge: ['einladung.pdf'] };
-    if (tool === 'vertretungsplan_lesen') return { stand: '27.12. 08:00', tage: [{ tag: '6.1. Montag', nachrichten: ['Unterrichtsbeginn nach den Ferien'], eintraege: [{ 'Klasse(n)': '9a', Stunde: '3', Fach: 'Ma', Raum: '12' }] }] };
-    if (tool === 'moodle_fristen') return [{ name: 'Aufsatz hochladen', faellig: '30.12. 23:59', kurs: 'Deutsch 9', url: 'https://example.invalid/m' }];
-    if (tool === 'navigium_auftraege') return { gruppe: '9a Latein', vorgabe: 'Lektion 12' };
-    return {};
-  };
-  const replies = [];
-  phone.peer.handle('phone.data', (p) => {
-    if (p.what === 'reply') return replies.push(p), { ok: true };
-    const at = new Date().setHours(16, 0, 0, 0);
-    return { events: [{ title: 'Zahnarzt', start: at + 86_400_000, end: at + 90_000_000, allDay: false, calendar: 'Google', place: 'Praxis am Markt' }, { title: 'Ferien', start: Date.parse(`${today}T00:00:00Z`), end: Date.parse(`${today}T00:00:00Z`) + 3 * 86_400_000, allDay: true, calendar: 'Samsung' }] };
-  });
-  await phone.peer.request('messages.push', { app: 'whatsapp', who: 'Lena Beispiel', canReply: true, messages: [{ from: 'Lena', text: 'Kommst du morgen mit ins Kino?', at: Date.now() - 120_000, mine: false }] });
-  await phone.peer.request('messages.push', { app: 'discord', who: 'Lerngruppe', canReply: false, messages: [{ from: 'Tom', text: 'Hat jemand die Mathe-Lösungen?', at: Date.now() - 600_000, mine: false }] });
-
-  await row('Kalender').tap();
-  await page.getByText('Zahnarzt').waitFor();
-  await page.getByText('Physik-Protokoll abgeben').waitFor();
-  await shot('Kalender', '3c-kalender');
-  await toList();
-  await row('Nachrichten').tap();
-  await page.getByRole('button', { name: /Lena Beispiel/ }).tap();
-  await page.getByPlaceholder('Antwort an Lena Beispiel').fill('Ja, gern');
-  await page.getByRole('button', { name: 'Senden' }).tap();
-  await page.locator('.bubble-row.mine', { hasText: 'Ja, gern' }).waitFor();
-  assert.equal(replies[0].text, 'Ja, gern');
-  await shot('Nachrichten', '3d-nachrichten');
-  await toList();
-  await row('Stundenplan').tap();
-  await page.getByLabel('Link zum Google-Sheet').waitFor();
-  await shot('Stundenplan', '3e-stundenplan');
-  await toList();
-  await row('Gmail').tap();
-  await page.getByRole('button', { name: 'Gmail öffnen' }).tap();
-  assert.deepEqual(asked('openExternal').at(-1), { url: 'https://mail.google.com/mail/' });
-  await page.locator('.source-body .note').first().waitFor({ timeout: 15_000 });
-  await header('Gmail');
-  await shot('Gmail', '3f-gmail');
-  await toList();
-
-  // Dayloop: die Adresse eintragen, dann legt die App ihre WebView in die frei gehaltene Fläche
-  await row('Dayloop').tap();
-  await page.getByLabel('Adresse deiner Dayloop-App').fill('dayloop.example');
-  await shot('Dayloop-Adresse', '3g-dayloop-adresse');
-  await page.getByRole('button', { name: 'Speichern' }).tap();
-  await page.locator('.source-page').waitFor();
-  const placed = async (key) => {
-    const area = await page.locator('.source-page').evaluate((e) => e.getBoundingClientRect().toJSON());
-    await assertSoon(() => {
-      const b = asked('web.source.bounds').at(-1);
-      return b && b.key === key && b.visible && ['x', 'y', 'width', 'height'].every((k) => Math.abs(b[k] - area[k]) <= 1);
-    }, `die Fläche für ${key}`);
-    assert.ok(area.width >= 389 && area.height > 650, `${key}: Fläche ${area.width}×${area.height}`);
-  };
   const assertSoon = async (check, what) => {
     for (let i = 0; i < 50 && !check(); i++) await page.waitForTimeout(100);
     assert.ok(check(), what);
   };
-  await placed('p_dayloop');
-  assert.deepEqual(asked('web.source.open').at(-1), { key: 'p_dayloop', url: 'https://dayloop.example', eddie: false });
-  await page.evaluate(() => window.__eddie.event('web.source.state', { key: 'p_dayloop', url: 'https://dayloop.example/', title: 'Dayloop', error: '', loading: false, canBack: false }));
-  await header('Dayloop');
-  await shot('Dayloop', '3h-dayloop');
-  // lädt die Seite nicht, steht da, was los ist, und die WebView verschwindet
-  await page.evaluate(() => window.__eddie.event('web.source.state', { key: 'p_dayloop', url: 'https://dayloop.example/', title: '', error: 'net::ERR_INTERNET_DISCONNECTED', loading: false, canBack: false }));
-  await page.getByText('Die Seite ist nicht erreichbar').waitFor();
-  await assertSoon(() => asked('web.source.bounds').at(-1).visible === false, 'die WebView verschwindet bei einem Fehler');
-  await shot('Dayloop offline', '3i-dayloop-fehler');
-  await toList();
-  await assertSoon(() => asked('web.source.leave').at(-1)?.key === 'p_dayloop', 'die WebView geht beim Verlassen weg');
-
-  // eine Webseite als Quelle, und „Fragen“ führt in den nativen Chat
-  await phone.peer.request('settings.set', { patch: { watchers: [{ id: 'schulmail', name: 'Schulmail', type: 'browser', url: 'https://mail.schule.example', enabled: false, everyMinutes: 60, instruction: '' }] } });
-  await row('Schulmail').tap();
-  await placed('schulmail');
-  await header('Schulmail');
-  await shot('Schulmail', '3j-schulmail');
-  await page.getByRole('button', { name: 'Eddie dazu fragen' }).tap();
-  await assertSoon(() => asked('native.chat').at(-1)?.text === 'Zu meiner Quelle „Schulmail“: ', '„Fragen“ geht an den Chat der App');
-  await page.getByRole('button', { name: 'Ändern', exact: true }).tap();
-  await page.getByLabel('Adresse der Seite').waitFor();
-  await assertSoon(() => asked('web.source.bounds').at(-1).visible === false, 'beim Ändern ist die WebView weg');
-  await shot('Schulmail ändern', '3k-schulmail-aendern');
-  await page.getByRole('button', { name: 'Abbrechen' }).tap();
-  await placed('schulmail');
-  await toList();
-  console.log('· Quellen am Handy: eigene Ansichten, Dayloop, Webseite, Fragen, Ändern');
+  const row = (name) => page.locator('.service-row').filter({ has: page.locator('strong', { hasText: new RegExp(`^${name}$`) }) });
+  const openRow = (name) => row(name).locator('.service-main').tap();
+  const gear = (name) => page.getByRole('button', { name: `${name} einstellen` }).tap();
+  const pane = (label) => page.locator('.seg.panes button', { hasText: label }).tap();
+  /** alle Zeilen gleich breit und hoch, Zahnrad groß genug und in der Zeile */
+  const rows = async (label) => {
+    await page.waitForTimeout(600); // erst wenn das Einblenden durch ist
+    const list = await page.locator('.service-row').evaluateAll((all) => all.map((e) => ({ row: e.getBoundingClientRect().toJSON(), gear: e.querySelector(':scope > .ob-btn').getBoundingClientRect().toJSON() })));
+    assert.equal(new Set(list.map((x) => Math.round(x.row.width))).size, 1, `${label}: verschieden breit`);
+    assert.equal(new Set(list.map((x) => Math.round(x.row.height))).size, 1, `${label}: verschieden hoch`);
+    assert.ok(list.every((x) => x.gear.width >= 32 && x.gear.right <= x.row.right - 4 && x.row.right <= 390), `${label}: Zahnrad sitzt falsch`);
+  };
+  const opened = [];
+  server.keeper = { call: async (method, params) => { if (method !== 'browser.service') throw new Error('Tresor und Browser sind nicht eingerichtet'); opened.push(params.url); return true; }, close() {} };
+  const today = new Date().toLocaleDateString('sv');
+  server.config.update({
+    mcpServers: { website: { type: 'http', url: 'https://example.invalid/mcp', allow: [] } },
+    watchers: [
+      { id: 'whatsapp-web', name: 'WhatsApp Web', type: 'browser', url: 'https://web.whatsapp.com', enabled: false, everyMinutes: 60, instruction: '' },
+      { id: 'signal', name: 'Signal', type: 'signal', enabled: false, everyMinutes: 5, instruction: '' },
+      { id: 'schulmail', name: 'Schulmail', type: 'browser', url: 'https://mail.schule.example', enabled: false, everyMinutes: 60, instruction: '' },
+      { id: 'repo', name: 'Repo-Stand', type: 'command', command: 'git status', enabled: false, everyMinutes: 60, instruction: '' },
+    ],
+  });
+  server.extensions.call = async (_name, tool) => {
+    if (tool === 'dayloop_kalender') return { heute: today, deadlines: { [today]: [{ id: '1', titel: 'Physik-Protokoll abgeben', uhrzeit: '18:00' }] } };
+    if (tool === 'dayloop_aufgaben') return { aufgaben: [{ id: 'a', titel: 'Vokabeln lernen', deadline: `${today} 20:00`, prioritaet: 'hoch' }] };
+    if (tool === 'mail_liste') return [{ uid: 7, von: 'Sekretariat', betreff: 'Elternabend am Dienstag', datum: '27.12. 09:12', ungelesen: true }];
+    if (tool === 'mail_lesen') return { von: 'Sekretariat', betreff: 'Elternabend', text: 'Der Elternabend beginnt um 18 Uhr.' };
+    return {};
+  };
+  phone.peer.handle('phone.data', () => {
+    const at = new Date().setHours(16, 0, 0, 0);
+    return { events: [{ title: 'Zahnarzt', start: at + 86_400_000, end: at + 90_000_000, allDay: false, calendar: 'Google', place: 'Praxis am Markt' }] };
+  });
 
   await go('sources');
-  await shot('Quellen mit Seite', '4-quellen');
-  await page.getByRole('button', { name: 'Quelle hinzufügen' }).tap();
-  await page.getByText('Was soll ich im Blick behalten?').waitFor();
-  await page.screenshot({ path: join(out, '4a-quellen-chat.png') });
-  await page.getByRole('button', { name: 'Von Hand' }).tap();
-  await page.locator('.source-kind').filter({ has: page.locator('strong', { hasText: /^Kalender$/ }) }).tap();
-  await page.getByLabel('iCal-Adresse').fill('http://localhost:1/kalender.ics');
-  await page.screenshot({ path: join(out, '4b-quelle.png') });
-  await page.getByRole('button', { name: 'Hinzufügen', exact: true }).tap();
-  await page.locator('.source-row strong', { hasText: /^Kalender$/ }).nth(1).waitFor();
+  await row('Gmail').waitFor();
+  const names = await page.locator('.service-row strong').allTextContents();
+  assert.equal(new Set(names).size, names.length, `doppelte Dienste: ${names}`);
+  await rows('Übersicht');
+  await shot('Quellen', '3a-quellen');
+  await openRow('Gmail');
+  await assertSoon(() => asked('native.app').at(-1)?.app === 'gmail', 'Gmail öffnet die App');
+  await openRow('Kalender');
+  await assertSoon(() => asked('native.app').at(-1)?.app === 'calendar', 'Kalender öffnet die App');
+  await openRow('Signal');
+  await assertSoon(() => asked('native.app').at(-1)?.app === 'signal', 'Signal öffnet die App');
+
+  // eine Webseite: ihr Tab im Browser-Reiter
+  await openRow('WhatsApp Web');
+  await page.locator('.quellen-browser').waitFor();
+  assert.deepEqual(opened, ['https://web.whatsapp.com']);
+  await pane('Übersicht');
+
+  // das Zahnrad; Androids „Zurück“ schließt das Blatt
+  await gear('WhatsApp Web');
+  const sheet = page.getByRole('dialog');
+  await sheet.getByLabel('Was soll Eddie hier tun oder beachten?').fill('Sag mir, wenn die Familie schreibt.');
+  await sheet.getByRole('checkbox', { name: 'In der Zusammenfassung' }).tap();
+  assert.deepEqual(asked('native.detail').at(-1), { open: true });
+  await shot('Zahnrad', '3b-zahnrad');
+  await sheet.getByRole('button', { name: 'Speichern' }).tap();
+  await row('WhatsApp Web').getByText('nicht in der Zusammenfassung').waitFor();
+  assert.equal(server.config.value.watchers.length, 4);
+  await gear('Signal');
+  await page.evaluate(() => window.__eddie.event('native.back', null));
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  assert.deepEqual(asked('native.detail').at(-1), { open: false });
+  console.log('· Androids „Zurück“ schließt das Blatt');
+  await openRow('Stundenplan');
+  await page.getByLabel('Link zum Google-Sheet').waitFor();
+  await shot('Stundenplan ohne Link', '3c-stundenplan');
+  await page.getByRole('button', { name: 'Schließen' }).tap();
+
+  // „+“: bekannte Dienste als Kacheln
+  await page.getByRole('button', { name: 'Dienst hinzufügen' }).tap();
+  await page.locator('.source-kind').first().waitFor();
+  await page.waitForTimeout(500);
+  await shot('Dienst hinzufügen', '3d-hinzufuegen');
+  assert.ok(await page.locator('.source-kind.present', { hasText: 'WhatsApp' }).count(), 'vorhandene sind markiert');
+  await page.locator('.source-kind', { hasText: 'Telegram' }).tap();
+  await assertSoon(() => opened.at(-1) === 'https://web.telegram.org/', 'eine neue Seite wird gleich gezeigt');
+  await pane('Übersicht');
+  await row('Telegram').waitFor();
+
+  // Zusammenfassen: Karten auf „Heute“ mit Vorschlägen
+  await page.getByRole('button', { name: 'Alles zusammenfassen' }).tap();
+  await page.getByRole('button', { name: /Unter „Heute“ ansehen/ }).waitFor({ timeout: 30_000 });
+  await shot('Zusammengefasst', '3e-fertig');
+  await page.getByRole('button', { name: /Unter „Heute“ ansehen/ }).tap();
+  await page.locator('.summary-card').first().waitFor();
+  await assertSoon(() => asked('native.view').at(-1)?.view === 'today', 'die Leiste unten erfährt den Wechsel');
+  await shot('Heute mit Zusammenfassung', '1b-zusammenfassung');
+  const suggest = page.locator('.chip.suggest').first();
+  await suggest.tap();
+  await assertSoon(() => asked('native.chat').length > 0, 'der Vorschlag führt in den Chat');
+  await go('sources');
 
   const picture = (await page.screenshot({ type: 'jpeg', quality: 50 })).toString('base64');
   pc.peer.handle('pc.screen', () => ({ data: picture, same: false, hash: 'bild', width: 1920, height: 1080, cursor: { fx: 0.5, fy: 0.5 } }));
@@ -346,10 +328,11 @@ try {
   await shot('Erweiterungen', '7c-erweiterungen');
 
   // Programme und Verbindungen: Quellen → CLI & MCP
-  const pane = (label) => page.locator('.seg.panes button', { hasText: label }).tap();
   await go('sources');
   await pane('CLI & MCP');
   await page.locator('.source-row strong', { hasText: /^git$/ }).waitFor({ timeout: 30_000 });
+  await page.locator('.source-row.used', { hasText: 'benutzt von Repo-Stand' }).waitFor();
+  assert.equal(await page.locator('.source-row strong').first().textContent(), 'git', 'was schon läuft, steht oben');
   await shot('CLI und MCP', '7g-programme');
   await page.locator('.source-row').filter({ has: page.locator('strong', { hasText: /^git$/ }) }).tap();
   await page.getByRole('dialog', { name: 'Auftrag zu git' }).waitFor();
@@ -382,6 +365,16 @@ try {
   assert.equal(await page.locator('dialog.connector').count(), 0, 'Dialog ist zu');
   await page.locator('.row-item', { hasText: 'beispiel' }).scrollIntoViewIfNeeded();
   await shot('Connector in der Liste', '7f-connector-liste');
+  // eine Verbindung mit langer Adresse und Anmelde-Knopf: der Text behält Platz, die Knöpfe rutschen darunter
+  const servers = server.config.value.mcpServers;
+  server.config.update({ mcpServers: { ...servers, 'schul-portal': { type: 'http', url: 'https://schul-portal.example.invalid/mcp', auth: 'oauth', allow: [] } } });
+  await pane('Übersicht');
+  await pane('CLI & MCP');
+  const card = page.locator('.row-item.connection', { hasText: 'schul-portal' });
+  await card.scrollIntoViewIfNeeded();
+  await shot('Verbindung mit Anmeldung', '7i-verbindung');
+  const widths = await page.locator('.row-item.connection > .grow').evaluateAll((list) => list.map((e) => Math.round(e.getBoundingClientRect().width)));
+  assert.ok(widths.length >= 2 && widths.every((w) => w > 250), `Verbindung zerquetscht: ${widths}px`);
   await pane('Browser');
   await page.locator('.quellen-browser .browser').waitFor();
   await shot('Browser', '8-browser');

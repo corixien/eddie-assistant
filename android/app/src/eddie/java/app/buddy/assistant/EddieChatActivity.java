@@ -62,6 +62,9 @@ public final class EddieChatActivity extends Screen implements EddieLink.Listene
     private final ImageView[] tabIcons = new ImageView[TABS.length];
     private final TextView[] tabLabels = new TextView[TABS.length];
     private FrameLayout pages;
+    /** The latest summary's message, and under it what it proposes. */
+    private View summaryBubble;
+    private LinearLayout suggestions;
     private LinearLayout chatPage, bar;
     private View barLine;
     private EddieWeb web;
@@ -316,7 +319,6 @@ public final class EddieChatActivity extends Screen implements EddieLink.Listene
         chatPage.setVisibility(next.equals(CHAT) ? View.VISIBLE : View.GONE);
         if (web != null) {
             web.view().setVisibility(next.equals(CHAT) ? View.GONE : View.VISIBLE);
-            web.front(!next.equals(CHAT));
         }
         paintTabs(next);
         sync();
@@ -335,11 +337,6 @@ public final class EddieChatActivity extends Screen implements EddieLink.Listene
         choose(EddieViews.EDDIE);
         select(CHAT);
         if (words != null) composer.setText(words);
-    }
-
-    @Override
-    public FrameLayout pageArea() {
-        return pages;
     }
 
     @Override
@@ -408,9 +405,7 @@ public final class EddieChatActivity extends Screen implements EddieLink.Listene
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request == EddieSources.FILE_REQUEST) {
-            if (web != null) web.files(result, data);
-        } else if (way == EddieViews.CODE && code != null) code.onActivityResult(request, result, data);
+        if (way == EddieViews.CODE && code != null) code.onActivityResult(request, result, data);
         else composer.onActivityResult(request, result, data);
     }
 
@@ -554,6 +549,8 @@ public final class EddieChatActivity extends Screen implements EddieLink.Listene
             loadedFrom = server;
             shownIds.clear();
             messages.removeAllViews();
+            summaryBubble = null;
+            suggestions = null;
             streaming = new StringBuilder();
             streamingView = null;
             activityView = null;
@@ -582,8 +579,49 @@ public final class EddieChatActivity extends Screen implements EddieLink.Listene
         if (m == null || !shownIds.add(m.optInt("id"))) return;
         String role = m.optString("role"), text = m.optString("text");
         removeTail();
-        messages.addView(bubble(role, text), bubbleParams(role));
+        TextView bubble = bubble(role, text);
+        messages.addView(bubble, bubbleParams(role));
+        if ("summary".equals(m.optString("kind"))) {
+            summaryBubble = bubble;
+            suggest();
+        }
         addTail();
+    }
+
+    /** One tap sends the order to Eddie; before sending or deleting anything he still asks. */
+    private void suggest() {
+        EddieLink.get().call("summary.get", null, (result, error) -> {
+            if (suggestions != null) messages.removeView(suggestions);
+            suggestions = null;
+            if (!(result instanceof JSONObject) || summaryBubble == null || messages.indexOfChild(summaryBubble) < 0) return;
+            JSONObject summary = ((JSONObject) result).optJSONObject("summary");
+            JSONArray parts = summary == null ? null : summary.optJSONArray("parts");
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            for (int i = 0; parts != null && i < parts.length(); i++) {
+                JSONArray list = parts.optJSONObject(i).optJSONArray("suggestions");
+                for (int k = 0; list != null && k < list.length(); k++) {
+                    JSONObject s = list.optJSONObject(k);
+                    boolean done = s.optBoolean("done");
+                    Button b = Ui.button(this, (done ? "✓ " : "") + s.optString("label"), false);
+                    b.setAllCaps(false);
+                    b.setEnabled(!done);
+                    b.setAlpha(done ? 0.5f : 1f);
+                    b.setOnClickListener(v -> {
+                        b.setEnabled(false);
+                        try {
+                            EddieLink.get().call("summary.take", new JSONObject().put("id", s.optString("id")), (r, e) -> suggest());
+                        } catch (JSONException ignored) {
+                        }
+                    });
+                    box.addView(b, EddieViews.margins(this, Ui.wrap(), 0, 6, 0, 0));
+                }
+            }
+            if (box.getChildCount() == 0) return;
+            suggestions = box;
+            messages.addView(box, messages.indexOfChild(summaryBubble) + 1, EddieViews.margins(this, Ui.wrap(), 0, 0, 32, 0));
+            bottom();
+        });
     }
 
     private TextView bubble(String role, String text) {

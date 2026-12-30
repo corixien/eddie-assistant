@@ -22,6 +22,7 @@ import { Terminals } from './remote.ts';
 import { RemoteScreen } from './screen.ts';
 import { SignalBridge } from './signal.ts';
 import { SourceBook } from './sources.ts';
+import { Summarizer } from './summary.ts';
 import { Uploads } from './uploads.ts';
 import type { Found } from './watchers.ts';
 
@@ -72,8 +73,11 @@ export function createApp(options: AppOptions = {}) {
     status: () => jobs.watcherStatus(),
     changed: () => (hub.broadcast('changed', { what: 'settings' }), changed('today')),
   });
-  const services = new Services({ db, config, hub, extensions, connector: new Connector(runner, config), changed: (what) => hub.broadcast('changed', { what }) });
-  const deps = { config, db, brain, calls, hub, approvals, keeper, signal, notify, changed, runner, extensions, services };
+  const connector = new Connector(runner, config);
+  const services = new Services({ db, config, hub, extensions, connector });
+  // die Zusammenfassung entsteht nach dem Chat, seine Werkzeuge dürfen sie trotzdem anstoßen
+  const summarize = () => summary.run();
+  const deps = { config, db, brain, calls, hub, approvals, keeper, signal, notify, changed, runner, extensions, services, connector, summarize };
   const chat = new Chat({ ...deps, sources });
   const claudeApp = new ClaudeApp({
     home: config.paths.home,
@@ -89,7 +93,16 @@ Dieses Gespräch läuft in der Claude-App oder auf claude.ai. Deine Werkzeuge he
     launch: options.launch,
   });
   const uploads = new Uploads(config.paths.work);
-  const jobs = new Jobs({ ...deps, chat, watch: options.watch, uploads });
+  const jobs = new Jobs({ ...deps, chat, watch: options.watch, uploads, summary: () => summary });
+  const summary = new Summarizer({
+    ...deps,
+    chat,
+    collect: async (id) => {
+      await jobs.watch(id);
+      return jobs.watcherStatus().find((s) => s.id === id)?.error ?? null;
+    },
+    found: options.watch,
+  });
   const terminals = new Terminals();
   const screen = new RemoteScreen(() => config.value.screen.display);
   const started = Date.now();
@@ -134,6 +147,7 @@ Dieses Gespräch läuft in der Claude-App oder auf claude.ai. Deine Werkzeuge he
     calls,
     chat,
     jobs,
+    summary,
     keeper,
     signal,
     extensions,
@@ -163,6 +177,8 @@ Dieses Gespräch läuft in der Claude-App oder auf claude.ai. Deine Werkzeuge he
     dropDevice(_id: string): void {},
 
     async start(overrides: { port?: number; host?: string } = {}): Promise<number> {
+      // gesammelte Handy-Benachrichtigungen aus früheren Fassungen
+      db.set('services.messages', null);
       const port = await app.api.listen(overrides.port ?? config.value.port, overrides.host ?? config.value.host);
       app.port = listening = port;
       await checkKeeper();

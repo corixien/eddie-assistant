@@ -10,6 +10,7 @@ import { Logs, Settings } from './admin.tsx';
 import { LocalChat, useWho, WhoSwitch, type Who } from './local.tsx';
 import { QuickPane } from './quick.tsx';
 import { Sources, type Pane } from './sources.tsx';
+import { Suggestions, SummaryCards, useSummary } from './summary.tsx';
 import { RemoteView } from './screen.tsx';
 import { nextHour, WhenPicker } from './select.tsx';
 
@@ -69,6 +70,9 @@ export function App() {
   useEffect(() => {
     if (onPhone()) void app('native.view', { view });
   }, [view]);
+  const goChat = () => (onPhone() ? void app('native.chat') : setView('chat'));
+  // die Seite eines Dienstes: am PC, auf dem Eddie läuft, im eigenen Browser, sonst in Eddies Tabs auf dem Server
+  const openPage = (url: string) => (!onPhone() && state?.mode === 'local' ? app('web.service', { url }) : call('browser.service', { url }));
   if (!state) return null;
   if (state.mode === 'unset' || state.connection === 'rejected') return <Setup state={state} />;
 
@@ -94,10 +98,19 @@ export function App() {
         )}
         <main className={browsing && native ? 'content browsing' : 'content'} key={view}>
           {view === 'more' && <More open={setView} />}
-          {view === 'today' && <TodayView goChat={() => (onPhone() ? void app('native.chat') : setView('chat'))} />}
+          {view === 'today' && <TodayView goChat={goChat} />}
           {view === 'chat' && <ChatView />}
           {view === 'brain' && <Brain />}
-          {view === 'sources' && <Sources goChat={() => setView('chat')} pane={pane} onPane={setPane} browser={browsing && (native ? <WebBrowser /> : <BrowserView />)} />}
+          {view === 'sources' && (
+            <Sources
+              goChat={() => setView('chat')}
+              goToday={() => setView('today')}
+              pane={pane}
+              onPane={setPane}
+              openPage={openPage}
+              browser={browsing && (native ? <WebBrowser /> : <BrowserView />)}
+            />
+          )}
           {view === 'logs' && <Logs />}
           {view === 'remote' && <RemoteView />}
           {view === 'settings' && <Settings state={state} />}
@@ -192,13 +205,11 @@ function Setup({ state }: { state: AppState }) {
   );
 }
 
-const LEVEL = { call: 'Dringend', hint: 'Wichtig', list: '', none: '' };
-
 function TodayView({ goChat }: { goChat(): void }) {
   const today = useServer<Today>('today.get', undefined, ['today']);
   const status = useServer<Status>('status.get', undefined, ['today', 'devices', 'settings']);
   const approvals = useApprovals();
-  const [briefing, setBriefing] = useState(false);
+  const summary = useSummary();
   const [text, setText] = useState('');
   const [at, setAt] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -220,19 +231,9 @@ function TodayView({ goChat }: { goChat(): void }) {
     <div className="column">
       <header className="view-head">
         <h1>{hour < 11 ? 'Guten Morgen' : hour < 18 ? 'Hallo' : 'Guten Abend'}</h1>
-        <button
-          className="ob-btn"
-          data-size="sm"
-          disabled={briefing}
-          onClick={async () => {
-            setBriefing(true);
-            await call('briefing.now').catch((e) => setError(errorText(e)));
-            setBriefing(false);
-            goChat();
-          }}
-        >
+        <button className="ob-btn" data-size="sm" disabled={!!summary.data?.running} onClick={() => void call('summary.run').then(() => summary.reload(), (e) => setError(errorText(e)))}>
           <Icon name="today" />
-          {briefing ? 'Schreibe …' : 'Briefing'}
+          {summary.data?.running ? 'Liest …' : 'Zusammenfassen'}
         </button>
       </header>
       {s && (
@@ -258,27 +259,7 @@ function TodayView({ goChat }: { goChat(): void }) {
         </section>
       )}
 
-      <section>
-        <h2>Neuigkeiten</h2>
-        {d && !d.items.length ? (
-          <p className="ob-muted">Nichts Offenes. Schule, Mail oder Kalender richtest du unter Quellen ein.</p>
-        ) : (
-          <div className="list">
-            {d?.items.map((i) => (
-              <div key={i.id} className="row-item">
-                <span className={`level ${i.level}`} />
-                <div className="grow">
-                  <div>{i.summary || i.title}</div>
-                  <div className="ob-muted small">
-                    {[LEVEL[i.level], i.source, when(i.ts)].filter(Boolean).join(' · ')}
-                  </div>
-                </div>
-                <IconButton icon="today" label="Erledigt" onClick={() => void act('items.done', { id: i.id })} />
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+      <SummaryCards state={summary.data} goChat={goChat} />
 
       <section>
         <h2>Erinnerungen</h2>
@@ -350,6 +331,9 @@ function CallRow({ call: c, done }: { call: Today['calls'][number]; done(): void
 function ChatView() {
   const chat = useChat();
   const approvals = useApprovals();
+  const summary = useSummary();
+  // die Vorschläge stehen nur unter der neuesten Zusammenfassung, zu ihr gehören sie
+  const latest = chat.messages.findLast((m) => m.kind === 'summary');
   const [who, setWho] = useWho();
   useEvent('attach', () => setWho('eddie'));
   // „Fragen“ aus einer Quelle: der Anfang der Frage steht schon im Feld
@@ -372,7 +356,7 @@ function ChatView() {
         <LocalChat />
       ) : (
         <>
-          <Messages {...chat} empty={<Empty title="Was steht an?" examples={['Was ist heute wichtig?', 'Lerne mich kennen: stell mir Fragen', 'Was weißt du über mich?']} onExample={(t) => void chat.send(t)} />} />
+          <Messages {...chat} under={(m) => m === latest && <Suggestions list={summary.data?.summary?.parts.flatMap((p) => p.suggestions) ?? []} />} empty={<Empty title="Was steht an?" examples={['Was ist heute wichtig?', 'Lerne mich kennen: stell mir Fragen', 'Was weißt du über mich?']} onExample={(t) => void chat.send(t)} />} />
           <Approvals list={approvals} />
           {chat.error && <p className="note danger">{chat.error}</p>}
           <Composer onSend={chat.send} onStop={chat.stop} busy={chat.busy} initial={prefill} autoFocus attach claude />

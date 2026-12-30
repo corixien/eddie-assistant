@@ -65,7 +65,6 @@ public class NotificationWatcher extends NotificationListenerService {
         ScreenLayer screen = BuddyCore.get().screen();
         if (screen != null) screen.onCallNotification(sbn, true);
         EddieModes.notice(this, sbn, true);
-        EddieData.notice(this, sbn);
         try {
             String pkg = sbn.getPackageName();
             if (pkg == null || Ids.ours(pkg) || !Prefs.rulesOn(this) || !Rules.watches(this, pkg)) return;

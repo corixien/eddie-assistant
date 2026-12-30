@@ -58,12 +58,12 @@ function useInstalled() {
 }
 
 /** Die MCP-Verbindungen: verbunden, entdecken, selbst eintragen. */
-export function Connectors({ taskOf, onTask }: { taskOf(name: string): string; onTask(name: string): void }) {
+export function Connectors({ taskOf, usedBy, onTask }: { taskOf(name: string): string; usedBy(name: string): string[]; onTask(name: string): void }) {
   const { installed, busy, run, signIn, notes } = useInstalled();
   return (
     <>
       {notes}
-      <Connections servers={installed.data?.servers ?? []} busy={busy} run={run} signIn={signIn} taskOf={taskOf} onTask={onTask} />
+      <Connections servers={installed.data?.servers ?? []} busy={busy} run={run} signIn={signIn} taskOf={taskOf} usedBy={usedBy} onTask={onTask} />
       <Catalog
         kind="mcp"
         title="Entdecken"
@@ -188,7 +188,7 @@ const STATE: Record<McpInfo['state'], [string, string]> = {
 const WAY: Record<NonNullable<McpInfo['auth']>, string> = { oauth: 'OAuth', ondemand: 'bei Bedarf', key: 'API-Schlüssel', none: 'ohne Anmeldung' };
 const canSignIn = (s: McpInfo) => s.type === 'http' && s.auth !== 'key' && s.auth !== 'none';
 
-function Connections({ servers, busy, run, signIn, taskOf, onTask }: { servers: McpInfo[]; busy: string | null; run: Run; signIn(name: string): Promise<void>; taskOf(name: string): string; onTask(name: string): void }) {
+function Connections({ servers, busy, run, signIn, taskOf, usedBy, onTask }: { servers: McpInfo[]; busy: string | null; run: Run; signIn(name: string): Promise<void>; taskOf(name: string): string; usedBy(name: string): string[]; onTask(name: string): void }) {
   return (
     <section>
       <h2>Verbindungen (MCP)</h2>
@@ -197,26 +197,29 @@ function Connections({ servers, busy, run, signIn, taskOf, onTask }: { servers: 
         {servers.map((s) => {
           const [label, tone] = STATE[s.state];
           return (
-            <div key={s.name} className="row-item">
+            <div key={s.name} className="row-item connection">
               <span className="grow">
                 <strong>{s.name}</strong> <span className={`chip ${tone}`}>{busy === s.name ? 'prüft …' : s.state === 'ready' ? `${label} · ${s.tools} Werkzeuge` : label}</span>
                 <span className="ob-muted small block">{s.detail || s.target}</span>
                 {s.auth && <span className="ob-muted small block">{WAY[s.auth]}</span>}
                 {taskOf(s.name) && <span className="small block">Auftrag: {taskOf(s.name)}</span>}
+                {!!usedBy(s.name).length && <span className="small block used-by">In Benutzung von {usedBy(s.name).join(', ')}</span>}
               </span>
-              <IconButton icon="pen" label={`Auftrag zu ${s.name}`} onClick={() => onTask(s.name)} />
-              {canSignIn(s) && (s.state === 'login' || s.state === 'unknown') ? (
-                <button className="ob-btn" disabled={busy !== null} onClick={() => void run(s.name, () => signIn(s.name))}>
-                  Anmelden
-                </button>
-              ) : null}
-              {s.signedIn && (
-                <button className="ob-btn" data-variant="ghost" disabled={busy !== null} onClick={() => void run(s.name, () => call('mcp.logout', { name: s.name }))}>
-                  Abmelden
-                </button>
-              )}
-              <IconButton icon="refresh" label={`${s.name} prüfen`} disabled={busy !== null} onClick={() => void run(s.name, () => call('mcp.test', { name: s.name }))} />
-              <IconButton icon="trash" label={`${s.name} entfernen`} onClick={() => void run(s.name, async () => (await ask(`Verbindung „${s.name}“ entfernen?`, 'Entfernen')) && call('mcp.remove', { name: s.name }))} />
+              <span className="row-actions">
+                <IconButton icon="pen" label={`Auftrag zu ${s.name}`} onClick={() => onTask(s.name)} />
+                {canSignIn(s) && (s.state === 'login' || (s.state === 'unknown' && !s.signedIn)) ? (
+                  <button className="ob-btn" disabled={busy !== null} onClick={() => void run(s.name, () => signIn(s.name))}>
+                    Anmelden
+                  </button>
+                ) : null}
+                {s.signedIn && (
+                  <button className="ob-btn" data-variant="ghost" disabled={busy !== null} onClick={() => void run(s.name, () => call('mcp.logout', { name: s.name }))}>
+                    Abmelden
+                  </button>
+                )}
+                <IconButton icon="refresh" label={`${s.name} prüfen`} disabled={busy !== null} onClick={() => void run(s.name, () => call('mcp.test', { name: s.name }))} />
+                <IconButton icon="trash" label={`${s.name} entfernen`} onClick={() => void run(s.name, async () => (await ask(`Verbindung „${s.name}“ entfernen?`, 'Entfernen')) && call('mcp.remove', { name: s.name }))} />
+              </span>
             </div>
           );
         })}

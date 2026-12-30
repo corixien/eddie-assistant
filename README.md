@@ -44,6 +44,14 @@ Claude Code und Fragen sind nicht Eddie: Ihre Chats gehen nicht an seinen Server
 Am PC stehen alle drei als Reiter in der Leiste am Bildschirmrand und im Chat der großen App; claude.ai läuft dabei
 direkt in Eddie, ohne eigenes Fenster.
 
+## Quellen
+
+Unter **Quellen** steht jeder Dienst genau einmal: Messenger, Mail, Schulportale, Dayloop, Kalender, Stundenplan. Antippen
+öffnet seine Seite (ein Tab je Dienst, derselbe, den Eddie benutzt) oder die Original-App; das Zahnrad stellt ein, ob er
+in der Zusammenfassung steht und was Eddie dort tun soll. **Zusammenfassen** (auch einmal am Morgen) liest alles durch,
+markiert es als gelesen und schlägt vor, was zu tun ist. Geht eine Verbindung oder ein Programm, nimmt Eddie das statt
+der Webseite. Gefragt wirst du, bevor etwas rausgeht: Senden, Löschen, Abgeben, Kaufen.
+
 ## Der Browser
 
 Die PC-App bringt unter **Quellen → Browser** einen richtigen Browser mit (Chromium, über Electron): Tabs, Verlauf,

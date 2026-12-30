@@ -1,8 +1,8 @@
 /**
- * Was unter „Quellen“ als eigene Ansicht steht: Kalender, Nachrichten, Stundenplan und Gmail. Alles andere dort sind
- * echte Seiten. Nur Geräte des Menschen rufen das auf; Kalender und Messenger liefert das Handy.
+ * Daten für Kalender, Gmail und Stundenplan. Die Termine liefert das Handy, der Rest kommt über die Verbindungen des
+ * Claude-Kontos.
  */
-import { CHAT_APPS, type Agenda, type Appointment, type ChatApp, type Mail, type MailBody, type ServicesState, type Thread, type Timetable } from '../../../shared/services.ts';
+import type { Agenda, Appointment, Mail, MailBody, ServicesState, Timetable } from '../../../shared/services.ts';
 import type { Config } from '../config.ts';
 import type { Db } from '../db.ts';
 import type { Extensions } from '../extensions/index.ts';
@@ -15,7 +15,6 @@ export interface ServicesDeps {
   hub: Hub;
   extensions: Extensions;
   connector: Connector;
-  changed(what: 'messages'): void;
 }
 
 interface PhoneEvent {
@@ -27,9 +26,6 @@ interface PhoneEvent {
   calendar?: string;
 }
 
-const KEEP_THREADS = 100;
-const KEEP_MESSAGES = 30;
-const KEEP_MS = 14 * 86_400_000;
 const SHEET = /^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]{10,}(\/[\w\-./?=#&]*)?$/;
 
 const day = (date: Date) => date.toLocaleDateString('sv');
@@ -40,6 +36,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 export class Services {
   #deps: ServicesDeps;
   #gmail: { at: number; mails: Mail[] } | null = null;
+  #names = new Map<string, string>();
 
   constructor(deps: ServicesDeps) {
     this.#deps = deps;
@@ -131,7 +128,18 @@ export class Services {
     const answer = await this.#deps.connector.ask('gmail', 'Rufe search_threads mit query "in:inbox" und pageSize 20 auf. Antworte mit {"mails":[{"id":"Thread-ID","von":"Absender","betreff":"Betreff","datum":"JJJJ-MM-TT HH:MM","ungelesen":true}]}, neueste zuerst.');
     const mails = (Array.isArray(answer.mails) ? answer.mails : []).slice(0, 30).map((m: any) => ({ id: text(m.id, 100), from: text(m.von), subject: text(m.betreff), date: text(m.datum, 40), unread: !!m.ungelesen }));
     this.#gmail = { at: Date.now(), mails };
+    this.remember(mails.map((m) => ({ id: m.id, from: m.from, subject: m.subject })));
     return mails;
+  }
+
+  /** Absender und Betreff zu IDs, damit eine Rückfrage beim Löschen sagen kann, was verschwindet. */
+  remember(mails: { id: string; from: string; subject: string }[]): void {
+    for (const m of mails) this.#names.set(m.id, `${m.from}: ${m.subject}`);
+    while (this.#names.size > 300) this.#names.delete(this.#names.keys().next().value!);
+  }
+
+  knownMail(id: string): string | null {
+    return this.#names.get(id) ?? null;
   }
 
   async mailRead(id: string): Promise<MailBody> {
@@ -163,64 +171,9 @@ export class Services {
     return next;
   }
 
-  /* ---------- Nachrichten ---------- */
-
-  messages(now = Date.now()): Thread[] {
-    return this.#read<Thread[]>('services.messages', [])
-      .filter((t) => now - t.at < KEEP_MS)
-      .sort((a, b) => b.at - a.at);
-  }
-
-  /** Vom Handy: eine Messenger-Benachrichtigung mit dem, was sie zeigt. */
-  push(input: Record<string, any>, now = Date.now()): void {
-    const app = String(input.app) as ChatApp;
-    const who = text(input.who, 120).trim();
-    if (!Object.hasOwn(CHAT_APPS, app) || !who) throw new Error('Unbekannte Nachricht');
-    const incoming = (Array.isArray(input.messages) ? input.messages : [])
-      .slice(-KEEP_MESSAGES)
-      .map((m: any) => ({ from: text(m.from, 80), text: text(m.text, 2000), at: Number(m.at) > 0 ? Math.min(Number(m.at), now) : now, mine: m.mine === true }))
-      .filter((m: Thread['messages'][number]) => m.text);
-    if (!incoming.length) return;
-    const threads = this.messages(now);
-    const id = `${app}|${who}`;
-    const thread = threads.find((t) => t.id === id) ?? { id, app, who, at: 0, canReply: false, messages: [] };
-    let added = false;
-    for (const m of incoming) {
-      // dieselbe Benachrichtigung kommt oft mehrmals; die eigene Antwort meldet der Messenger mit neuer Zeit zurück
-      const known = thread.messages.some((x) => x.text === m.text && x.mine === m.mine && (m.mine ? Math.abs(x.at - m.at) < 120_000 : x.at === m.at && x.from === m.from));
-      if (!known) (thread.messages.push(m), (added = true));
-    }
-    const canReply = input.canReply === true;
-    if (!added && canReply === thread.canReply) return;
-    thread.canReply = canReply;
-    thread.messages = thread.messages.sort((a, b) => a.at - b.at).slice(-KEEP_MESSAGES);
-    thread.at = thread.messages.at(-1)!.at;
-    this.#store([thread, ...threads.filter((t) => t.id !== id)]);
-  }
-
-  /** Antwort aus der App: geht über das Antwortfeld der Benachrichtigung am Handy. */
-  async reply(id: string, body: string): Promise<void> {
-    const words = body.trim().slice(0, 4000);
-    if (!words) throw new Error('Leere Antwort');
-    const thread = this.messages().find((t) => t.id === id);
-    if (!thread) throw new Error('Dieses Gespräch gibt es nicht mehr.');
-    if (!this.#deps.hub.find('phone', 'data')) throw new Error('Das Handy ist gerade nicht verbunden.');
-    await this.#deps.hub.request('phone', 'data', 'phone.data', { what: 'reply', app: thread.app, who: thread.who, text: words }, 20_000);
-    const threads = this.messages();
-    const current = threads.find((t) => t.id === id);
-    if (!current) return;
-    current.messages = [...current.messages, { from: 'Du', text: words, at: Date.now(), mine: true }].slice(-KEEP_MESSAGES);
-    current.at = current.messages.at(-1)!.at;
-    this.#store([current, ...threads.filter((t) => t.id !== id)]);
-  }
-
-  forget(id: string): void {
-    this.#store(this.messages().filter((t) => t.id !== id));
-  }
-
   /* ---------- für Eddie selbst ---------- */
 
-  async digest(what: 'nachrichten' | 'kalender' | 'gmail' | 'stundenplan', id?: string): Promise<string> {
+  async digest(what: 'kalender' | 'gmail' | 'stundenplan', id?: string): Promise<string> {
     if (what === 'gmail') {
       if (id) {
         const m = await this.mailRead(id);
@@ -233,18 +186,12 @@ export class Services {
       let plan = await this.timetable(false);
       // ein Tag alt oder noch nie geholt: neu aus dem Sheet, sonst reicht der gemerkte Stand
       if (this.#deps.db.get('services.sheet') && (!plan || Date.now() - plan.at > 86_400_000)) plan = await this.timetable(true).catch((error) => plan ?? Promise.reject(error));
-      if (!plan) return 'Kein Stundenplan eingerichtet. Den Link zum Google-Sheet trägt der Mensch unter Quellen → Stundenplan ein.';
+      if (!plan) return 'Kein Stundenplan eingerichtet. Den Link zum Google-Sheet trägt der Mensch unter Quellen beim Zahnrad neben „Stundenplan“ ein.';
       return [`Stand: ${new Date(plan.at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}`, ...plan.rows.map((row) => row.join(' | '))].join('\n');
     }
-    if (what === 'kalender') {
-      const agenda = await this.calendar(14);
-      const rows = agenda.items.map((a) => `${a.day}${a.time ? ` ${a.time}${a.end ? `–${a.end}` : ''}` : ''}: ${a.title} [${a.source}${a.overdue ? ', überfällig' : ''}]`);
-      return [...agenda.notes, ...(rows.length ? rows : ['Keine Einträge in den nächsten zwei Wochen.'])].join('\n');
-    }
-    const rows = this.messages()
-      .slice(0, 30)
-      .flatMap((t) => [`## ${CHAT_APPS[t.app]}: ${t.who}`, ...t.messages.slice(-8).map((m) => `[${new Date(m.at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}] ${m.mine ? 'Du' : m.from || t.who}: ${m.text}`)]);
-    return rows.length ? rows.join('\n') : 'Keine Nachrichten.';
+    const agenda = await this.calendar(14);
+    const rows = agenda.items.map((a) => `${a.day}${a.time ? ` ${a.time}${a.end ? `–${a.end}` : ''}` : ''}: ${a.title} [${a.source}${a.overdue ? ', überfällig' : ''}]`);
+    return [...agenda.notes, ...(rows.length ? rows : ['Keine Einträge in den nächsten zwei Wochen.'])].join('\n');
   }
 
   /* ---------- intern ---------- */
@@ -257,10 +204,6 @@ export class Services {
     }
   }
 
-  #store(threads: Thread[]): void {
-    this.#deps.db.set('services.messages', JSON.stringify(threads.sort((a, b) => b.at - a.at).slice(0, KEEP_THREADS)));
-    this.#deps.changed('messages');
-  }
 }
 
 /** Ein Handy-Termin je Tag, den er berührt. */

@@ -61,6 +61,8 @@ export function keeperMethods(vault: Vault, browser: Browser): Record<string, (p
     'browser.nav': (p) => browser.nav(String(p.direction)),
     'browser.newTab': () => browser.newTab(),
     'browser.show': (p) => browser.show(Number(p.tab)),
+    'browser.service': (p) => browser.service(String(p.url)),
+    'browser.use': (p) => browser.use(String(p.url)),
     'browser.dismiss': (p) => browser.dismiss(Number(p.tab)),
     'browser.offer': (p) => {
       // beim ersten Mal wird der Tresor dabei angelegt oder entsperrt
@@ -74,7 +76,7 @@ export function keeperMethods(vault: Vault, browser: Browser): Record<string, (p
   };
   // Je Hand eine Reihe: was Claude tut und was die Wächter ansehen, hält die Bedienung durch den Menschen nicht auf.
   // Das Zuschauen wartet auf Änderungen und steht in keiner Reihe. Fehlermeldungen ohne Geheimnisse.
-  const agent = new Set(['open', 'snapshot', 'describe', 'click', 'type', 'press', 'select', 'scroll', 'back', 'tabs', 'tab', 'close_tab', 'fill', 'screenshot'].map((n) => `browser.${n}`));
+  const agent = new Set(['use', 'open', 'snapshot', 'describe', 'click', 'type', 'press', 'select', 'scroll', 'back', 'tabs', 'tab', 'close_tab', 'fill', 'screenshot'].map((n) => `browser.${n}`));
   const lanes: Record<string, Promise<unknown>> = {};
   const lane = (name: string) => (name === 'browser.view' ? null : name === 'browser.peek' ? 'watch' : agent.has(name) ? 'agent' : 'human');
   return Object.fromEntries(

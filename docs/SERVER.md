@@ -148,20 +148,29 @@ mit dem Claude-Konto anmelden, dem Ordner vertrauen, „Remote Control“ erlaub
 
 ## Quellen
 
-Alles, was Eddie im Blick hat, steht in beiden Apps unter **Quellen**. Antippen öffnet es, oben links geht es zurück.
+Unter **Quellen** steht in beiden Apps jeder Dienst einmal. Antippen öffnet ihn, das Zahnrad stellt ein, ob er in der
+Zusammenfassung steht und was Eddie dort tun soll. Nimmt Eddie eine Verbindung oder ein Programm, steht das unter dem
+Namen.
 
-- **Webseiten** (Schulmail, Lernplattform, Vertretungsplan …): **+** → **Von Hand** → **Webseite**, oder Eddie im Chat
-  darum bitten. Sie öffnen sich als echte Seite in der App. Mit „Eddie behält das im Blick“ sieht er regelmäßig nach;
-  ohne den Schalter ist die Seite nur zum Ansehen. Braucht eine Seite eine Anmeldung, melde dich einmal am PC in der
-  Quelle an: Eddie liest in diesen Tabs mit, das Passwort sieht er nicht.
-- **Dayloop**: unter **Quellen → Dayloop** die Adresse deiner Dayloop-App eintragen. Sie läuft dann ganz in Eddie.
-- **Website-MCP** (Dayloop-Fristen und Schulportale für Eddie): am PC unter **Quellen → Kalender** auf **Verbinden**
-  oder in den Einstellungen als MCP-Server eintragen. Das verbraucht kein Claude-Kontingent.
-- **Gmail** lässt sich in Eddie selbst nicht anmelden (Google sperrt das). Die App zeigt die Liste über Claude, „Gmail
-  öffnen“ führt in den normalen Browser.
+- **Neue Dienste:** **+** zeigt die bekannten als Kacheln, dazu „Eigene Webseite“. Oder du bittest Eddie im Chat darum.
+  E-Mail-Postfächer über IMAP und iCal-Kalender richtet Eddie so ein; das App-Passwort trägst du im Zahnrad ein.
+- **Webseiten** (Schulmail, Lernplattform, Vertretungsplan …) öffnen sich im Browser, ein Tab je Dienst. Braucht eine
+  Seite eine Anmeldung, melde dich dort einmal an: Eddie liest in diesem Tab mit, das Passwort sieht er nicht.
+- **Dayloop**: im Zahnrad die Adresse deiner Dayloop-App eintragen.
+- **Website-MCP** (Dayloop und Schulportale für Eddie): unter **Quellen → CLI & MCP** oder in den Einstellungen als
+  MCP-Server eintragen. Eddie nimmt ihn statt der Webseite. Das verbraucht kein Claude-Kontingent.
 - **Gmail und Stundenplan (Google Sheets)** laufen über die Verbindungen deines Claude-Kontos. Dafür muss Claude auf dem
-  Server mit diesen Rechten angemeldet sein (`claude`, dann `/login`). Jeder Abruf ist ein kurzer Claude-Lauf.
-- **Kalender vom Handy** und **Messenger** liefert die Handy-App, siehe [HANDY.md](HANDY.md).
+  Server mit diesen Rechten angemeldet sein (`claude`, dann `/login`). Den Link zum Sheet trägst du im Zahnrad ein.
+- **Kalender vom Handy** liefert die Handy-App, nur lesend. Neue Termine und Aufgaben legt Eddie in Dayloop an.
+
+### Zusammenfassen
+
+Eddie prüft die Dienste nicht laufend, das kostet nur Kontingent. **Alles zusammenfassen** (Quellen), **Zusammenfassen**
+(Heute) oder eine Bitte im Chat liest alle eingeschalteten Dienste; morgens beim ersten Entsperren passiert das von
+selbst, wenn du es nicht abschaltest. Der Bericht steht unter **Heute** und im Chat, mit Vorschlägen zum Antippen. Erst
+wenn er steht, wird das Gelesene als gelesen markiert. Messenger im Browser liest ein eigener Lauf, der nur diese eine
+Seite ansehen kann; der Lauf, der zusammenfasst, hat gar keine Werkzeuge. Nur Signal holt Eddie laufend ab (ohne
+Claude), weil signal-cli Nachrichten nicht aufhebt.
 
 ## Messenger verbinden
 
@@ -171,12 +180,11 @@ würdest:
 1. In der App **Quellen → Browser** öffnen und `web.whatsapp.com` (oder `web.telegram.org`, `discord.com/login`) als
    Adresse eingeben. Die Anmeldung gilt auch für Eddie. Der Tab bleibt offen.
 2. Den QR-Code mit der jeweiligen App am Handy scannen.
-3. Unter **Quellen** auf **+** → **Von Hand** → WhatsApp (Telegram, Discord) und hinzufügen. Oder Eddie im Chat bitten; er
-   richtet die Quelle ein und du bestätigst sie.
+3. Unter **Quellen** auf **+** → WhatsApp (Telegram, Discord). Dort öffnet sich genau dieser Tab, die Schritte 1 und 2
+   gehen also auch von hier aus.
 
-Der Wächter sieht sich die Seite dann an (ein schon offener Messenger-Tab wird mitgelesen, sonst öffnet er kurz einen
-eigenen) und meldet sich nur, wenn der Titel Ungelesenes anzeigt.
-Er öffnet keine Chats. Senden tut Eddie nur nach deinem Ja.
+Beim Zusammenfassen öffnet Eddie die ungelesenen Chats in diesem Tab; für die anderen sehen sie damit gelesen aus.
+Senden tut Eddie nur nach deinem Ja.
 
 Signal geht über signal-cli (nicht offiziell unterstützt, Signal kann das Konto sperren):
 
@@ -189,7 +197,7 @@ sudo -u eddie -H signal-cli link -n Eddie
 ```
 
 Den angezeigten Link als QR-Code darstellen (`qrencode -t ansiutf8 'sgnl://…'`) und in Signal unter „Gekoppelte Geräte“
-scannen. Danach unter **Quellen** die Karte Signal hinzufügen.
+scannen. Danach unter **Quellen** auf **+** → Signal.
 
 Läuft auf dem Rechner schon ein signal-cli-Dienst (`signal-cli daemon --http`, zum Beispiel der von OpenBot auf Port
 7583), liest Eddie dort mit und sendet darüber; das Programm, das den Dienst gestartet hat, verliert dabei nichts. Gesucht

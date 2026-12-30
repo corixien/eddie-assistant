@@ -142,6 +142,10 @@ export class Db {
   untriaged(limit = 40): Item[] {
     return this.#all('SELECT * FROM items WHERE triaged = 0 ORDER BY id LIMIT ?', limit).map(toItem);
   }
+  /** Was eine Quelle eingesammelt hat und noch in keiner Zusammenfassung stand. */
+  pendingItems(source: string, limit = 60): Item[] {
+    return this.#all('SELECT * FROM items WHERE source = ? AND triaged = 0 ORDER BY id DESC LIMIT ?', source, limit).reverse().map(toItem);
+  }
   openItems(limit = 50): Item[] {
     return this.#all(`SELECT * FROM items WHERE done = 0 AND triaged = 1 AND level != 'none' ORDER BY CASE level WHEN 'call' THEN 0 WHEN 'hint' THEN 1 ELSE 2 END, ts DESC LIMIT ?`, limit).map(toItem);
   }

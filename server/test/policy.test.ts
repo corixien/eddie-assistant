@@ -82,8 +82,10 @@ test('Webabruf: eigenes Netz und lange Anhängsel fragen', () => {
 test('fremde MCP-Werkzeuge: Lesen frei, Ändern fragt', () => {
   assert.equal(kind('mcp__website__moodle_fristen', {}), 'allow');
   assert.equal(kind('mcp__website__dayloop_kalender', {}), 'allow');
-  assert.equal(kind('mcp__website__dayloop_hinzufuegen', {}), 'ask');
-  assert.equal(kind('mcp__website__dayloop_punkt_abhaken', {}), 'ask');
+  // in den eigenen Portalen ordnet Eddie ohne Frage, Löschen fragt; fremde Verbindungen fragen bei jeder Änderung
+  assert.equal(kind('mcp__website__dayloop_hinzufuegen', {}), 'allow');
+  assert.equal(kind('mcp__website__dayloop_gewohnheit_loeschen', {}), 'ask');
+  assert.equal(kind('mcp__todo__add_task', {}), 'ask');
   assert.equal(kind('mcp__website__dayloop_erledigen', {}), 'allow', 'ausdrücklich erlaubt');
   assert.equal(kind('mcp__gmail__send_message', {}), 'ask');
   assert.equal(kind('mcp__eddie__brain_write', {}), 'allow');

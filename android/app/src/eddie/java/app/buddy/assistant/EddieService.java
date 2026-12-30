@@ -224,7 +224,6 @@ public final class EddieService extends Service implements EddieLink.Listener {
         getSystemService(NotificationManager.class).notify(ID_STATUS, status());
         if (state == EddieLink.ONLINE) {
             sendPhoneState();
-            EddieData.sync(getApplicationContext());
             EddieLink.get().call("today.get", null, (result, error) -> {
                 if (!(result instanceof JSONObject)) return;
                 org.json.JSONArray approvals = ((JSONObject) result).optJSONArray("approvals");

@@ -404,6 +404,41 @@ export class Browser {
     }
   }
 
+  /** Der Tab eines Dienstes: der offene auf demselben Rechnernamen, sonst ein neuer. So gibt es je Dienst nur einen. */
+  async #serviceTab(url: string): Promise<{ page: Page; fresh: boolean }> {
+    const target = webUrl(url);
+    const context = await this.#start();
+    const host = (u: string) => (URL.canParse(u) ? new URL(u).hostname.replace(/^www\./, '') : '');
+    const open = this.#pages(context).find((p) => !this.#mine.has(p) && host(p.url()) === host(target.href));
+    if (open) return { page: open, fresh: false };
+    const page = await this.#newPage(context);
+    await page.goto(target.href, { waitUntil: 'domcontentloaded' }).catch((error) => {
+      throw new Error(`Seite nicht erreichbar: ${this.redact(String(error.message).split('\n')[0]!)}`);
+    });
+    return { page, fresh: true };
+  }
+
+  /** Claude arbeitet im Tab des Dienstes weiter, demselben, den der Mensch sieht. */
+  async use(url: string): Promise<string> {
+    const { page, fresh } = await this.#serviceTab(url);
+    this.#page = page;
+    if (fresh) {
+      await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
+      await page.waitForTimeout(3000); // Messenger bauen ihre Liste erst nach dem Laden auf
+    }
+    return this.snapshot(page);
+  }
+
+  /** Der Mensch hat den Dienst angetippt: sein Tab kommt nach vorn. */
+  async service(url: string): Promise<boolean> {
+    const { page } = await this.#serviceTab(url);
+    this.#keepTyped();
+    this.#shown = page;
+    await page.bringToFront();
+    this.#touched();
+    return true;
+  }
+
   /** Wo ein Rahmen auf der Seite liegt. */
   #offset(page: Page, frame: Frame): Promise<{ x: number; y: number } | null> {
     if (frame === page.mainFrame()) return Promise.resolve({ x: 0, y: 0 });

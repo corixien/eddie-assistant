@@ -1,7 +1,9 @@
 package app.buddy.assistant;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.view.View;
@@ -37,9 +39,6 @@ final class EddieWeb implements EddieLink.Listener {
         /** The chat with Eddie, with these words already in its field (null: as it was). */
         void openChat(String words);
 
-        /** Where the pages under "Quellen" lie, over the app's page. */
-        android.widget.FrameLayout pageArea();
-
         /** Claude Code on this phone, under the chat tab. */
         void openCode();
 
@@ -54,8 +53,7 @@ final class EddieWeb implements EddieLink.Listener {
     private final Activity activity;
     private final Host host;
     private String view;
-    private EddieSources sources;
-    private boolean detail; // a source is open: "back" closes it first
+    private boolean detail; // a sheet is open: "back" closes it first
 
     EddieWeb(Activity activity, Host host, String start) {
         this.activity = activity;
@@ -96,27 +94,32 @@ final class EddieWeb implements EddieLink.Listener {
         return view;
     }
 
-    /** "Back" within the open source: first in its page, then to the list. */
+    /** "Back" closes an open sheet first. */
     boolean back() {
-        if (sources != null && sources.back()) return true;
         if (!detail) return false;
         emit("native.back", null);
         return true;
     }
 
-    /** The chat covers the page, or not any more. */
-    void front(boolean on) {
-        if (sources != null) sources.front(on);
-    }
-
-    /** What a page under "Quellen" asked to upload. */
-    void files(int result, Intent data) {
-        if (sources != null) sources.files(result, data);
-    }
-
-    private EddieSources sources() {
-        if (sources == null) sources = new EddieSources(activity, host.pageArea(), state -> emit("web.source.state", state));
-        return sources;
+    /** A service's own app ("Quellen"): Gmail, Signal, the calendar, the timetable's sheet. */
+    private boolean openApp(String kind, String url) {
+        PackageManager apps = activity.getPackageManager();
+        Intent intent = null;
+        if ("gmail".equals(kind)) intent = apps.getLaunchIntentForPackage("com.google.android.gm");
+        else if ("signal".equals(kind)) intent = apps.getLaunchIntentForPackage("org.thoughtcrime.securesms");
+        else if ("calendar".equals(kind)) intent = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR);
+        if (intent == null && url.startsWith("https://")) {
+            intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            String sheets = "com.google.android.apps.docs.editors.sheets";
+            if ("timetable".equals(kind) && apps.getLaunchIntentForPackage(sheets) != null) intent.setPackage(sheets);
+        }
+        if (intent == null) return false;
+        try {
+            activity.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return true;
+        } catch (ActivityNotFoundException e) {
+            return false;
+        }
     }
 
     void exitFullscreen() {
@@ -142,8 +145,6 @@ final class EddieWeb implements EddieLink.Listener {
     }
 
     void destroy() {
-        if (sources != null) sources.destroy();
-        sources = null;
         EddieLink.get().unlisten(this);
         if (web != null) web.destroy();
         web = null;
@@ -283,30 +284,11 @@ final class EddieWeb implements EddieLink.Listener {
             case "native.setup":
                 activity.startActivity(new Intent(activity, EddiePairActivity.class));
                 break;
-            case "web.source.open":
-                if (params == null || !sources().open(params.optString("key"), params.optString("url"))) {
-                    reply(id, false, "Diese Seite kann ich nicht öffnen.");
+            case "native.app":
+                if (params == null || !openApp(params.optString("app"), params.optString("url"))) {
+                    reply(id, false, "Diese App ist am Handy nicht installiert.");
                     return;
                 }
-                break;
-            case "web.source.bounds":
-                if (params != null) sources().bounds(params.optString("key"), params.optDouble("x", 0), params.optDouble("y", 0),
-                        params.optDouble("width", 0), params.optDouble("height", 0), params.optBoolean("visible"));
-                break;
-            case "web.source.leave":
-                if (params != null) sources().leave(params.optString("key"));
-                break;
-            case "web.source.reload":
-                if (params != null) sources().reload(params.optString("key"));
-                break;
-            case "web.source.home":
-                if (params != null) sources().home(params.optString("key"));
-                break;
-            case "web.source.back":
-                sources().back();
-                break;
-            case "web.source.close":
-                if (params != null) sources().close(params.optString("key"));
                 break;
             case "native.detail":
                 detail = params != null && params.optBoolean("open");

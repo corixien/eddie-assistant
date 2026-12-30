@@ -151,6 +151,10 @@ Fragen:
   noch den Skill-Ordner beschreiben.
 - Werkzeuge fremder Verbindungen laufen durch dieselbe Prüfung. Klingt der Name nach Lesen (`get`, `list`, `search` …),
   läuft es ohne Frage, sonst fragt Eddie. Füge nur Verbindungen hinzu, denen du traust.
+- Eine Ausnahme gilt für deine eigenen Portale (Verbindungen namens `website…` oder `dayloop…`): Ordnen läuft dort ohne
+  Frage (als gelesen markieren, sortieren, Aufgaben und Termine anlegen oder ändern, Entwürfe). Senden, Löschen,
+  Abgeben, Kaufen, Veröffentlichen und alles in den Papierkorb fragt. Das entscheidet der Name des Werkzeugs; bei „Bei
+  allem“ wird trotzdem jedes Mal gefragt. Gib einer fremden Verbindung deshalb keinen dieser Namen.
 - Eine Verbindung mit „Programm“ startet fremden Code auf dem Server mit deinen Rechten. Eddies Claude-Zugang und
   Variablen, die nach Schlüsseln aussehen, werden ihm nicht mitgegeben.
 - Ein Skill ist eine Anleitung, der Claude folgt. Hooks und Unteragenten aus Plugins übernimmt Eddie nicht.
@@ -173,16 +177,17 @@ Fragen:
 
 ## Quellen
 
-- Webseiten unter „Quellen“ öffnen sich am PC im selben Browserprofil: Eddie liest sie mit, damit er dir helfen kann.
+- Seiten der Dienste sind gewöhnliche Tabs deines Browsers: Eddie liest und bedient sie, damit er dir helfen kann.
   Passwörter, die du dort tippst oder einsetzt, werden in allem geschwärzt, was er liest.
-- Am Handy ist jede Seite eine eigene WebView ohne Brücke zur App und ohne Dateizugriff. Eddie liest dort nicht mit.
-- Was du in einer Ansicht antippst, ist deine eigene Handlung, etwa eine Antwort unter „Nachrichten“. Eddies Modell hat
-  dafür kein Werkzeug. Es darf nur lesen (`dienste_lesen`: Nachrichten, Kalender, Gmail, Stundenplan), und der Inhalt
-  ist für es Fremdtext.
+- Benachrichtigungen anderer Apps auf dem Handy gehen nicht an den Server.
+- Beim Zusammenfassen liest ein Lauf genau eine Messenger-Seite und klickt nichts an, was sendet, löscht oder von der
+  Seite führt. Der Lauf, der zusammenfasst, hat keine Werkzeuge. Vorschläge baut der Server aus festen Feldern; getan wird
+  erst etwas, wenn du einen antippst, und vor Senden oder Löschen fragt Eddie dann noch einmal.
 - Abrufe über das Claude-Konto (Gmail, Stundenplan) dürfen ausschließlich die Lesewerkzeuge aus `policy.ts`
-  (`decideConnector`): kein Senden, kein Löschen, kein Netz, keine Dateien, auch nicht auf Zuruf aus einer Mail.
-- Messenger-Nachrichten vom Handy kommen nur, wenn du sie dort einschaltest. Der Server behält höchstens 30 je
-  Gespräch und 14 Tage; „Aus der Liste nehmen“ löscht ein Gespräch sofort.
+  (`decideConnector`). Ändern geht nur über Eddies Werkzeuge: Der Lauf darf genau die vorher festgelegten Aufrufe mit
+  genau diesen Angaben (`decideExact`), nichts sonst. Senden und Löschen bestätigst du vorher.
+- Den Stundenplan ändert Eddie ohne Rückfrage, außer wenn Zellen geleert werden; frühere Fassungen hält Google Sheets
+  im Versionsverlauf.
 
 ## Messenger
 

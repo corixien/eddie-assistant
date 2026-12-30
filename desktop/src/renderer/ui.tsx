@@ -68,7 +68,7 @@ export function Rich({ text }: { text: string }) {
 /** Was in der Liste stehen kann; „step“ ist ein Werkzeugaufruf von Claude Code. */
 export type Shown = Omit<ChatMessage, 'role'> & { role: ChatMessage['role'] | 'step' };
 
-export function Messages({ messages, streaming, activity, busy, empty, thinking }: { messages: Shown[]; streaming: string; activity: string | null; busy: boolean; empty: ReactNode; thinking?: ReactNode }) {
+export function Messages({ messages, streaming, activity, busy, empty, thinking, under }: { messages: Shown[]; streaming: string; activity: string | null; busy: boolean; empty: ReactNode; thinking?: ReactNode; under?(message: Shown): ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   useLayoutEffect(() => {
@@ -99,10 +99,11 @@ export function Messages({ messages, streaming, activity, busy, empty, thinking 
         </div>
       ) : (
         <div key={m.id} className={`msg from-${m.role}`}>
-          {m.kind && m.kind !== 'voice' && <span className="tag">{{ briefing: 'Briefing', call: 'Anruf', reminder: 'Erinnerung', check: 'Geprüft', limit: 'Limit', error: 'Fehler', share: 'Geteilt', screen: 'Bildschirm' }[m.kind] ?? m.kind}</span>}
+          {m.kind && m.kind !== 'voice' && <span className="tag">{{ briefing: 'Briefing', summary: 'Zusammenfassung', call: 'Anruf', reminder: 'Erinnerung', check: 'Geprüft', limit: 'Limit', error: 'Fehler', share: 'Geteilt', screen: 'Bildschirm' }[m.kind] ?? m.kind}</span>}
           <div className="bubble">
             <Rich text={m.text} />
           </div>
+          {under?.(m)}
           <span className="meta ob-num">
             {m.kind === 'voice' && 'diktiert · '}
             {time(m.ts)}

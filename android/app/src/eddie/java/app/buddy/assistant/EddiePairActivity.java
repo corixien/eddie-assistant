@@ -296,18 +296,6 @@ public final class EddiePairActivity extends Activity {
         step("Kalender anzeigen (Google und Samsung)",
                 checkSelfPermission(android.Manifest.permission.READ_CALENDAR) == android.content.pm.PackageManager.PERMISSION_GRANTED,
                 () -> requestPermissions(new String[]{android.Manifest.permission.READ_CALENDAR}, 4));
-        boolean on = EddiePrefs.flag(this, "messages", false);
-        if (on) step("Benachrichtigungen mitlesen", NotificationWatcher.enabled(this),
-                () -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
-        LinearLayout group = Ui.group(this);
-        Ui.addToGroup(this, group, Ui.switchRow(this, "Messenger in Eddie zeigen",
-                "WhatsApp, Signal, Telegram, Discord und Teams: was in ihren Benachrichtigungen steht, geht an deinen Server",
-                on, checked -> {
-                    EddiePrefs.setFlag(this, "messages", checked);
-                    EddieData.sync(getApplicationContext());
-                    permissions.post(this::permissions);
-                }));
-        permissions.addView(group, Ui.full());
     }
 
     private void section(String name, int top) {

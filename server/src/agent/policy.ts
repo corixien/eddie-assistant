@@ -220,12 +220,22 @@ function decideWrite(input: Record<string, unknown>, ctx: PolicyContext): Decisi
 const READING_NAME = /(^|_)(get|list|read|search|find|fetch|show|status|lesen|liste|suche|fristen|kurse|inhalt|seite|dateien|aufgaben|kalender|erledigt|gewohnheiten|fokus|info|uebersicht|lektionen|vokabeln|auftraege|mitteilungen|benachrichtigungen)($|_)/i;
 const CHANGING_NAME = /(add|create|delete|remove|send|reply|forward|update|write|move|trash|loeschen|hinzufuegen|aendern|erledigen|abhaken|anlegen|loggen|eintragen|papierkorb|uebertragen|setzen)/i;
 
+/** Die eigenen Portale und Dayloop (Website-MCP): dort darf Eddie ordnen, ohne zu fragen. */
+const OWN_PORTALS = /^(website|dayloop)/i;
+/** Was nach außen geht, verschwindet oder Geld kostet: hier wird immer gefragt. */
+const CONSEQUENCE_NAME = /(send|reply|forward|antworten|weiterleiten|delete|remove|loeschen|entfernen|trash|papierkorb|pay|buy|kaufen|bezahlen|bestellen|checkout|abgabe|abgeben|submit|publish|post|beitrag|share|teilen|abschliessen|(^|_)(api|web|run|exec)($|_))/i;
+/** Ordnen, ohne dass etwas weggeht. */
+const ORGANIZING_NAME = /(^|_)(markieren|gelesen|label|unlabel|add|create|anlegen|hinzufuegen|eintragen|update|aendern|setzen|erledigen|erledigt|abhaken|loggen|verschieben|draft|entwurf|archivieren|uebertragen)($|_)/i;
+const AWAY = /papierkorb|trash|junk|spam|deleted|gel(ö|oe)scht/i;
+
 function decideExternal(tool: string, input: Record<string, unknown>, ctx: PolicyContext): Decision {
   const [, server = '', ...rest] = tool.split('__');
   const name = rest.join('__');
   if (ctx.mcpAllow[server]?.includes(name)) return { kind: 'allow' };
   if (ctx.allowRules.includes(`mcp:${server}:${name}`)) return { kind: 'allow' };
   if (READING_NAME.test(name) && !CHANGING_NAME.test(name)) return { kind: 'allow' };
+  // Verschieben in den Papierkorb ist Löschen
+  if (OWN_PORTALS.test(server) && ORGANIZING_NAME.test(name) && !CONSEQUENCE_NAME.test(name) && !AWAY.test(JSON.stringify(input))) return { kind: 'allow' };
   return { kind: 'ask', title: `${server}: ${name} ausführen?`, detail: JSON.stringify(input, null, 2).slice(0, 1500), remember: `mcp:${server}:${name}` };
 }
 
@@ -244,6 +254,22 @@ export type ReadingConnector = keyof typeof CONNECTOR_READS;
 export function decideConnector(connector: ReadingConnector, tool: string): Decision {
   if (tool === 'ToolSearch' || CONNECTOR_READS[connector].test(tool)) return { kind: 'allow' };
   return { kind: 'deny', reason: 'Hier wird nur gelesen.' };
+}
+
+/**
+ * Ändern über eine Verbindung des Claude-Kontos: nur die vorher festgelegten Aufrufe, jeder einmal, mit genau den
+ * Angaben. Gefragt wurde, bevor der Lauf begann.
+ */
+export function decideExact(open: string[], tool: string, input: string): Decision {
+  const at = open.indexOf(`${tool} ${input}`);
+  if (at < 0) return { kind: 'deny', reason: 'Nur die genannten Aufrufe, mit genau den genannten Angaben.' };
+  open.splice(at, 1);
+  return { kind: 'allow' };
+}
+
+/** Der Lese-Lauf beim Zusammenfassen: nur die Seite des Dienstes ansehen, sonst nichts. */
+export function decideReading(tool: string): Decision {
+  return tool === 'mcp__eddie__seite' ? { kind: 'allow' } : { kind: 'deny', reason: 'Beim Lesen gibt es nur die Seite.' };
 }
 
 /** Ohne Folgen und ohne Einblick in etwas vom Menschen: auch bei „Bei allem“ ohne Rückfrage */

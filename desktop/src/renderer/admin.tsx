@@ -262,8 +262,8 @@ export function Settings({ state }: { state: AppState }) {
           </section>
           <section className="ob-card form">
             <h3>Tagesablauf</h3>
-            <Toggle label="Morgenbriefing beim ersten Entsperren" checked={draft.briefing.enabled} onChange={(v) => set('briefing.enabled', v)} />
-            {row('Frühestens um', <TimeSelect label="Briefing frühestens" value={draft.briefing.notBefore} onChange={(v) => set('briefing.notBefore', v)} />)}
+            <Toggle label="Morgens beim ersten Entsperren zusammenfassen" checked={draft.briefing.enabled} onChange={(v) => set('briefing.enabled', v)} />
+            {row('Frühestens um', <TimeSelect label="Zusammenfassung frühestens" value={draft.briefing.notBefore} onChange={(v) => set('briefing.notBefore', v)} />)}
             {row('Aufräumen in der Nacht', <TimeSelect label="Aufräumen in der Nacht" value={draft.nightRun} onChange={(v) => set('nightRun', v)} />, 'Gedächtnis ordnen und Sicherung.')}
           </section>
           <section className="ob-card form">

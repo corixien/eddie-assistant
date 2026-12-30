@@ -41,35 +41,15 @@ test('Quellen: Dayloop-Adresse als Einstellung, die Seiten kennt Eddie ohne ihre
   assert.doesNotMatch(prompt, /geheim/);
 });
 
-test('Nachrichten: nur das Handy liefert sie, Doppeltes zählt einmal, Antworten gehen ans Handy', async () => {
+test('Kalender: die Termine liefert das Handy, Messenger-Benachrichtigungen nimmt der Server nicht mehr an', async () => {
   const { app, port } = await startApp({ runner: new FakeRunner() });
   const pc = await pair(app, port, 'pc');
-  const note = { app: 'signal', who: 'Lena', canReply: true, messages: [{ from: 'Lena', text: 'Kommst du?', at: Date.now() - 1000, mine: false }] };
-  await assert.rejects(pc.peer.request('messages.push', note), /Handy/);
-  await assert.rejects(pc.peer.request('services.reply', { id: 'signal|Lena', text: 'Ja' }), /gibt es nicht/);
-
   const phone = await pair(app, port, 'phone', ['data']);
-  const asked: any[] = [];
-  phone.peer.handle('phone.data', (p) => (asked.push(p), p.what === 'calendar' ? { events: [{ title: 'Zahnarzt', start: Date.now() + 3_600_000, end: Date.now() + 7_200_000, allDay: false, calendar: 'Google' }] } : { ok: true }));
-  await phone.peer.request('messages.push', note);
-  await phone.peer.request('messages.push', note);
-  await assert.rejects(phone.peer.request('messages.push', { ...note, app: 'unbekannt' }), /Unbekannt/);
-  let threads = await pc.peer.request('services.messages');
-  assert.equal(threads.length, 1);
-  assert.equal(threads[0].messages.length, 1);
-
-  await pc.peer.request('services.reply', { id: threads[0].id, text: 'Ja, um 5' });
-  assert.deepEqual(asked.at(-1), { what: 'reply', app: 'signal', who: 'Lena', text: 'Ja, um 5' });
-  // die eigene Antwort kommt mit der nächsten Benachrichtigung zurück
-  await phone.peer.request('messages.push', { ...note, messages: [...note.messages, { from: '', text: 'Ja, um 5', at: Date.now(), mine: true }] });
-  threads = await pc.peer.request('services.messages');
-  assert.deepEqual(threads[0].messages.map((m: any) => m.text), ['Kommst du?', 'Ja, um 5']);
-
+  phone.peer.handle('phone.data', () => ({ events: [{ title: 'Zahnarzt', start: Date.now() + 3_600_000, end: Date.now() + 7_200_000, allDay: false, calendar: 'Google' }] }));
   const agenda = await pc.peer.request('services.calendar', { days: 3 });
   assert.ok(agenda.items.some((a: any) => a.title === 'Zahnarzt'));
-  assert.match(await app.services.digest('nachrichten'), /Signal: Lena/);
-  await pc.peer.request('services.forget', { id: threads[0].id });
-  assert.deepEqual(await pc.peer.request('services.messages'), []);
+  await assert.rejects(phone.peer.request('messages.push', {}), /Unbekannte Methode/);
+  await assert.rejects(pc.peer.request('services.messages'), /Unbekannte Methode/);
 });
 
 test('Gmail läuft nur mit den Lesewerkzeugen des Claude-Kontos', async () => {

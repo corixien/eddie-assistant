@@ -751,11 +751,18 @@ const actions: Record<string, Action> = {
   openOutside: (p) => {
     const url = String(p.url);
     if (!/^https:\/\//i.test(url)) return undefined;
+    if (TESTING) return void opened.push(url);
     const chrome = [process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)'], process.env.LOCALAPPDATA]
       .map((root) => (root ? join(root, 'Google', 'Chrome', 'Application', 'chrome.exe') : ''))
       .find((path) => path && existsSync(path));
     if (!chrome) return shell.openExternal(url);
     spawn(chrome, [url], { detached: true, stdio: 'ignore' }).unref();
+  },
+  // Signal Desktop, wenn es da ist; sonst öffnet die Oberfläche das Zahnrad-Blatt
+  openSignal: () => {
+    if (TESTING) return void opened.push('sgnl://');
+    if (!app.getApplicationNameForProtocol('sgnl://')) throw new Error('Signal ist auf diesem PC nicht installiert.');
+    return shell.openExternal('sgnl://');
   },
   signIn: async (p) => {
     const url = String(p.url);
@@ -766,7 +773,7 @@ const actions: Record<string, Action> = {
   quit: () => app.quit(),
 };
 
-const SLOW: Record<string, number> = { 'briefing.now': 180_000, 'watchers.run': 180_000, 'backup.now': 300_000, 'browser.open': 90_000, 'vault.init': 60_000, 'ext.catalog': 90_000, 'mcp.add': 180_000, 'mcp.probe': 90_000, 'mcp.test': 180_000, 'mcp.login': 90_000, 'skills.add': 180_000, 'plugins.preview': 180_000, 'plugins.add': 300_000, 'services.mail': 180_000, 'services.mail.read': 180_000, 'services.timetable': 180_000, 'services.calendar': 150_000 };
+const SLOW: Record<string, number> = { 'watchers.run': 180_000, 'backup.now': 300_000, 'browser.open': 90_000, 'vault.init': 60_000, 'ext.catalog': 90_000, 'mcp.add': 180_000, 'mcp.probe': 90_000, 'mcp.test': 180_000, 'mcp.login': 90_000, 'skills.add': 180_000, 'plugins.preview': 180_000, 'plugins.add': 300_000, 'services.mail': 180_000, 'services.mail.read': 180_000, 'services.timetable': 180_000, 'services.calendar': 150_000 };
 
 const ours = (event: IpcMainInvokeEvent) => !!event.senderFrame?.url.startsWith(page);
 

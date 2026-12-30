@@ -180,14 +180,11 @@ const sourcePage = (part) =>
   }, part);
 const inSource = (part, code) =>
   app.evaluate(({ webContents }, a) => webContents.getAllWebContents().find((w) => w.getURL().includes(a.part)).executeJavaScript(a.code, true), { part, code });
-/** Liegt die Seite genau in ihrer Fläche und ist sie zu sehen? */
-const placed = (page, part) =>
+/** Ist die Seite eines Dienstes im Browser-Reiter zu sehen? */
+const shownTab = (part) =>
   until(`die Seite ${part}`, async () => {
     const found = await sourcePage(part);
-    if (!found?.shown) return null;
-    const area = await page.locator('.source-page').evaluate((e) => e.getBoundingClientRect().toJSON());
-    const off = ['x', 'y', 'width', 'height'].filter((key) => Math.abs(found.bounds[key] - area[key]) > 1);
-    return !off.length && area.width > 300 && area.height > 300 ? found : null;
+    return found?.shown && found.bounds.width > 300 && found.bounds.height > 300 ? found : null;
   });
 const until = async (what, check, ms = 15_000) => {
   const end = Date.now() + ms;
@@ -325,38 +322,46 @@ try {
   step('„Fragen“ im Chat der großen App: Seite im Fenster, „In Claude fragen“, neue Frage, Links, klein, offline und zurück');
 
   await nav('Quellen');
-  const row = (name) => main.locator('.source-row').filter({ has: main.locator('strong', { hasText: new RegExp(`^${name}$`) }) });
-  const toList = () => main.getByRole('button', { name: 'Zurück zu den Quellen' }).click();
-  await row('Dayloop').waitFor();
+  const row = (name) => main.locator('.service-row').filter({ has: main.locator('strong', { hasText: new RegExp(`^${name}$`) }) });
+  const openRow = (name) => row(name).locator('.service-main').click();
+  const gear = (name) => main.getByRole('button', { name: `${name} einstellen` }).click();
+  const tab = (title) => main.locator('.web-tabs .tab', { hasText: title });
+  const panel = main.getByRole('dialog');
+  const closeSheet = () => main.getByRole('button', { name: 'Schließen' }).last().click();
+  await row('Gmail').waitFor();
+  assert.equal(await row('Nachrichten').count(), 0, 'keine eigene Nachrichten-Ansicht mehr');
+  const names = await main.locator('.service-row strong').allTextContents();
+  assert.equal(new Set(names).size, names.length, `doppelte Dienste: ${names}`);
   await main.screenshot({ path: join(out, '02c-quellen.png') });
-  await row('Kalender').click();
-  await main.getByText('Website-MCP verbinden').waitFor();
-  await main.screenshot({ path: join(out, '02d-kalender.png') });
-  await toList();
-  await row('Nachrichten').click();
-  await main.getByText('Noch keine Nachrichten').waitFor();
-  await main.keyboard.press('Escape');
-  await row('Stundenplan').click();
-  await main.getByLabel('Link zum Google-Sheet').waitFor();
-  await toList();
-  step('Quellen: eigene Ansichten öffnen, ohne Verbindung steht da, was fehlt, links oben zurück');
+  await openRow('Gmail');
+  await until('Gmail draußen', async () => (await outside_()).includes('https://mail.google.com/mail/'));
+  await openRow('Kalender');
+  await until('Kalender draußen', async () => (await outside_()).includes('https://calendar.google.com/'));
+  await openRow('Stundenplan');
+  await panel.getByLabel('Link zum Google-Sheet').waitFor();
+  await main.screenshot({ path: join(out, '02d-zahnrad.png') });
+  await closeSheet();
+  step('Quellen: eine Liste; Gmail und Kalender öffnen draußen, was fehlt, steht im Zahnrad-Blatt');
 
-  // Dayloop: erst die Adresse, dann die App selbst, als echte Seite in deinem Profil
-  await row('Dayloop').click();
-  await main.getByLabel('Adresse deiner Dayloop-App').fill(`${pagesUrl}/dayloop`);
+  // Dayloop: erst die Adresse, dann sein Tab im Browser
+  await openRow('Dayloop');
+  await panel.getByLabel('Adresse deiner Dayloop-App').fill(`${pagesUrl}/dayloop`);
   await main.screenshot({ path: join(out, '02e-dayloop-adresse.png') });
-  await main.getByRole('button', { name: 'Speichern' }).click();
-  const dayloop = await placed(main, '/dayloop');
-  assert.equal(dayloop.profile, 'eddie', 'es gibt nur ein Browserprofil');
+  await panel.getByRole('button', { name: 'Speichern' }).click();
+  await panel.waitFor({ state: 'detached' });
+  await openRow('Dayloop');
+  await tab('Dayloop (Test)').waitFor();
+  assert.equal((await shownTab('/dayloop')).profile, 'eddie', 'es gibt nur ein Browserprofil');
   await compose('app', '02f-dayloop.png');
-  // ein Dialog oder eine andere Ansicht deckt die Seite nicht zu
-  await toList();
+  await pane('Übersicht');
   await until('Dayloop weg', async () => !(await sourcePage('/dayloop')).shown);
-  await row('Dayloop').click();
-  await placed(main, '/dayloop');
+  await openRow('Dayloop');
+  await shownTab('/dayloop');
+  assert.equal(await tab('Dayloop (Test)').count(), 1, 'noch einmal antippen: derselbe Tab');
+  await tab('Dayloop (Test)').getByRole('button', { name: 'Tab schließen' }).click();
+  await until('Tab zu', async () => (await sourcePage('/dayloop')) === null);
   await nav('Gehirn');
-  await until('Dayloop weg', async () => !(await sourcePage('/dayloop')).shown);
-  step('Dayloop: Adresse eingetragen, ganz in Eddie, zurück und wieder da');
+  step('Dayloop: Adresse eingetragen, ein Tab im Browser, zweimal angetippt bleibt es einer');
 
   await nav('Gehirn');
   await main.getByPlaceholder('Suchen oder neue Akte').fill('Testakte');
@@ -503,12 +508,14 @@ try {
   await sheet.getByRole('button', { name: 'Speichern' }).click();
   await sheet.waitFor({ state: 'detached' });
   await pane('Übersicht');
-  await main.getByRole('heading', { name: 'Programme und Verbindungen' }).waitFor();
+  await row('git').waitFor();
   await main.screenshot({ path: join(out, '05j-uebersicht-mit-auftrag.png') });
-  await main.locator('.source-row', { hasText: 'Sag mir, was sich' }).click();
-  await sheet.getByRole('button', { name: 'Streichen' }).click();
-  await sheet.waitFor({ state: 'detached' });
-  step('Programme gefunden, Auftrag gegeben, in der Übersicht gesehen und gestrichen');
+  await gear('git');
+  assert.equal(await main.getByRole('dialog').getByRole('textbox').inputValue(), 'Sag mir, was sich in meinen Projekten geändert hat.');
+  await main.getByRole('dialog').getByRole('button', { name: 'Entfernen' }).click();
+  await main.locator('dialog[open]').getByRole('button', { name: 'Entfernen' }).click();
+  await row('git').waitFor({ state: 'detached' });
+  step('Programme gefunden, Auftrag gegeben, in der Übersicht gesehen und entfernt');
 
   await pane('CLI & MCP');
   await main.getByText('Notion', { exact: true }).waitFor();
@@ -619,150 +626,40 @@ try {
   step('Fernen Bildschirm gesehen, geklickt und getippt');
 
   await pane('Übersicht');
-  const manual = async (kind) => {
-    await main.getByRole('button', { name: 'Quelle hinzufügen' }).click();
-    await main.getByRole('button', { name: 'Von Hand' }).click();
-    await main.locator('.source-kind').filter({ has: main.locator('strong', { hasText: kind }) }).click();
-  };
-  // „+“ öffnet den Chat mit Eddie (hier ohne zu senden: das fragt Claude)
-  await main.getByRole('button', { name: 'Quelle hinzufügen' }).click();
-  await main.getByRole('dialog', { name: 'Quelle mit Eddie hinzufügen' }).waitFor();
-  await main.getByText('Was soll ich im Blick behalten?').waitFor();
-  await main.screenshot({ path: join(out, '07c-quellen-chat.png') });
-  await main.getByRole('button', { name: 'Schließen' }).last().click();
-  await manual(/^Kalender$/);
-  await main.getByLabel('iCal-Adresse').fill(`http://localhost:${site.address().port}/kalender.ics`);
-  await main.getByRole('radio', { name: '3 h' }).click();
-  await main.screenshot({ path: join(out, '07c-quelle.png') });
-  await main.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
-  await main.locator('.source-row strong', { hasText: /^Kalender$/ }).nth(1).waitFor();
-  await manual(/^E-Mail$/);
-  await main.getByLabel('E-Mail-Adresse').fill('test@example.org');
-  await main.getByLabel('App-Passwort').fill('nur fuer den test');
-  await main.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
-  await main.locator('.source-row strong', { hasText: /^Mail$/ }).waitFor();
-  assert.ok(!readFileSync(join(root, 'home', 'settings.json'), 'utf8').includes('nurfuerdentest'), 'Passwort nicht in den Einstellungen');
-  await main.waitForTimeout(2500);
-  await main.screenshot({ path: join(out, '07d-quellen.png') });
-  step('Quellen: Liste, „+“ öffnet den Chat; von Hand angelegt, Passwort nur im geschützten Ordner');
-
-  // eine Webseite als Quelle: nach dem Anlegen steht sie gleich da, in Eddies Profil
-  await manual(/^Webseite$/);
+  // „+“: bekannte Dienste als Kacheln, eine eigene Webseite, ein Programm
+  await main.getByRole('button', { name: 'Dienst hinzufügen' }).click();
+  await main.locator('.source-kind').first().waitFor();
+  await main.waitForTimeout(500);
+  await main.screenshot({ path: join(out, '07c-dienst-hinzufuegen.png') });
+  await main.locator('.source-kind', { hasText: 'Eigene Webseite' }).click();
   await main.getByLabel('Name').fill('Testpost');
   await main.getByLabel('Adresse der Seite').fill(`${pagesUrl}/post`);
   await main.screenshot({ path: join(out, '07e-webseite-anlegen.png') });
   await main.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
-  await main.getByRole('heading', { name: 'Testpost' }).waitFor();
-  const post = await placed(main, '/post');
-  assert.equal(post.profile, 'eddie');
-  const previous = main.getByRole('button', { name: 'Seite zurück' });
-  assert.ok(await previous.isDisabled(), 'noch nichts zum Zurückgehen');
-  await inSource('/post', 'document.querySelector("input").value = "ich"; document.querySelector("form").submit()');
-  await placed(main, '/inbox');
-  await until('Zurück geht', async () => !(await previous.isDisabled()));
-  // alle Knöpfe im Kopf: gleiche Abstände, gleiche Höhe, eine Linie; „Fragen“ ist als einziger beschriftet
-  const heads = await main.locator('.source-actions button').evaluateAll((list) => list.map((e) => e.getBoundingClientRect().toJSON()));
-  assert.ok(heads.length >= 5, `nur ${heads.length} Knöpfe im Kopf`);
-  const spaces = heads.slice(1).map((b, i) => Math.round(b.left - heads[i].right));
-  assert.equal(new Set(spaces).size, 1, `Kopf der Quelle: ungleiche Abstände ${spaces}`);
-  assert.equal(new Set(heads.map((b) => Math.round(b.height))).size, 1, `Kopf der Quelle: ungleiche Höhen ${heads.map((b) => b.height)}`);
-  assert.equal(new Set(heads.map((b) => Math.round(b.top + b.height / 2))).size, 1, 'Kopf der Quelle: nicht auf einer Linie');
-  await compose('app', '07f-quelle-seite.png');
-  await previous.click();
-  await placed(main, '/post');
-  await inSource('/post', 'location.href = "/inbox"');
-  await placed(main, '/inbox');
-  await main.getByRole('button', { name: 'Zur Startseite der Quelle' }).click();
-  await placed(main, '/post');
-  await inSource('/post', 'document.querySelector("input").value = "weg damit"');
-  await main.getByRole('button', { name: 'Seite neu laden' }).click();
-  await until('neu geladen', async () => (await inSource('/post', 'document.querySelector("input")?.value')) === '');
-  await placed(main, '/post');
+  await tab('Testpost').waitFor();
+  assert.equal((await shownTab('/post')).profile, 'eddie');
   await inSource('/post', 'document.querySelector("input").value = "bleibt stehen"');
-  step('Quellen: Webseite in Eddie, Seite zurück, Startseite, neu laden');
-
-  // „Ändern“ legt das Formular an die Stelle der Seite
-  await main.getByRole('button', { name: 'Ändern', exact: true }).click();
-  await main.getByRole('switch', { name: 'Eddie behält das im Blick' }).or(main.getByRole('checkbox', { name: 'Eddie behält das im Blick' })).waitFor();
-  await until('Seite weg', async () => !(await sourcePage('/post')).shown);
-  await main.screenshot({ path: join(out, '07g-quelle-aendern.png') });
-  await main.getByRole('button', { name: 'Abbrechen' }).click();
-  await placed(main, '/post');
-  // zur Liste und zurück: die Seite ist, wie man sie verlassen hat
-  await main.getByRole('button', { name: 'Zurück zu den Quellen' }).click();
-  await until('Seite weg', async () => !(await sourcePage('/post')).shown);
-  await main.screenshot({ path: join(out, '07h-quellen-liste.png') });
-  await main.locator('.source-row', { hasText: 'Testpost' }).click();
-  await placed(main, '/post');
-  assert.equal(await inSource('/post', 'document.querySelector("input").value'), 'bleibt stehen');
-  // der Tab der Quelle steht nicht in der Tableiste des Browsers
-  await main.getByRole('button', { name: 'Zurück zu den Quellen' }).click();
-  await pane('Browser');
-  await main.locator('.web-tabs .tab').first().waitFor();
-  assert.equal(await main.locator('.web-tabs .tab', { hasText: 'Testpost' }).count(), 0);
-  assert.equal((await sourcePage('/post')).shown, false);
-  // „Fragen“ führt in den Chat, der Anfang steht schon da
   await pane('Übersicht');
-  await main.locator('.source-row', { hasText: 'Testpost' }).click();
-  await placed(main, '/post');
-  await main.getByRole('button', { name: 'Eddie dazu fragen' }).click();
-  await until('die Frage im Feld', async () => (await main.locator('.composer textarea').inputValue()) === 'Zu meiner Quelle „Testpost“: ');
   await until('Seite weg', async () => !(await sourcePage('/post')).shown);
-  await main.screenshot({ path: join(out, '07i-fragen-zur-quelle.png') });
-  await main.locator('.composer textarea').fill('');
-  // entfernen schließt auch den Tab
-  await nav('Quellen');
-  await main.locator('.source-row', { hasText: 'Testpost' }).click();
-  await main.getByRole('button', { name: 'Ändern', exact: true }).click();
-  await main.getByRole('button', { name: 'Quelle entfernen' }).click();
+  await openRow('Testpost');
+  await shownTab('/post');
+  assert.equal(await inSource('/post', 'document.querySelector("input").value'), 'bleibt stehen');
+  assert.equal(await tab('Testpost').count(), 1);
+  await compose('app', '07f-dienst-im-browser.png');
+  await pane('Übersicht');
+  await gear('Testpost');
+  await main.getByLabel('Was soll Eddie hier tun oder beachten?').fill('Sag mir, wenn etwas Neues da ist.');
+  await main.getByRole('checkbox', { name: 'In der Zusammenfassung' }).uncheck();
+  await main.screenshot({ path: join(out, '07g-zahnrad.png') });
+  await main.getByRole('button', { name: 'Speichern' }).click();
+  await row('Testpost').getByText('nicht in der Zusammenfassung').waitFor();
+  await main.waitForTimeout(600);
+  await main.screenshot({ path: join(out, '07h-quellen.png') });
+  await gear('Testpost');
+  await main.getByRole('dialog').getByRole('button', { name: 'Entfernen' }).click();
   await main.locator('dialog[open]').getByRole('button', { name: 'Entfernen' }).click();
-  await main.getByRole('heading', { name: 'Quellen', exact: true }).waitFor();
-  await until('Tab zu', async () => (await sourcePage('/post')) === null);
-  assert.equal(await main.locator('.source-row', { hasText: 'Testpost' }).count(), 0);
-  step('Quellen: Ändern, Zurück, „Fragen“, Entfernen');
-
-  // In einer Quelle meldet man sich an wie im Browser: der Zugang von vorhin wird angeboten, Getipptes kann gemerkt werden
-  await manual(/^Webseite$/);
-  await main.getByLabel('Name').fill('Testportal');
-  await main.getByLabel('Adresse der Seite').fill(`http://localhost:${site.address().port}/login?quelle`);
-  await main.getByRole('switch', { name: 'Eddie behält das im Blick' }).or(main.getByRole('checkbox', { name: 'Eddie behält das im Blick' })).uncheck();
-  await main.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
-  await placed(main, 'login?quelle');
-  await main.getByRole('button', { name: 'Anmelden' }).click();
-  await until('der Zugang ist eingesetzt', async () => (await inSource('login?quelle', 'document.querySelector("[name=p]")?.value')) === 'beispiel-passwort-7');
-  await compose('app', '07j-quelle-anmelden.png');
-  await inSource('login?quelle', 'document.querySelector("form").reset()');
-  // selbst getippt: so, wie ein Mensch es tut, mit echten Tasten
-  await app.evaluate(({ app: electronApp, BrowserWindow }) => (electronApp.focus({ steal: true }), BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=app'))?.focus()));
-  const typeInSource = (field, text) =>
-    app.evaluate(
-      async ({ webContents }, [name, value]) => {
-        const wc = webContents.getAllWebContents().find((c) => c.getURL().includes('login?quelle'));
-        wc.focus();
-        await wc.executeJavaScript(`document.querySelector('[name=${name}]').focus()`, true);
-        await wc.insertText(value);
-      },
-      [field, text],
-    );
-  await main.waitForTimeout(400);
-  // nach dem Einsetzen zählt ein paar Sekunden lang nichts als „selbst getippt“
-  await main.waitForTimeout(4500);
-  await typeInSource('u', 'zweitkonto');
-  await typeInSource('p', 'anderes-wort-8');
-  await app.evaluate(({ webContents }) => {
-    const wc = webContents.getAllWebContents().find((c) => c.getURL().includes('login?quelle'));
-    wc.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' });
-    wc.sendInputEvent({ type: 'char', keyCode: '\r' });
-    wc.sendInputEvent({ type: 'keyUp', keyCode: 'Enter' });
-  });
-  await main.getByText('Passwort speichern?').waitFor({ timeout: 30_000 });
-  assert.ok(!(await main.content()).includes('anderes-wort'), 'das Passwort steht nirgends in der Oberfläche');
-  await main.waitForTimeout(400);
-  await compose('app', '07k-quelle-speichern.png');
-  await main.getByRole('button', { name: 'Nein' }).click();
-  await main.getByText('Passwort speichern?').waitFor({ state: 'detached' });
-  await main.getByRole('button', { name: 'Zurück zu den Quellen' }).click();
-  step('Quellen: gespeicherten Zugang eingesetzt, selbst getippten zum Speichern angeboten');
+  await row('Testpost').waitFor({ state: 'detached' });
+  step('Quellen: „+“, eigene Webseite als Tab, Zahnrad, Entfernen');
 
   const chat = await view('dock');
   await chat.screenshot({ path: join(out, '08-figur.png'), omitBackground: true });

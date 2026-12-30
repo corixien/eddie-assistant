@@ -140,4 +140,6 @@ export interface ToolNote {
 export interface ToolsState {
   programs: Program[];
   notes: ToolNote[];
+  /** „cli:signal-cli“ → welche Dienste es schon benutzen */
+  used: Record<string, string[]>;
 }

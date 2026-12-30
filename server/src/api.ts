@@ -12,6 +12,7 @@ import type { ToolsState } from '../../shared/extensions.ts';
 import type { DeviceKind, Status, Today } from '../../shared/protocol.ts';
 import { PROTOCOL_VERSION } from '../../shared/protocol.ts';
 import { RpcPeer } from '../../shared/rpc.ts';
+import { addService, listServices, publicService, removeService, saveService } from './catalog.ts';
 import { authenticate, createPairCode, Limiter, PAIR_MINUTES, pairLink, redeem, serverUrl } from './auth.ts';
 import { createArchive } from './backup.ts';
 import type { App } from './app.ts';
@@ -28,7 +29,7 @@ const MAX_FRAME = 24 * 1024 * 1024;
 const HELLO_FRAME = 8 * 1024;
 const MAX_WAITING = 20;
 const SETTABLE = ['avatar', 'language', 'ownerName', 'model', 'quiet', 'briefing', 'nightRun', 'shell', 'watchers', 'mcpServers', 'allowRules', 'publicUrl', 'backup', 'claudePath', 'allowTerminal', 'vault', 'claudeApp', 'ask', 'dayloopUrl'];
-const KEEPER_METHODS = ['vault.status', 'vault.init', 'vault.unlock', 'vault.lock', 'vault.list', 'vault.save', 'vault.remove', 'browser.view', 'browser.pointer', 'browser.userType', 'browser.userEdit', 'browser.site', 'browser.userKey', 'browser.go', 'browser.nav', 'browser.newTab', 'browser.show', 'browser.dismiss', 'browser.offer', 'browser.userFill'];
+const KEEPER_METHODS = ['vault.status', 'vault.init', 'vault.unlock', 'vault.lock', 'vault.list', 'vault.save', 'vault.remove', 'browser.view', 'browser.pointer', 'browser.userType', 'browser.userEdit', 'browser.site', 'browser.userKey', 'browser.go', 'browser.nav', 'browser.newTab', 'browser.show', 'browser.service', 'browser.dismiss', 'browser.offer', 'browser.userFill'];
 
 const hidden = '••••';
 
@@ -247,6 +248,14 @@ export class Api {
       if (!device) throw new Error('Dieser PC ist gerade nicht erreichbar.');
       return device;
     };
+    // das App-Passwort einer Quelle: nur als Datei im geschützten Ordner, nie in Einstellungen oder Protokoll
+    const storePassword = (id: string, password: string): string => {
+      if (!/^[a-z0-9-]{1,60}$/.test(id) || !password || password.length > 200) throw new Error('Ungültige Angaben');
+      const file = join(config.paths.secrets, id);
+      writeFileSync(file, password, { mode: 0o600 });
+      db.addLog('einstellung', `${connection.name} hinterlegte ein Passwort für die Quelle ${id}`);
+      return file;
+    };
     const phoneOnly = () => {
       if (connection.kind !== 'phone') throw new Error('Nur vom Handy aus');
     };
@@ -331,7 +340,46 @@ export class Api {
         await app.claudeApp.apply(config.value.claudeApp);
         return app.claudeApp.status();
       },
-      'tools.list': (): ToolsState => ({ programs: programs(), notes: config.value.toolNotes }),
+      'tools.list': (): ToolsState => {
+        // was ein Dienst schon benutzt, soll niemand ein zweites Mal überwachen lassen
+        const used: ToolsState['used'] = {};
+        for (const s of listServices(config, db.get('services.sheet') ?? '')) if (s.uses) (used[`${s.uses.kind}:${s.uses.name}`] ??= []).push(s.name);
+        return { programs: programs(), notes: config.value.toolNotes, used };
+      },
+      // die Liste unter „Quellen“: jeder Dienst einmal
+      'services.list': () => listServices(config, db.get('services.sheet') ?? '').map(publicService),
+      'services.add': (p) => {
+        const id = addService(config, db.get('services.sheet') ?? '', { template: typeof p.template === 'string' ? p.template : undefined, name: typeof p.name === 'string' ? p.name : undefined, url: typeof p.url === 'string' ? p.url : undefined });
+        db.addLog('einstellung', `${connection.name} fügte den Dienst ${id} hinzu`);
+        changed('settings');
+        return id;
+      },
+      'services.save': (p) => {
+        const change = { id: String(p.id), ...(typeof p.on === 'boolean' ? { on: p.on } : {}), ...(typeof p.task === 'string' ? { task: p.task } : {}), ...(typeof p.name === 'string' ? { name: p.name } : {}), ...(typeof p.url === 'string' ? { url: p.url } : {}) };
+        saveService(config, db.get('services.sheet') ?? '', change, (url) => {
+          db.set('services.sheet', url || null);
+          db.set('services.timetable', null);
+        });
+        const password = String(p.password ?? '').replace(/\s+/g, '');
+        if (password && config.value.watchers.some((w) => w.id === change.id && w.type === 'imap')) {
+          const file = storePassword(change.id, password);
+          config.update({ watchers: config.value.watchers.map((w) => (w.id === change.id ? { ...w, passwordFile: file, enabled: true } : w)) });
+        }
+        db.addLog('einstellung', `${connection.name} änderte den Dienst ${change.id.slice(0, 80)}`);
+        changed('settings');
+      },
+      'services.remove': (p) => {
+        removeService(config, db.get('services.sheet') ?? '', String(p.id));
+        db.addLog('einstellung', `${connection.name} entfernte den Dienst ${String(p.id).slice(0, 80)}`);
+        changed('settings');
+      },
+      // „Zusammenfassen“: läuft im Hintergrund, die Apps erfahren über „changed“, wann er fertig ist
+      'summary.get': () => app.summary.state(),
+      'summary.run': () => {
+        void app.summary.run().catch((error) => db.addLog('fehler', `Zusammenfassen: ${(error as Error).message.slice(0, 300)}`));
+        return app.summary.state();
+      },
+      'summary.take': (p) => chat.send({ text: app.summary.take(String(p.id)), from: connection.kind }),
       'tools.task': (p) => {
         const notes = saveToolNote(config, { kind: p.kind, name: p.name, task: p.task });
         db.addLog('einstellung', `${connection.name} änderte den Auftrag zu ${String(p.name).slice(0, 80)}`);
@@ -343,32 +391,12 @@ export class Api {
         jobs.tick();
         return jobs.watcherStatus();
       },
-      // das App-Passwort einer Quelle: nur als Datei im geschützten Ordner, nie in Einstellungen oder Protokoll
-      'sources.secret': (p) => {
-        const id = String(p.id ?? '');
-        const password = String(p.password ?? '').replace(/\s+/g, '');
-        if (!/^[a-z0-9-]{1,60}$/.test(id) || !password || password.length > 200) throw new Error('Ungültige Angaben');
-        const file = join(config.paths.secrets, id);
-        writeFileSync(file, password, { mode: 0o600 });
-        db.addLog('einstellung', `${connection.name} hinterlegte ein Passwort für die Quelle ${id}`);
-        return file;
-      },
       // Die eigenen Ansichten unter „Quellen“
       'services.state': () => app.services.state(),
       'services.calendar': (p) => app.services.calendar(Number(p.days) || 14),
       'services.mail': (p) => app.services.mail(p.refresh === true),
       'services.mail.read': (p) => app.services.mailRead(String(p.id)),
       'services.timetable': (p) => app.services.timetable(p.refresh === true, typeof p.sheet === 'string' ? p.sheet : undefined),
-      'services.messages': () => app.services.messages(),
-      'services.reply': async (p) => {
-        await app.services.reply(String(p.id), String(p.text ?? ''));
-        db.addLog('nachricht', `${connection.name} antwortete über ${String(p.id).split('|')[0]}`);
-      },
-      'services.forget': (p) => app.services.forget(String(p.id)),
-      'messages.push': (p) => {
-        phoneOnly();
-        app.services.push(p);
-      },
       // Erweiterungen: Verbindungen (MCP), Skills, Plugins
       'ext.installed': () => app.extensions.installed(),
       'ext.catalog': (p) => app.extensions.catalog(p.kind, String(p.query ?? '')),
@@ -447,7 +475,6 @@ export class Api {
         return { quiet: app.status().quiet };
       },
       presence: () => jobs.presence(),
-      'briefing.now': () => jobs.briefing(),
       'backup.now': () => jobs.backup(),
       'backup.fetch': (p) => {
         const archive = createArchive(config.paths, db);
