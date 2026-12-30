@@ -177,6 +177,8 @@ test('Passwort speichern: nur für selbst Getipptes, Tabs bleiben, das Passwort 
     // Zeichen für Zeichen, wie beim echten Tippen
     for (const char of password) await call('browser.userType', { sealed: await box({ text: char }) });
     await call('browser.userKey', { key: 'Enter' });
+    // erst weiter, wenn das Formular abgeschickt ist, sonst überholt sein Seitenwechsel die nächste Adresse
+    await view((v) => v.url !== base && !v.loading);
   };
 
   await login(SECRET);
