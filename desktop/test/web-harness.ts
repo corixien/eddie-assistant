@@ -48,6 +48,8 @@ void app.whenReady().then(async () => {
   keeper.stdout!.on('data', (chunk) => log.push(String(chunk)));
   keeper.stderr!.on('data', (chunk) => log.push(String(chunk)));
   link.attach(keeper);
+  // wie die App: sobald der Wächter da ist, gibt sie ihm ihre Tabs
+  setImmediate(() => host.connected());
   await new Promise<void>((done) => keeper.stdout!.once('data', () => done()));
   const client = new KeeperClient(socket);
   const call = (method: string, params?: unknown) => client.call(method, params ?? {}, 40_000);

@@ -51,6 +51,8 @@ class Tab {
   fullscreen = false;
   /** gehört zu einer Seite unter „Quellen“ und steht nicht in der Tableiste des Browsers */
   source = '';
+  /** beim Start im Hintergrund geladen und noch nie angesehen: stumm und nicht im Verlauf */
+  background = false;
 
   constructor(id: number, owner: 'user' | 'eddie') {
     this.id = id;
@@ -454,7 +456,12 @@ export class BrowserHost implements BridgeHost<Tab> {
       this.#offer = null;
     }
     this.#active = tab.id;
-    if (!tab.view && tab.url && this.#shown) this.#load(tab, tab.url);
+    // auch neu laden, was im Hintergrund nicht geklappt hat (z. B. noch ohne Netz)
+    if (tab.url && this.#shown && (!tab.view || (tab.background && tab.error))) this.#load(tab, tab.url);
+    if (tab.background && this.#shown) {
+      tab.background = false;
+      tab.contents?.setAudioMuted(false);
+    }
     this.#layout();
     if (this.#shown && this.window?.isFocused()) {
       tab.contents?.focus();
@@ -512,7 +519,7 @@ export class BrowserHost implements BridgeHost<Tab> {
     const arrived = (url: string) => {
       tab.url = url === 'about:blank' ? '' : url;
       // der Verlauf ist deiner; was Eddie ansieht, gehört nicht hinein
-      if (tab.owner === 'user' && !tab.source) this.data.visit(url, wc.getTitle());
+      if (tab.owner === 'user' && !tab.source && !tab.background) this.data.visit(url, wc.getTitle());
       this.#save();
       void this.#sync(tab);
       if (tab === this.#current()) void this.#refreshLogins();
@@ -686,7 +693,16 @@ export class BrowserHost implements BridgeHost<Tab> {
 
   /** Der Wächter ist (neu) da: was freigegeben sein soll, wird es. */
   connected(): void {
-    for (const tab of this.#tabs) if (tab.view) void this.#sync(tab);
+    this.#restore();
+    for (const tab of this.#tabs) {
+      if (tab.view) void this.#sync(tab);
+      // Eddie und das Handy sollen jeden Tab sehen, nicht erst die, die hier schon angeschaut wurden
+      else if (!tab.source && /^https?:/i.test(tab.url) && !MONEY.test(hostOf(tab.url))) {
+        tab.background = true;
+        this.#load(tab, tab.url);
+        tab.contents?.setAudioMuted(true);
+      }
+    }
   }
 
   async create(): Promise<Tab> {

@@ -17,6 +17,8 @@ const HIDDEN = '••••••';
 const SECRET_FIELDS = 'input[type=password], [data-eddie-hide], [data-eddie-secret]';
 /** Diese Seiten gehen nur in der Desktop-Ansicht. */
 const DESKTOP_ONLY = /(^|\.)(web\.whatsapp\.com|web\.telegram\.org|discord\.com)$/;
+/** Messenger vertragen nur ein Fenster und halten sich selbst aktuell: Steht die Seite schon offen, wird dort gelesen. */
+export const openAlready = (open: string, wanted: URL): boolean => DESKTOP_ONLY.test(wanted.hostname) && URL.canParse(open) && new URL(open).hostname === wanted.hostname;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const within = <T>(work: Promise<T>, ms: number, otherwise: T) => Promise.race([work.catch(() => otherwise), pause(ms).then(() => otherwise)]);
 /** Wie `within`, aber wer nicht rechtzeitig antwortet, ist ein Fehler. */
@@ -386,6 +388,8 @@ export class Browser {
   async peek(url: string): Promise<string> {
     const target = webUrl(url);
     const context = await this.#start();
+    const open = context.pages().find((p) => openAlready(p.url(), target));
+    if (open) return this.snapshot(open);
     const page = await this.#newPage(context);
     this.#mine.add(page);
     try {

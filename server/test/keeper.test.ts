@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { seal } from '../../desktop/src/renderer/seal.ts';
-import { findChromium, webUrl } from '../src/keeper/browser.ts';
+import { findChromium, openAlready, webUrl } from '../src/keeper/browser.ts';
 import { KeeperClient } from '../src/keeper/client.ts';
 import { startKeeper } from '../src/keeper/main.ts';
 import { hostMatches, normalizeDomain } from '../src/keeper/vault.ts';
@@ -379,4 +379,14 @@ test('Live-Ansicht: Passwortfelder werden nie gemalt, Größe und Kennung folgen
   assert.deepEqual([onPc.width, onPc.height], [1100, 650]);
   // wer nur zuschaut, ändert die Größe nicht
   assert.equal((await call('browser.view', { viewer: { ...phone, claim: false } })).width, 1100);
+});
+
+test('Wächter: offene Messenger werden mitgelesen, andere Seiten frisch geladen', () => {
+  const wa = new URL('https://web.whatsapp.com/');
+  assert.equal(openAlready('https://web.whatsapp.com/', wa), true);
+  assert.equal(openAlready('https://web.telegram.org/a/', wa), false);
+  assert.equal(openAlready('about:blank', wa), false);
+  assert.equal(openAlready('', wa), false);
+  // Webmail zeigt Neues erst nach dem Laden
+  assert.equal(openAlready('https://mail.schule.example/', new URL('https://mail.schule.example/')), false);
 });

@@ -45,7 +45,7 @@ Object.assign(env, {
 });
 
 const require = createRequire(import.meta.url);
-const app = await electron.launch({ executablePath: require('electron'), args: [harness], env });
+let app = await electron.launch({ executablePath: require('electron'), args: [harness], env });
 const step = (text) => console.log(`· ${text}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** alles, was je an Eddie oder das Handy ging */
@@ -335,6 +335,23 @@ try {
   });
   await shot('12-wieder-offen');
   step('Fenster zu: Eddie arbeitet weiter; wieder auf: die Tabs sind da');
+
+  /* ---------- App neu gestartet ---------- */
+  await action('activate', { id: (await state()).tabs.find((t) => !t.eddie).id });
+  await action('navigate', { input: `${base}/zweite?gemerkt` });
+  await until('Adresse gemerkt', async () => (await state()).url.endsWith('?gemerkt') && !(await state()).loading);
+  await app.evaluate(({ app: electronApp }) => {
+    globalThis.harness.host.dispose();
+    globalThis.harness.keeper.stdin.end();
+    setTimeout(() => electronApp.exit(0), 1500);
+  });
+  await app.close().catch(() => {});
+  env.EDDIE_KEEPER_SOCKET = process.platform === 'win32' ? `\\\\.\\pipe\\eddie-web-${randomUUID()}` : join(root, 'keeper2.sock');
+  app = await electron.launch({ executablePath: require('electron'), args: [harness], env });
+  await until('Prüfstand wieder bereit', () => app.evaluate(() => !!globalThis.harness));
+  await until('gemerkter Tab für Eddie', async () => /gemerkt/.test(await eddie('browser.tabs')), 40_000);
+  assert.equal(await app.evaluate(() => !!globalThis.harness.host.window), false, 'ohne dass ein Fenster aufgeht');
+  step('Nach dem Neustart sieht Eddie die gespeicherten Tabs, ohne dass jemand den Browser öffnet');
 
   assert.deepEqual(errors, []);
   console.log('OK');

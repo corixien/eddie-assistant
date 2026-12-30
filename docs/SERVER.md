@@ -174,7 +174,8 @@ würdest:
 3. Unter **Quellen** auf **+** → **Von Hand** → WhatsApp (Telegram, Discord) und hinzufügen. Oder Eddie im Chat bitten; er
    richtet die Quelle ein und du bestätigst sie.
 
-Der Wächter sieht sich die Seite dann in einem eigenen Tab an und meldet sich nur, wenn der Titel Ungelesenes anzeigt.
+Der Wächter sieht sich die Seite dann an (ein schon offener Messenger-Tab wird mitgelesen, sonst öffnet er kurz einen
+eigenen) und meldet sich nur, wenn der Titel Ungelesenes anzeigt.
 Er öffnet keine Chats. Senden tut Eddie nur nach deinem Ja.
 
 Signal geht über signal-cli (nicht offiziell unterstützt, Signal kann das Konto sperren):
