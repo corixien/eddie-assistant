@@ -165,6 +165,9 @@ final class SideloadTools implements ToolProvider {
      * by its team's chat), else Settings → Background mode's switch.
      */
     private static boolean shellAsk(BuddyCore svc, String chat) {
+        // Settings' "never ask" and "ask about everything" stand above the chat's and the phone's own switch
+        String level = Prefs.askLevel(svc);
+        if (!"risky".equals(level)) return "always".equals(level);
         Sessions.Session s = chat == null ? null : ChatHub.get(svc).sessions.find(chat);
         if (s != null && !s.parent.isEmpty()) {
             Sessions.Session p = ChatHub.get(svc).sessions.find(s.parent);

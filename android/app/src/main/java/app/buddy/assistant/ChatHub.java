@@ -2321,6 +2321,8 @@ final class ChatHub {
      */
     String approvalsFor(String chat) {
         Sessions.Session s = byId(chat);
+        // ask about everything: agents without Claude Code's hook (EveryStep) at least ask before every hard step
+        if (s != null && !"claude".equals(s.backend) && "always".equals(Prefs.askLevel(app))) return "strict";
         if (s != null && !s.parent.isEmpty()) { // a working member or sub-agent: its chat's "Always ask" holds for it too
             Sessions.Session p = s.works ? byId(s.parent) : null;
             return p != null && "strict".equals(p.approvals) ? "strict" : "";

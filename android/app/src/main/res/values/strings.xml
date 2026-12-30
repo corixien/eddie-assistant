@@ -3588,4 +3588,6 @@
     <string name="maint_gap">The last check was too long ago to tell how fast Eddie grows.</string>
     <!-- Before a date and the size Eddie had then: the last time it was measured. -->
     <string name="maint_read">Last check</string>
+    <string name="card_every_step">Let the agent do this?\n\n%1$s</string>
+    <string name="card_note_never">Done without asking (Settings): %1$s</string>
 </resources>

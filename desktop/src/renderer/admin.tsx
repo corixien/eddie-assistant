@@ -79,6 +79,22 @@ const MODELS = [
   { value: 'claude-sonnet-5-6', label: 'Sonnet 5.6', hint: 'klüger' },
 ];
 
+const LEVELS = [
+  { value: 'never', label: 'Nie fragen' },
+  { value: 'risky', label: 'Nur bei Riskantem' },
+  { value: 'always', label: 'Bei allem' },
+];
+const EDDIE_LEVEL: Record<string, string> = {
+  never: 'Eddie handelt sofort, auch beim Löschen und Senden. Nur beim Bezahlen im Browser fragt er noch.',
+  risky: 'Lesen und Harmloses läuft durch. Löschen, Senden, Installieren und Ändern fragen.',
+  always: 'Vor jedem Befehl, Dateizugriff, Webaufruf und Klick. Gedächtnis und Erinnerungen ausgenommen.',
+};
+const CODE_LEVEL: Record<string, string> = {
+  never: 'Befehle und Änderungen laufen sofort, auch Löschen.',
+  risky: 'Lesen und Harmloses läuft durch, was etwas ändert, fragt.',
+  always: 'Vor jedem Schritt, auch beim Lesen.',
+};
+
 export function Settings({ state }: { state: AppState }) {
   const [tab, setTab] = useState<SettingsTab>(() => (localStorage.getItem('eddie.settingsTab') as SettingsTab) || 'general');
   const settings = useServer<any>('settings.get', undefined, ['settings']);
@@ -135,6 +151,51 @@ export function Settings({ state }: { state: AppState }) {
     </div>
   );
 
+  /** „Nie fragen“ gilt erst nach einem Ja zu dem, was das heißt. */
+  const level = async (next: string, warning: string, apply: (value: string) => void) => {
+    if (next !== 'never' || (await ask(warning, 'Nie fragen'))) apply(next);
+  };
+  const here = onPhone() ? 'Handy' : 'PC';
+  // Claude Code braucht keinen Server: seine Zeile steht auch da, wenn Eddie nicht erreichbar ist
+  const permissions = (
+    <section className="ob-card form">
+      <h3>Rückfragen</h3>
+      {draft &&
+        row(
+          'Eddie',
+          <Select
+            className="auto"
+            label="Rückfragen von Eddie"
+            value={draft.ask}
+            onChange={(v) => void level(v, 'Eddie nie fragen lassen? Er löscht und sendet dann ohne Rückfrage, auch wenn ihn ein Text aus einer Mail oder Webseite dazu bringt. Deine gespeicherten Passwörter sind dann schlechter geschützt.', (x) => set('ask', x))}
+            choices={LEVELS}
+          />,
+          EDDIE_LEVEL[draft.ask],
+        )}
+      {draft?.ask === 'risky' && (
+        <div className="setting-sub">
+          {row(
+          'Befehle auf dem Server',
+          <Select className="auto" label="Befehle auf dem Server" value={draft.shell} onChange={(v) => set('shell', v)} choices={[{ value: 'ask', label: 'Nur Harmloses ohne Rückfrage' }, { value: 'free', label: 'Alles außer Riskantem' }]} />,
+          'Löschen, Installieren und Senden fragen immer.',
+          )}
+          {row('Passwörter einsetzen', <Select className="auto" label="Passwörter einsetzen" value={draft.vault.ask} onChange={(v) => set('vault.ask', v)} choices={ASK_CHOICES} />, 'Ob Eddie vorher nachfragt, wenn er sich irgendwo anmeldet. Sehen kann er die Passwörter nie.')}
+        </div>
+      )}
+      {row(
+        `Claude Code auf diesem ${here}`,
+        <Select
+          className="auto"
+          label="Rückfragen von Claude Code"
+          value={state.localAsk}
+          onChange={(v) => void level(v, `Claude Code auf diesem ${here} nie fragen lassen? Er führt dann jeden Befehl sofort aus, auch Löschen.`, (x) => void app('set', { localAsk: x }))}
+          choices={LEVELS}
+        />,
+        CODE_LEVEL[state.localAsk] + (onPhone() && state.localAsk === 'never' ? ' Beim Bezahlen fragt das Handy trotzdem.' : ''),
+      )}
+    </section>
+  );
+
   return (
     <div className="column">
       <header className="view-head">
@@ -165,6 +226,7 @@ export function Settings({ state }: { state: AppState }) {
           <Devices state={state} publicUrl={draft && row('Öffentliche Adresse', text('publicUrl', 'https://eddie.….ts.net', 'Öffentliche Adresse', null), 'Darüber erreichen dich deine Geräte unterwegs.')} />
         </>
       )}
+      {tab === 'general' && permissions}
       {tab === 'general' && draft && (
         <>
           <Look />
@@ -174,12 +236,6 @@ export function Settings({ state }: { state: AppState }) {
             {row('Sprache', <Select className="auto" label="Sprache" value={draft.language} onChange={(v) => set('language', v)} choices={[{ value: 'de', label: 'Deutsch' }, { value: 'en', label: 'English' }]} />)}
             {row('Modell im Chat', <Select className="auto" label="Modell im Chat" value={draft.model.chat} onChange={(v) => set('model.chat', v)} choices={MODELS} />)}
             {row('Modell im Hintergrund', <Select className="auto" label="Modell im Hintergrund" value={draft.model.background} onChange={(v) => set('model.background', v)} choices={MODELS} />)}
-            {row(
-              'Befehle auf dem Server',
-              <Select className="auto" label="Befehle auf dem Server" value={draft.shell} onChange={(v) => set('shell', v)} choices={[{ value: 'ask', label: 'Nur Harmloses ohne Rückfrage' }, { value: 'free', label: 'Alles außer Riskantem' }]} />,
-              'Löschen, Installieren und Senden fragen immer.',
-            )}
-            {row('Passwörter einsetzen', <Select className="auto" label="Passwörter einsetzen" value={draft.vault.ask} onChange={(v) => set('vault.ask', v)} choices={ASK_CHOICES} />, 'Ob Eddie vorher nachfragt, wenn er sich irgendwo anmeldet. Sehen kann er die Passwörter nie.')}
           </section>
           <ClaudeApp enabled={draft.claudeApp} local={state.mode === 'local'} onChange={(on) => set('claudeApp', on)} />
           <section className="ob-card form">
@@ -256,7 +312,7 @@ function ThisPc({ state }: { state: AppState }) {
         <Select className="auto" label="Modell für Claude Code" value={state.localModel} onChange={(v) => void app('set', { localModel: v })} choices={MODELS} />
       </div>
       <Toggle label="„Fragen“ in der Claude-App öffnen" hint="Sonst läuft claude.ai direkt in Eddie, in der Randleiste und im Chat." checked={state.quickInApp} onChange={(v) => void app('set', { quickInApp: v })} />
-      <Toggle label="Eddie darf diesen PC bedienen" hint="Jede Aktion wird vorher bestätigt." checked={state.allowControl} onChange={(v) => void app('set', { allowControl: v })} />
+      <Toggle label="Eddie darf diesen PC bedienen" hint="Ob er dabei nachfragt, stellst du unter „Rückfragen“ ein." checked={state.allowControl} onChange={(v) => void app('set', { allowControl: v })} />
       <Toggle label="Fernsteuerung dieses PCs" hint="Du siehst und bedienst ihn vom Handy oder einem anderen PC." checked={state.allowRemote} onChange={(v) => void app('set', { allowRemote: v })} />
       {state.mode === 'remote' && <Toggle label="Täglich eine Sicherung auf diesen PC holen" hint={state.lastBackup ? `Zuletzt ${when(state.lastBackup)}` : undefined} checked={state.backupCopy} onChange={(v) => void app('set', { backupCopy: v })} />}
       {state.mode === 'local' && <Toggle label="Handy darf im Heimnetz zugreifen" hint="Windows fragt eventuell nach der Firewall." checked={state.lan} onChange={(v) => void app('host.lan', { on: v })} />}

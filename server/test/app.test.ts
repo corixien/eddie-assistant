@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { Client as McpClient } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { createPairCode } from '../src/auth.ts';
@@ -258,4 +260,33 @@ test('Hilfen: Umgebung, Fehlerarten, Einordnung lesen', () => {
   assert.equal(classifyError('kaputt'), 'other');
   assert.equal(parseTriage('Hier:\n```json\n[{"id":1,"level":"hint","summary":"s"},{"id":2,"level":"wild"}]\n```').size, 1);
   assert.equal(parseTriage('nichts').size, 0);
+});
+
+test('Rückfragen: die Stufe gilt auch für Eddies eigene Werkzeuge', async () => {
+  const removeSource = (level: string) =>
+    new Promise<{ asked: number; left: number }>((done, failed) => {
+      let asked = 0;
+      const runner = new FakeRunner(async (request) => {
+        const [here, there] = InMemoryTransport.createLinkedPair();
+        const client = new McpClient({ name: 'test', version: '1' });
+        await (request.mcpServers.eddie as { instance: { connect(t: unknown): Promise<void> } }).instance.connect(there);
+        await client.connect(here);
+        await client.callTool({ name: 'source_remove', arguments: { id: 'w1' } });
+        await client.close();
+        done({ asked, left: started.app.config.value.watchers.length });
+        return 'fertig';
+      });
+      let started: Awaited<ReturnType<typeof startApp>>;
+      void (async () => {
+        started = await startApp({ runner }, { ask: level, watchers: [{ id: 'w1', name: 'Kalender', type: 'ics', url: 'https://example.com/a.ics', everyMinutes: 1440 }] });
+        const pc = await pair(started.app, started.port);
+        pc.peer.on('approval.new', (a) => {
+          asked++;
+          void pc.peer.request('approvals.answer', { id: a.id, allow: false });
+        });
+        await pc.peer.request('chat.send', { text: 'los' });
+      })().catch(failed);
+    });
+  assert.deepEqual(await removeSource('risky'), { asked: 1, left: 1 });
+  assert.deepEqual(await removeSource('never'), { asked: 0, left: 0 });
 });

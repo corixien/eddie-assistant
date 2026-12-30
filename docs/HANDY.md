@@ -1,13 +1,15 @@
 # Eddie auf dem Handy
 
 Die App ist eine umgebaute Fassung von [Buddy](https://github.com/ghorbelhamdi/buddy-android). Sie läuft ab Android 11
-auf arm64-Geräten und kennt drei Wege, oben im Chat als Umschalter:
+auf arm64-Geräten und kennt drei Wege, oben im Chat als Umschalter. Er wechselt nur den Chat darunter: Kopfzeile,
+Umschalter und die Leiste unten bleiben stehen.
 
 - **Eddie** (der erste Bildschirm): der Chat mit deinem Server, seine Anrufe und Rückfragen.
 - **Claude Code**: Claude Code direkt auf dem Handy (in einem kleinen Linux in der App, auf Buddys Motor), als
   schlichter Chat: Nachrichten und Schritte, Rückfragen zum Erlauben, Stoppen, Verlauf und neuer Chat. Beim ersten Mal
-  führt eine Karte durch Einrichten (etwa 230 MB) und Anmelden. Er weiß nichts von Eddies Gedächtnis. Der Knopf oben
-  gibt den Chat als neuen an die Claude-App weiter. Buddys übrige Oberfläche ist nicht mehr erreichbar.
+  führt eine Karte durch Einrichten (etwa 230 MB) und Anmelden. Er weiß nichts von Eddies Gedächtnis. Oben stehen dann
+  seine Knöpfe: Chat als neuen an die Claude-App weitergeben, Verlauf (eine eigene Seite über dem Chat) und neuer Chat.
+  Buddys übrige Oberfläche ist nicht mehr erreichbar.
 - **Fragen**: ein neuer Chat in der Claude-App, er steht dort in deiner Liste. Eddie übergibt nur, was du geschrieben,
   gesprochen oder ausgeschnitten hast; abschicken tust du in der Claude-App. Beim ersten Mal fragt sie „Senden an“:
   Mit „Immer in einen neuen Chat teilen“ fällt die Frage weg. Stand in Claudes Feld noch ein alter Entwurf, entfernt
@@ -47,6 +49,10 @@ Von unterwegs erreicht das Handy den Server nur über eine Adresse, die von auß
 nächsten Verbinden von selbst dorthin.
 
 ## Berechtigungen
+
+Wann Eddie und Claude Code vor einem Schritt fragen (nie, nur bei Riskantem, bei allem), stellst du unter
+**Mehr → Einstellungen → Allgemein → Rückfragen** ein. Die Zeile für Claude Code gilt nur für dieses Handy. Details und
+Grenzen stehen in [SICHERHEIT.md](SICHERHEIT.md).
 
 Die App fragt nichts von selbst. Unter den Einstellungen (Regler oben rechts) steht jede einzeln:
 

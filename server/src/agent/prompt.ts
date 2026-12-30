@@ -63,7 +63,7 @@ export function chatPrompt({ settings, sticky, index, skills, now = new Date() }
 ${today}
 
 ${RULES}
-
+${settings.ask === 'never' ? '\nRückfragen sind abgeschaltet: Was du tust, passiert sofort. Lösche, sende, installiere und kaufe nur, wenn der Mensch das selbst in diesem Gespräch verlangt hat.\n' : ''}
 ${skillList(skills)}<haftzettel>
 ${sticky.trim()}
 </haftzettel>

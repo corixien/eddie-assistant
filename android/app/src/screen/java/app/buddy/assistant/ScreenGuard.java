@@ -382,7 +382,7 @@ final class ScreenGuard {
      * Unanswered, the app keeps its default mode.
      */
     void firstUse(ScreenCall c, String pkg) throws InterruptedException {
-        if (pkg == null || !Prefs.askNewApps(ctx) || Prefs.appSafety(ctx, pkg) != null || FIRST_ASKED.contains(pkg)) return;
+        if (pkg == null || !Prefs.askNewApps(ctx) || "never".equals(Prefs.askLevel(ctx)) || Prefs.appSafety(ctx, pkg) != null || FIRST_ASKED.contains(pkg)) return;
         if (c.rule || c.helper || c.scheduled || !host.approvals(c).isEmpty()) return;
         if (!Guard.allowable(ctx, pkg) || !launchable(pkg) || host.locked() || host.stopped(c) != null) return;
         if (!FIRST_ASKED.add(pkg)) return; // another chat is asking about it right now

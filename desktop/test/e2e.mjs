@@ -374,6 +374,33 @@ try {
   await main.screenshot({ path: join(out, '06-einstellungen.png') });
   step('Einstellungen gelten sofort, Auswahlfelder im eigenen Stil');
 
+  // Rückfragen: „Nie fragen“ erst nach einem Ja, für Eddie und für Claude Code auf diesem PC
+  const level = (label) => main.getByRole('button', { name: label });
+  const choose = async (label, option) => {
+    await level(label).click();
+    await main.getByRole('listbox', { name: label }).getByRole('option', { name: option }).click();
+  };
+  await level('Rückfragen von Eddie').scrollIntoViewIfNeeded();
+  await main.screenshot({ path: join(out, '06c-rueckfragen.png') });
+  await choose('Rückfragen von Eddie', 'Nie fragen');
+  await main.getByText('Eddie nie fragen lassen?', { exact: false }).waitFor();
+  await main.screenshot({ path: join(out, '06d-rueckfragen-nie.png') });
+  await main.keyboard.press('Escape');
+  await main.getByText('Eddie nie fragen lassen?', { exact: false }).waitFor({ state: 'detached' });
+  assert.ok(!settingsText().includes('"never",\n  "') && JSON.parse(settingsText()).ask !== 'never', 'ohne Ja bleibt es beim Fragen');
+  await choose('Rückfragen von Eddie', 'Bei allem');
+  for (let i = 0; i < 50 && JSON.parse(settingsText()).ask !== 'always'; i++) await main.waitForTimeout(100);
+  assert.equal(JSON.parse(settingsText()).ask, 'always');
+  assert.equal(await main.getByRole('button', { name: 'Befehle auf dem Server' }).count(), 0, 'gehört nur zu „bei Riskantem“');
+  await choose('Rückfragen von Claude Code', 'Nie fragen');
+  await main.getByRole('button', { name: 'Nie fragen', exact: true }).last().click();
+  await level('Rückfragen von Claude Code').getByText('Nie fragen').waitFor();
+  await main.screenshot({ path: join(out, '06e-rueckfragen-gesetzt.png') });
+  await choose('Rückfragen von Claude Code', 'Nur bei Riskantem');
+  await choose('Rückfragen von Eddie', 'Nur bei Riskantem');
+  await main.getByRole('button', { name: 'Befehle auf dem Server' }).waitFor();
+  step('Rückfragen in drei Stufen, „Nie fragen“ nur nach einem Ja');
+
   if (!live) {
     const claudeApp = main.getByLabel('Eddie in der Claude-App');
     await claudeApp.scrollIntoViewIfNeeded();

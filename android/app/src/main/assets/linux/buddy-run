@@ -1013,6 +1013,14 @@ run_claude() {
   local settings='{"showThinkingSummaries":true}'
   [ -x "$HOME/bin/buddy-claude-notes" ] && settings=$(jq -cn --arg cmd "$HOME/bin/buddy-claude-notes" '{showThinkingSummaries:true,
     hooks:{PostToolUse:[{matcher:"*", hooks:[{type:"command", command:$cmd, timeout:15}]}]}}')
+  # Settings → ask about everything: Buddy is asked before each step (linux/buddy-claude-ask). Not in a rule's run.
+  # No answer counts as "ask": the hook then lets nothing through.
+  local level=""
+  [ "$DEV" != rule ] && level=$(curl -s -f -m 5 -H "Authorization: Bearer $TOKEN" "$URL/ask" 2>/dev/null)
+  if [ "$DEV" != rule ] && [ "$level" != risky ] && [ "$level" != never ]; then
+    settings=$(jq -c --arg cmd "$HOME/bin/buddy-claude-ask" \
+      '.hooks.PreToolUse=[{matcher:"*", hooks:[{type:"command", command:$cmd, timeout:400}]}]' <<<"$settings")
+  fi
   local args=(-p "$MSG" --output-format stream-json --verbose --include-partial-messages
     --settings "$settings"
     --mcp-config "$mcp" --strict-mcp-config
@@ -1032,7 +1040,7 @@ run_claude() {
     win=$(svc_window)
     [ -n "$win" ] && keyenv+=(CLAUDE_CODE_MAX_CONTEXT_TOKENS="$win")
   fi
-  cd "$CWD" && BUDDY_NOTES_URL="$URL/notes" BUDDY_NOTES_TOKEN="$TOKEN" "${keyenv[@]}" claude "${args[@]}" 2>"$S/last-error.log"
+  cd "$CWD" && BUDDY_NOTES_URL="$URL/notes" BUDDY_NOTES_TOKEN="$TOKEN" BUDDY_ASK_URL="$URL/ask" BUDDY_ASK_TOKEN="$TOKEN" "${keyenv[@]}" claude "${args[@]}" 2>"$S/last-error.log"
 }
 
 # Its thinking blocks go on as they are (the chat shows them folded). Of the pieces each message comes in

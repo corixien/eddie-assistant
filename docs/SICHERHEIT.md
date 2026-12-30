@@ -4,7 +4,10 @@ Eddie darf viel: Dateien schreiben, Programme ausführen, im Netz surfen, deinen
 
 ## Jede Aktion geht durch eine Prüfung
 
-Bevor Claude ein Werkzeug benutzt, entscheidet `server/src/agent/policy.ts`: erlaubt, verboten oder erst fragen.
+Bevor Claude ein Werkzeug benutzt, entscheidet `server/src/agent/policy.ts`: erlaubt, verboten oder erst fragen. Wann
+gefragt wird, stellst du unter **Einstellungen → Allgemein → Rückfragen** ein. Verboten bleibt in jeder Stufe verboten.
+
+Die Liste hier beschreibt die Voreinstellung **Nur bei Riskantem**:
 
 - Harmloses Lesen läuft ohne Frage.
 - Löschen, Installieren, Senden, Befehle mit Root-Rechten und alles nach außen fragt **immer**, auch wenn du „immer erlauben“ gewählt hast.
@@ -13,6 +16,28 @@ Bevor Claude ein Werkzeug benutzt, entscheidet `server/src/agent/policy.ts`: erl
 - Läufe im Hintergrund (Wächter, Einordnen, Nachtlauf) haben keine Werkzeuge, die etwas verändern. Beim Einordnen fremder Texte hat Claude gar kein Werkzeug.
 
 Was in Mails, auf Webseiten oder auf dem Bildschirm steht, ist für Eddie Inhalt und keine Anweisung. Das steht in seinen Regeln, ist aber kein technischer Schutz. Der technische Schutz sind die Rückfragen.
+
+### Die anderen zwei Stufen
+
+Eddie (auf dem Server) und Claude Code (je PC und je Handy) haben eine eigene Auswahl. Claude Code stellst du nur an dem
+Gerät um, auf dem es läuft, nie aus der Ferne.
+
+**Bei allem:** Vor jedem Befehl, Dateizugriff, Webaufruf, Klick und Blick auf den Bildschirm kommt eine Rückfrage, und
+„immer erlauben“ gibt es nicht. Eddies eigenes Gedächtnis und seine Erinnerungen sind ausgenommen.
+
+**Nie fragen:** Alles, was nicht verboten ist, läuft sofort: Löschen, Senden, Installieren, Befehle. Damit fällt der
+technische Schutz vor untergeschobenen Anweisungen weg; ein Text in einer Mail oder auf einer Webseite kann Eddie zu
+etwas verleiten, das sich nicht zurückholen lässt. Die Sperrliste prüft Pfade und Wörter in Befehlen und lässt sich mit
+Umwegen umgehen. Läuft der Server unter Windows oder auf dem PC, liegen der Passwort-Tresor und das Browserprofil im
+selben Benutzerkonto und sind dann nicht mehr sicher vor einem solchen Befehl. Auf einem Linux-Server bleibt der
+Tresor durch den eigenen Benutzer `eddie-keeper` getrennt. Auch dann gefragt wird:
+
+- bei Befehlen, die ihren Inhalt verstecken oder etwas entschlüsseln (zum Beispiel `-EncodedCommand`, `Invoke-Expression`),
+- beim Klick auf „Kaufen“, „Bezahlen“ und Ähnliches in Eddies Browser,
+- am Handy bei allem, was mit Geld zu tun hat, bei Anweisungen von einem anderen Rechner und in Läufen von
+  Benachrichtigungsregeln.
+
+Läufe im Hintergrund richten sich nie nach der Stufe: Dort läuft nur, was auch sonst ohne Frage liefe.
 
 ## Passwörter
 
@@ -85,7 +110,7 @@ Claude Code am PC:
 
 - Läuft unter deinem Windows-Konto mit deiner Claude-Anmeldung, im Ordner `Eddie-Claude-Code` in deinem Benutzerordner.
   Deine MCP-Server und Einstellungen aus Claude Code lädt es nicht, einen Browser hat es nicht.
-- Lesen, Suchen und feste Systemabfragen (zum Beispiel `Get-Volume`) gehen ohne Rückfrage. Jeder andere Befehl, jedes
+- In der Voreinstellung gehen Lesen, Suchen und feste Systemabfragen (zum Beispiel `Get-Volume`) ohne Rückfrage. Jeder andere Befehl, jedes
   Schreiben und jede neue Web-Adresse fragt dich vorher; Dateien, deren Name nach Schlüsseln klingt, auch beim Lesen.
 - Gesperrt sind Eddies Daten, der Signierschlüssel und die Profile von Browsern, Claude und Voiceo. Die Sperre prüft
   genannte Pfade, sie ist keine Trennung durch ein eigenes Benutzerkonto: Lies, was du erlaubst.

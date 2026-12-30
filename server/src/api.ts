@@ -24,7 +24,7 @@ const MAX_FRAME = 24 * 1024 * 1024;
 // Der Server kann öffentlich erreichbar sein: ohne Anmeldung gibt es nur wenig Platz und wenige Plätze.
 const HELLO_FRAME = 8 * 1024;
 const MAX_WAITING = 20;
-const SETTABLE = ['avatar', 'language', 'ownerName', 'model', 'quiet', 'briefing', 'nightRun', 'shell', 'watchers', 'mcpServers', 'allowRules', 'publicUrl', 'backup', 'claudePath', 'allowTerminal', 'vault', 'claudeApp'];
+const SETTABLE = ['avatar', 'language', 'ownerName', 'model', 'quiet', 'briefing', 'nightRun', 'shell', 'watchers', 'mcpServers', 'allowRules', 'publicUrl', 'backup', 'claudePath', 'allowTerminal', 'vault', 'claudeApp', 'ask'];
 const KEEPER_METHODS = ['vault.status', 'vault.init', 'vault.unlock', 'vault.lock', 'vault.list', 'vault.save', 'vault.remove', 'browser.view', 'browser.pointer', 'browser.userType', 'browser.userEdit', 'browser.site', 'browser.userKey', 'browser.go', 'browser.nav', 'browser.newTab', 'browser.show', 'browser.dismiss', 'browser.offer', 'browser.userFill'];
 
 const hidden = '••••';

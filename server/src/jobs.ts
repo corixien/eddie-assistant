@@ -122,7 +122,8 @@ export class Jobs {
   async #background(task: string, prompt: string, tools = true): Promise<RunResult> {
     const { config, brain, runner, chat, db } = this.#deps;
     const controller = new AbortController();
-    const context = policyContext(config);
+    // ohne Menschen davor zählt die eingestellte Stufe nicht: hier läuft nur, was auch sonst ohne Rückfrage geht
+    const context = { ...policyContext(config), ask: 'risky' as const };
     const result = await runner.run({
       prompt: `${nowLine(config.value.language)}\n${prompt}`,
       system: backgroundPrompt({ settings: config.value, sticky: brain.sticky(), index: brain.index(), skills: tools ? this.#deps.extensions.skills.list() : [] }, task),

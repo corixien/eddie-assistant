@@ -169,7 +169,7 @@ final class EddieWeb implements EddieLink.Listener {
                     .put("connection", connection).put("deviceName", Build.MODEL).put("avatar", avatar)
                     .put("hosting", new JSONObject().put("running", false).put("error", JSONObject.NULL))
                     .put("pinned", false).put("autostart", false).put("allowControl", false).put("allowRemote", false).put("backupCopy", false)
-                    .put("lastBackup", 0).put("localModel", "").put("dockVisible", false).put("lan", false).put("version", "");
+                    .put("lastBackup", 0).put("localModel", "").put("localAsk", Prefs.askLevel(activity)).put("dockVisible", false).put("lan", false).put("version", "");
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
@@ -229,6 +229,17 @@ final class EddieWeb implements EddieLink.Listener {
             case "approval.answer":
                 EddieLink.get().call("approvals.answer", params, (result, error) -> reply(id, error == null, error == null ? result : error));
                 return;
+            case "set": {
+                // only Claude Code's asking level is kept here; the rest of these switches is the PC's
+                String level = params == null ? "" : params.optString("localAsk");
+                if (!level.equals("never") && !level.equals("risky") && !level.equals("always")) {
+                    reply(id, false, "Das geht nur am PC.");
+                    return;
+                }
+                Prefs.setAskLevel(activity, level);
+                emit("state", state(null));
+                break;
+            }
             case "openExternal":
                 open(params == null ? "" : params.optString("url"));
                 break;

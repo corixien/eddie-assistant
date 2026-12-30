@@ -2847,4 +2847,6 @@
     <string name="maint_gap">Die letzte Prüfung ist zu lange her, um zu sagen, wie schnell Eddie wächst.</string>
     <!-- Before a date and the size Eddie had then: the last time it was measured. -->
     <string name="maint_read">Letzte Prüfung</string>
+    <string name="card_every_step">Darf der Agent das tun?\n\n%1$s</string>
+    <string name="card_note_never">Ohne Rückfrage ausgeführt (Einstellung): %1$s</string>
 </resources>

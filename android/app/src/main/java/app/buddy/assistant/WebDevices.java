@@ -136,12 +136,17 @@ final class WebDevices {
     /** This thread's next card is the phone's only (askOnPhone); the card marks itself with the text it shows. */
     private static final ThreadLocal<Boolean> NEXT_PHONE_ONLY = new ThreadLocal<>();
 
+    /** The card this thread asks for now is one only the phone answers (money, a paired browser's change). */
+    static boolean phoneOnlyNext() {
+        return Boolean.TRUE.equals(NEXT_PHONE_ONLY.get());
+    }
+
     /**
      * BuddyCore.card, as a card goes up: whether it's the phone's only. It is marked by the text it really shows
      * (a reviewer's reason may have been added to what was asked), and counted: two cards can say the same.
      */
     static boolean cardShown(String shownText) {
-        if (!Boolean.TRUE.equals(NEXT_PHONE_ONLY.get())) return false;
+        if (!phoneOnlyNext()) return false;
         phoneOnly.merge(shownText, 1, Integer::sum);
         changed();
         return true;

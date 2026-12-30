@@ -514,6 +514,14 @@ final class McpServer {
                 // a Hermes chat's message found no server to answer it (linux/buddy-hermes.py)
                 HermesServer.start(BuddyApp.context());
                 send(out, 204, null, null);
+            } else if ("/ask".equals(path) && "GET".equals(method)) {
+                // buddy-run asks before a run whether Claude Code has to ask about every step
+                send(out, 200, "text/plain", Prefs.askLevel(BuddyApp.context()));
+            } else if ("/ask".equals(path) && "POST".equals(method)) {
+                // Claude Code's hook before one step (linux/buddy-claude-ask); only the chat's latest run is heard
+                boolean current = chat != null && shown != null && shown.equals(LATEST.get(chat));
+                send(out, 200, "text/plain", current ? EveryStep.answer(new String(body, StandardCharsets.UTF_8))
+                        : "deny\nThis run was stopped.");
             } else if ("/notes".equals(path) && ("GET".equals(method) || "POST".equals(method))) {
                 // what the user added while the chat's agent works, asked for between its steps by Claude Code's hook
                 // (linux/buddy-claude-notes), then said to be handed over (?ack=id). Only the chat's latest run asks:

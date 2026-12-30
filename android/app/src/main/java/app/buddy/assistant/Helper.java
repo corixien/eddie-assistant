@@ -26,6 +26,7 @@ final class Helper {
             {"linux/buddy-browser", "/root/bin/buddy-browser", "700"}, // the background browser (Browser)
             {"linux/buddy-copilot", "/root/bin/buddy-copilot", "755"}, // runs Copilot on Node (linked by Account.install)
             {"linux/buddy-claude-notes", "/root/bin/buddy-claude-notes", "755"}, // the user's notes to Claude Code between steps
+            {"linux/buddy-claude-ask", "/root/bin/buddy-claude-ask", "755"}, // asks before each step, when Settings says so
             {"linux/buddy-vibe", "/root/bin/buddy-vibe", "755"}, // installs and runs Mistral Vibe (linked by Account.install)
             {"linux/buddy-agy", "/root/bin/buddy-agy", "755"}, // installs and updates Antigravity, with its glibc
             {"linux/buddy-hermes", "/root/bin/buddy-hermes", "755"}, // installs and runs Hermes (linked by Account.install)

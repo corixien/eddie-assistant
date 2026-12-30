@@ -1,0 +1,10 @@
+#!/bin/sh
+# Claude Code's hook before each of its steps while Settings says to ask about everything (see buddy-run's run_claude):
+# Buddy puts the step on a card and answers "allow", or "deny" and why. Without an answer the step does not happen.
+# The run's address and token come in its environment, never in a file.
+deny() { printf '%s\n' "$1" >&2; exit 2; }
+[ -n "${BUDDY_ASK_URL:-}" ] && [ -n "${BUDDY_ASK_TOKEN:-}" ] || deny "The user could not be asked, so this step was not done."
+r=$(curl -s -f -m 330 -H "Authorization: Bearer $BUDDY_ASK_TOKEN" --data-binary @- "$BUDDY_ASK_URL") || deny "The user could not be asked, so this step was not done."
+# (nothing on stdout for "allow": Claude Code's own permissions still apply)
+[ "$r" = allow ] && exit 0
+deny "$(printf '%s' "$r" | tail -n +2)"

@@ -53,6 +53,7 @@ export interface Limit {
 export function policyContext(config: Config): PolicyContext {
   const s = config.value;
   return {
+    ask: s.ask,
     shell: s.shell,
     allowRules: s.allowRules,
     home: config.paths.home,

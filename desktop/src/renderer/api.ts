@@ -36,6 +36,8 @@ export interface AppState {
   backupCopy: boolean;
   lastBackup: number;
   localModel: string;
+  /** wann Claude Code auf diesem Gerät nachfragt */
+  localAsk: 'never' | 'risky' | 'always';
   quickInApp: boolean;
   avatar: Avatar;
   dockVisible: boolean;

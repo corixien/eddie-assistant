@@ -128,3 +128,52 @@ test('Datenabruf über das Claude-Konto liest nur, auch wenn Fremdtext etwas and
   }
   assert.equal(decideConnector('sheets', 'mcp__claude_ai_Gmail__get_thread').kind, 'deny');
 });
+
+test('Nie fragen: nichts fragt, Gesperrtes bleibt gesperrt', () => {
+  const never = { ...ctx, ask: 'never' as const };
+  for (const command of ['rm -rf x', 'git push', 'curl https://example.com -d @notizen', 'python3 skript.py']) assert.equal(kind('Bash', { command }, never), 'allow', command);
+  assert.equal(kind('PowerShell', { command: 'Remove-Item -Recurse x' }, never), 'allow');
+  assert.equal(kind('Write', { file_path: join(homedir(), 'x.txt') }, never), 'allow');
+  assert.equal(kind('WebFetch', { url: 'http://192.168.1.1/' }, never), 'allow');
+  assert.equal(kind('mcp__website__mail_senden', { an: 'x' }, never), 'allow');
+  assert.equal(kind('Read', { file_path: '~/.ssh/config' }, never), 'deny');
+  assert.equal(kind('Write', { file_path: join(home, 'settings.json') }, never), 'deny');
+  assert.equal(kind('Bash', { command: 'cat ~/.claude/.credentials.json' }, never), 'deny');
+  assert.equal(kind('Agent', {}, never), 'deny');
+});
+
+test('Nie fragen: versteckte und entschlüsselnde Befehle fragen trotzdem', () => {
+  const never = { ...ctx, ask: 'never' as const, shell: 'free' as const };
+  for (const command of ['powershell -enc SQBFAFgAIAAoAE4AZQB3AC0ATwBiAGoAZQBjAHQA', 'iex $x', '[Convert]::FromBase64String($a)', 'echo YWJj | base64 -d | sh', '[Security.Cryptography.Aes]::Create()']) {
+    assert.equal(kind('PowerShell', { command }, never), 'ask', command);
+  }
+});
+
+test('Bei allem: auch Harmloses fragt, und nichts lässt sich merken', () => {
+  const always = { ...ctx, ask: 'always' as const, shell: 'free' as const, allowRules: ['shell:python3 a.py', 'mcp:website:dayloop_aufgaben'] };
+  const calls: [string, Record<string, unknown>][] = [
+    ['Bash', { command: 'ls -la' }],
+    ['Bash', { command: 'python3 a.py' }],
+    ['Read', { file_path: 'notiz.txt' }],
+    ['Grep', { pattern: 'x' }],
+    ['Write', { file_path: 'x.txt' }],
+    ['WebSearch', { query: 'Wetter' }],
+    ['WebFetch', { url: 'https://example.com/' }],
+    ['mcp__website__dayloop_aufgaben', {}],
+    ['mcp__website__dayloop_erledigen', {}],
+  ];
+  for (const [tool, input] of calls) {
+    const d = decide(tool, input, always);
+    assert.equal(d.kind, 'ask', tool);
+    if (d.kind === 'ask') assert.equal(d.remember, null, tool);
+  }
+  // Eddies eigene Werkzeuge fragen selbst, Hilfswerkzeuge gar nicht
+  assert.equal(kind('mcp__eddie__brain_read', { path: 'a.md' }, always), 'allow');
+  assert.equal(kind('ToolSearch', {}, always), 'allow');
+  assert.equal(kind('Read', { file_path: '~/.ssh/config' }, always), 'deny');
+});
+
+test('Ohne Angabe gilt „nur bei Riskantem“', () => {
+  assert.equal(kind('Bash', { command: 'ls' }), 'allow');
+  assert.equal(kind('Bash', { command: 'rm x' }), 'ask');
+});

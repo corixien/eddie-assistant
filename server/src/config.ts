@@ -87,6 +87,8 @@ export const settingsSchema = z.object({
   /** ask = alles außer harmlosen Lesebefehlen fragt nach; free = nur Riskantes fragt nach */
   shell: z.enum(['ask', 'free']).default('ask'),
   allowTerminal: z.boolean().default(true),
+  /** Wann Eddie nachfragt: nie, nur bei Riskantem, bei jedem Schritt. Gesperrtes bleibt in jeder Stufe gesperrt. */
+  ask: z.enum(['never', 'risky', 'always']).default('risky'),
   /** Nachfragen, bevor Eddie ein gespeichertes Passwort einsetzt: nie, nur bei als wichtig markierten Zugängen, immer */
   vault: z.object({ ask: z.enum(['never', 'marked', 'always']).default('never') }).prefault({}),
   /** Linux: welcher X-Bildschirm ferngesteuert wird, z. B. :99 */

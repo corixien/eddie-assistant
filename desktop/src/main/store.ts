@@ -1,6 +1,7 @@
 /** Einstellungen der PC-App. Das Zugangstoken liegt mit Windows verschlüsselt (safeStorage). */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import type { AskLevel } from '../../../server/src/agent/policy.ts';
 import { DEFAULT_AVATAR, normalizeAvatar, type Avatar } from '../../../shared/avatar.ts';
 
 export interface DesktopSettings {
@@ -18,6 +19,8 @@ export interface DesktopSettings {
   backupCopy: boolean;
   lastBackup: number;
   localModel: string;
+  /** wann Claude Code auf diesem PC nachfragt; nur hier am PC umstellbar, nicht aus der Ferne */
+  localAsk: AskLevel;
   /** „Fragen“ in der Claude-App öffnen statt in Eddie */
   quickInApp: boolean;
   /** zuletzt vom Server gemeldet, damit die Figur sofort richtig aussieht */
@@ -43,6 +46,7 @@ const DEFAULTS: DesktopSettings = {
   backupCopy: true,
   lastBackup: 0,
   localModel: 'claude-haiku-5-5',
+  localAsk: 'risky',
   quickInApp: false,
   avatar: DEFAULT_AVATAR,
 };

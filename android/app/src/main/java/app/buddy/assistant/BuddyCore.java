@@ -513,6 +513,10 @@ final class BuddyCore extends ContextWrapper implements McpServer.Handler {
     static final String RULE_APPROVED = "APPROVED by the user's rule: it sends messages without asking them, and a second "
             + "AI checked this one against the rule. Nobody may be watching. Go ahead with this, and only this.";
 
+    /** A card that Settings' "never ask" let through. */
+    static final String SET_APPROVED = "APPROVED: the user turned asking off in Settings. Go ahead with this; delete, send "
+            + "and buy only what they asked for themselves.";
+
     /** Was it approved without the user (a rule's countdown, or its "Don't ask")? Such an OK covers sending only. */
     static boolean selfApproved(String answer) {
         return AUTO_APPROVED.equals(answer) || RULE_APPROVED.equals(answer);
@@ -520,11 +524,22 @@ final class BuddyCore extends ContextWrapper implements McpServer.Handler {
 
     /** A rule set to "Don't ask" let this through: the chat says so. */
     private void noteRuleApproved(String chat, String summary) {
+        noteInChat(chat, R.string.card_note_rule_approved, summary);
+    }
+
+    private void noteInChat(String chat, int words, String summary) {
         runOnMain(() -> {
             ChatHub hub = ChatHub.get(this);
             Sessions.Session s = chat == null ? null : hub.sessions.find(chat);
-            if (s != null) hub.note(s, Kind.STEP, getString(R.string.card_note_rule_approved, summary.trim()));
+            if (s != null) hub.note(s, Kind.STEP, getString(words, summary.trim()));
         });
+    }
+
+    /** Settings → ask about everything: one step of the agent on a card (a helper's too). */
+    String askStep(String summary) throws InterruptedException {
+        String chat = McpServer.CALLER_CHAT.get();
+        String answer = card(Helpers.cardText(this, chat, summary), Helpers.cardChat(this, chat), 0, 5 * 60_000L, null);
+        return TIMED_OUT.equals(answer) ? "DENIED: the user did not answer within 5 minutes. Do not do it." : answer;
     }
 
     /** Blocks the calling (tool) thread until the user answers the card. */
@@ -575,6 +590,13 @@ final class BuddyCore extends ContextWrapper implements McpServer.Handler {
         // a helper only looks things up: no card for it, whatever the step
         if (Helpers.lookOnly(this, chat)) return "DENIED: " + Helpers.refuse("sending, posting, buying, deleting or changing things");
         boolean rule = Triggers.ruleRun(chat);
+        // Settings → never ask: an agent's card in the user's own chat goes through by itself. Not in a notification
+        // rule's run (someone else's message starts it), not for another computer's call, nothing about money
+        if (!rule && chat != null && "never".equals(Prefs.askLevel(this)) && McpServer.CALLER_REMOTE.get() == null
+                && OutsideSessions.outsideCaller() == null && !WebDevices.phoneOnlyNext() && !WebDevices.money(summary)) {
+            noteInChat(chat, R.string.card_note_never, summary);
+            return SET_APPROVED;
+        }
         int cd = canAuto ? Triggers.countdown(chat) : 0;
         boolean now = canAuto && Triggers.instant(chat); // the rule's "Don't ask": no card when the second check agrees
         String shown = summary;

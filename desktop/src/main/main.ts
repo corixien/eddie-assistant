@@ -73,6 +73,7 @@ function publicState() {
     backupCopy: s.backupCopy,
     lastBackup: s.lastBackup,
     localModel: s.localModel,
+    localAsk: s.localAsk,
     quickInApp: s.quickInApp,
     avatar: s.avatar,
     dockVisible: s.dock.visible,
@@ -624,7 +625,11 @@ const actions: Record<string, Action> = {
     store.save({ mode: 'unset', token: '', url: '' });
     pushState();
   },
-  set: (p) => applySettings(p),
+  set: (p) => {
+    // die Stufe der Rückfragen geht nur von hier: was aus der Ferne kommt, läuft an applySettings vorbei
+    if (p.localAsk === 'never' || p.localAsk === 'risky' || p.localAsk === 'always') store.save({ localAsk: p.localAsk });
+    applySettings(p);
+  },
   'chat.toggle': () => toggleChat(),
   'chat.open': () => toggleChat(true),
   'quick.show': (p) => showQuick(String(p.text ?? '').slice(0, 6000)),
@@ -701,7 +706,7 @@ const actions: Record<string, Action> = {
   'local.send': async (p) => {
     const text = String(p.text ?? '').trim().slice(0, 10_000);
     if (!text) return;
-    await (await localClaude()).send(text, { pc: (r) => pc.run(r), approve: askLocal, model: store.value.localModel, executable: claudeExecutable(), eddieHome: home(), secrets: secretPlaces() });
+    await (await localClaude()).send(text, { pc: (r) => pc.run(r), approve: askLocal, ask: store.value.localAsk, model: store.value.localModel, executable: claudeExecutable(), eddieHome: home(), secrets: secretPlaces() });
   },
   'local.stop': () => local?.stop(),
   'local.new': () => local?.fresh(),

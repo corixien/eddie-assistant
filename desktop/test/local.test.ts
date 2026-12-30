@@ -169,3 +169,20 @@ test('Fragen: der Text steht im Feld, die Claude-App bekommt dieselbe Stelle, nu
   for (const url of ['https://claude.ai/login', 'https://accounts.google.com/o/oauth2/auth', 'https://appleid.apple.com/auth', 'https://console.anthropic.com/']) assert.equal(isSignIn(url), true, url);
   for (const url of ['http://claude.ai/', 'https://claude.ai.angreifer.example/', 'https://google.com/', 'file:///c:/x', 'nix']) assert.equal(isSignIn(url), false, url);
 });
+
+test('Claude Code: die Stufe der Rückfragen gilt, Gesperrtes bleibt gesperrt', () => {
+  const dir = tempDir();
+  const ctx = context(dir);
+  const kind = (ask: 'never' | 'risky' | 'always', name: string, input: Record<string, unknown>) => judge(name, input, { ...ctx, ask }, new Set(['docs.example.com'])).kind;
+  const known = { url: 'https://docs.example.com/a' };
+  const fresh = { url: 'https://neu.example.com/a' };
+
+  assert.equal(kind('never', 'Edit', { file_path: join(dir, 'x.txt') }), 'allow');
+  assert.equal(kind('never', 'WebFetch', fresh), 'allow');
+  assert.equal(kind('risky', 'WebFetch', fresh), 'ask');
+  assert.equal(kind('risky', 'WebFetch', known), 'allow');
+  assert.equal(kind('always', 'WebFetch', known), 'ask');
+  assert.equal(kind('always', 'Read', { file_path: join(dir, 'notiz.txt') }), 'ask');
+  assert.equal(kind('never', 'Read', { file_path: join(ctx.home, 'brain', 'ich.md') }), 'deny');
+  assert.equal(kind('never', 'Read', { file_path: join(dir, 'browser', 'Cookies') }), 'deny');
+});

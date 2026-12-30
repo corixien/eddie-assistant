@@ -45,7 +45,7 @@ try {
   });
 
   // die Brücke der App, wie in EddieWeb
-  const state = { mode: 'remote', platform: 'phone', url: '', connection: 'online', deviceName: 'Testhandy', avatar: { shape: 'klecks', color: '#8b6cff', eyes: 'punkte' }, hosting: { running: false, error: null }, allowRemote: false };
+  const state = { mode: 'remote', platform: 'phone', url: '', connection: 'online', deviceName: 'Testhandy', avatar: { shape: 'klecks', color: '#8b6cff', eyes: 'punkte' }, hosting: { running: false, error: null }, allowRemote: false, localAsk: 'risky' };
   const native = [];
   await page.exposeFunction('nativeSend', async (id, kind, method, json) => {
     let ok = true;
@@ -259,6 +259,12 @@ try {
 
   await tile('Protokoll', '6-protokoll');
   await tile('Einstellungen', '7-einstellungen');
+  await page.getByRole('tab', { name: 'Allgemein' }).tap();
+  await page.getByRole('button', { name: 'Rückfragen von Claude Code' }).tap();
+  await page.getByRole('listbox', { name: 'Rückfragen von Claude Code' }).getByRole('option', { name: 'Bei allem' }).tap();
+  await page.waitForTimeout(300);
+  assert.ok(native.some(([m, p]) => m === 'set' && p.localAsk === 'always'), 'die Stufe für Claude Code geht an die Handy-App');
+  await shot('Rückfragen', '7a-rueckfragen');
   await page.getByRole('tab', { name: 'Geräte' }).tap();
   await page.getByRole('heading', { name: 'Testrechner' }).waitFor();
   await shot('Geräte', '7b-geraete');

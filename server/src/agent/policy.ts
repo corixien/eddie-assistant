@@ -10,7 +10,12 @@ export type Decision =
   | { kind: 'deny'; reason: string }
   | { kind: 'ask'; title: string; detail: string; remember: string | null };
 
+/** never: keine Rückfragen · risky: bei allem, was etwas ändern oder nach außen gehen kann · always: bei jedem Schritt */
+export type AskLevel = 'never' | 'risky' | 'always';
+
 export interface PolicyContext {
+  /** Stufe aus den Einstellungen; ohne Angabe „risky“. Gesperrtes bleibt in jeder Stufe gesperrt. */
+  ask?: AskLevel;
   shell: 'ask' | 'free';
   allowRules: string[];
   /** Eddies Datenordner; darin ist nur work/ beschreibbar */
@@ -236,7 +241,53 @@ export function decideConnector(connector: ReadingConnector, tool: string): Deci
   return { kind: 'deny', reason: 'Hier wird nur gelesen.' };
 }
 
+/** Ohne Folgen und ohne Einblick in etwas vom Menschen: auch bei „Bei allem“ ohne Rückfrage */
+const NEVER_ASKED = new Set(['ToolSearch', 'TodoWrite']);
+
+/** Die Rückfrage bei „Bei allem“, wenn der Schritt sonst ohne durchginge. */
+function everyStep(tool: string, input: Record<string, unknown>): Decision {
+  const said = (...keys: string[]) => keys.map((k) => input[k]).filter((v) => typeof v === 'string' && v !== '').join('\n');
+  const known: Record<string, [string, string]> = {
+    Bash: ['Befehl ausführen?', said('command')],
+    PowerShell: ['Befehl ausführen?', said('command')],
+    Read: ['Datei lesen?', said('file_path')],
+    Glob: ['Dateien suchen?', said('pattern', 'path')],
+    Grep: ['Dateien durchsuchen?', said('pattern', 'path', 'glob')],
+    Write: ['Datei ändern?', said('file_path')],
+    Edit: ['Datei ändern?', said('file_path')],
+    NotebookEdit: ['Datei ändern?', said('notebook_path')],
+    WebSearch: ['Im Netz suchen?', said('query')],
+    WebFetch: ['Seite lesen?', said('url')],
+  };
+  const [, server, ...rest] = tool.split('__');
+  const [title, detail] = known[tool] ?? [`${server ? `${server}: ${rest.join('__')}` : tool} ausführen?`, JSON.stringify(input, null, 2).slice(0, 1500)];
+  return { kind: 'ask', title, detail, remember: null };
+}
+
+/**
+ * Befehle, die ihren Inhalt verstecken oder etwas entschlüsseln, fragen auch bei „Nie fragen“. Der Tresor liegt unter
+ * Windows im selben Benutzerkonto; ohne Rückfrage käme ein fremder Befehl mit Umwegen an ihn heran.
+ */
+const HIDING = /\s-e[a-z]*\s+['"]?[A-Za-z0-9+/=]{20,}|FromBase64String|base64\s+(-d|--decode)|Unprotect|ProtectedData|Cryptography|DPAPI|Invoke-Expression|(^|[\s;&|({])iex(\s|$)/i;
+
+/** Die Stufe aus den Einstellungen auf ein Urteil anwenden. „Gesperrt“ bleibt gesperrt. */
+export function atLevel(base: Decision, tool: string, input: Record<string, unknown>, level: AskLevel = 'risky'): Decision {
+  if (base.kind === 'deny') return base;
+  if (level === 'never') {
+    const command = String(input.command ?? '');
+    if ((tool === 'Bash' || tool === 'PowerShell') && HIDING.test(command)) return { kind: 'ask', title: 'Befehl ausführen?', detail: command, remember: null };
+    return { kind: 'allow' };
+  }
+  // Eddies eigene Werkzeuge fragen selbst, Schritt für Schritt
+  if (level !== 'always' || NEVER_ASKED.has(tool) || tool.startsWith('mcp__eddie__')) return base;
+  return base.kind === 'ask' ? { ...base, remember: null } : everyStep(tool, input);
+}
+
 export function decide(tool: string, input: Record<string, unknown>, ctx: PolicyContext): Decision {
+  return atLevel(judgeTool(tool, input, ctx), tool, input, ctx.ask);
+}
+
+function judgeTool(tool: string, input: Record<string, unknown>, ctx: PolicyContext): Decision {
   // Eddies eigene Werkzeuge fragen selbst nach, wo sie den Zusammenhang kennen
   if (tool.startsWith('mcp__eddie__')) return { kind: 'allow' };
   if (tool.startsWith('mcp__')) return decideExternal(tool, input, ctx);

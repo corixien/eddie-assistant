@@ -400,6 +400,16 @@ final class Prefs {
      * On for a new install, off for one set up before 2.3.11, until the user turns it on. In Buddy MCP, which has no
      * first setup, it is on from the start.
      */
+    /** When the agent asks before it acts: "never", "risky" (Buddy's own rules) or "always" (before each step). */
+    static String askLevel(Context c) {
+        String level = sp(c).getString("ask_level", "risky");
+        return "never".equals(level) || "always".equals(level) ? level : "risky";
+    }
+
+    static void setAskLevel(Context c, String level) {
+        sp(c).edit().putString("ask_level", level).apply();
+    }
+
     static boolean askNewApps(Context c) {
         return sp(c).getBoolean("ask_new_apps", Edition.MCP);
     }
