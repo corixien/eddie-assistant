@@ -1132,6 +1132,8 @@ export class Browser {
     const target = webUrl(url);
     const page = await this.#front();
     this.#mine.delete(page);
+    // nach Claudes Arbeit in einem anderen Tab läge deiner sonst im Hintergrund, ohne Fokus für die Eingabe
+    await page.bringToFront().catch(() => {});
     await this.#apply(page).catch(() => {});
     this.#touched();
     const visit = () => page.goto(target.href, { waitUntil: 'commit' });
