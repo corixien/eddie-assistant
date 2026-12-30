@@ -70,7 +70,7 @@ export function Rich({ text }: { text: string }) {
 /** Was in der Liste stehen kann; „step“ ist ein Werkzeugaufruf von Claude Code. */
 export type Shown = Omit<ChatMessage, 'role'> & { role: ChatMessage['role'] | 'step' };
 
-export function Messages({ messages, streaming, activity, busy, work = null, empty, thinking, under }: { messages: Shown[]; streaming: string; activity: string | null; busy: boolean; work?: string | null; empty: ReactNode; thinking?: ReactNode; under?(message: Shown): ReactNode }) {
+export function Messages({ messages, streaming, activity, busy, work = null, loading = false, empty, thinking, under }: { messages: Shown[]; streaming: string; activity: string | null; busy: boolean; work?: string | null; loading?: boolean; empty: ReactNode; thinking?: ReactNode; under?(message: Shown): ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   useLayoutEffect(() => {
@@ -93,7 +93,7 @@ export function Messages({ messages, streaming, activity, busy, work = null, emp
       }}
       aria-live="polite"
     >
-      {!messages.length && !busy && !work && empty}
+      {!loading && !messages.length && !busy && !work && empty}
       {messages.map((m) => m.role === 'step' ? (
         <div key={m.id} className="step" title={m.text}>
           <Icon name={m.kind ?? 'dots'} />

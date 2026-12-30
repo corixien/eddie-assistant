@@ -94,6 +94,8 @@ export interface ChatState {
   busy: boolean;
   work: string | null;
   error: string | null;
+  /** der Verlauf ist noch unterwegs: dann gehört die Leer-Ansicht nicht hin */
+  loading: boolean;
   send(text: string, via?: 'text' | 'voice' | 'screen', images?: string[], files?: { id: string; transcript?: string }[]): Promise<boolean>;
   stop(): void;
 }
@@ -106,11 +108,12 @@ export function useChat(): ChatState {
   /** was Eddie neben dem Gespräch tut, z. B. beim Zusammenfassen */
   const [work, setWork] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(() => {
     call<ChatMessage[]>('chat.history', { limit: 80 }).then(
-      (history) => (setMessages(history), setError(null)),
-      (failure) => setError(errorText(failure)),
+      (history) => (setMessages(history), setError(null), setLoading(false)),
+      (failure) => (setError(errorText(failure)), setLoading(false)),
     );
   }, []);
   useEffect(load, [load]);
@@ -142,6 +145,7 @@ export function useChat(): ChatState {
     busy,
     work,
     error,
+    loading,
     async send(text, via = 'text', images, files) {
       try {
         await call('chat.send', { text, via, images: images?.map((data) => ({ data, mediaType: 'image/jpeg' })), files });

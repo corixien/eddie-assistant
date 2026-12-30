@@ -157,6 +157,7 @@ export function LocalChat() {
         streaming={view?.streaming ?? ''}
         activity={view?.activity ?? null}
         busy={!!view?.busy}
+        loading={!view}
         thinking={<Icon name="terminal" />}
         empty={
           <Empty
