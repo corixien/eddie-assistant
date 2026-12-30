@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Environment;
 import android.view.View;
+import android.view.WindowInsets;
 import android.webkit.CookieManager;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.URLUtil;
@@ -197,6 +198,8 @@ final class EddieSources {
     private WebView create(Page page) {
         WebView view = new WebView(activity);
         view.setVisibility(View.GONE);
+        // the page does not reach the screen's edges: without this it keeps room for status and gesture bars all the same
+        view.setOnApplyWindowInsetsListener((v, insets) -> WindowInsets.CONSUMED);
         WebSettings settings = view.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true); // Dayloop keeps itself signed in there
