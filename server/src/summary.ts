@@ -273,7 +273,8 @@ export class Summarizer {
 
     const report = this.#report(summary, morning, due, missed);
     chat.post(report, 'summary');
-    notify(morning ? 'Morgenzusammenfassung' : 'Zusammenfassung', report.split('\n').find((l) => l.includes(':'))?.slice(0, 180) ?? 'Fertig.');
+    const first = parts.find((p) => !p.failed && !p.quiet);
+    notify(morning ? 'Morgenzusammenfassung' : 'Zusammenfassung', first ? `${first.name}: ${first.text}`.slice(0, 180) : 'Nichts Neues.');
     db.addLog('zusammenfassung', `${parts.length} Dienste, ${parts.filter((p) => p.failed).length} nicht erreicht`);
     return summary;
   }
@@ -288,9 +289,12 @@ export class Summarizer {
   #report(summary: Summary, morning: boolean, due: { due: number; text: string }[], missed: string[]): string {
     const name = this.#deps.config.value.ownerName;
     const out = [morning ? `Guten Morgen${name ? `, ${name}` : ''}.` : 'Zusammenfassung:', ''];
-    for (const part of summary.parts.filter((p) => !p.failed)) out.push(`${part.name}: ${part.text}`);
-    const failed = summary.parts.filter((p) => p.failed);
-    if (failed.length) out.push(...failed.map((p) => `${p.name}: nicht gelesen (${p.text})`));
+    // je Dienst ein Absatz; was nichts Neues hat, steht zusammen in einer Zeile
+    for (const part of summary.parts.filter((p) => !p.failed && !p.quiet)) out.push(`**${part.name}:** ${part.text}`, '');
+    for (const part of summary.parts.filter((p) => p.failed)) out.push(`**${part.name}:** nicht gelesen (${part.text})`, '');
+    const quiet = summary.parts.filter((p) => p.quiet && !p.failed);
+    if (quiet.length) out.push(`Nichts Neues: ${quiet.map((p) => p.name).join(', ')}`);
+    while (out.at(-1) === '') out.pop();
     if (due.length) out.push('', 'Steht an:', ...due.map((r) => `- ${new Date(r.due).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} ${r.text}`));
     if (missed.length) out.push('', 'Verpasste Anrufe:', ...missed.map((t) => `- ${t}`));
     const suggestions = summary.parts.flatMap((p) => p.suggestions);
