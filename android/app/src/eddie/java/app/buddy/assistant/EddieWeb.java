@@ -36,6 +36,9 @@ final class EddieWeb implements EddieLink.Listener {
 
         void openChat();
 
+        /** Claude Code on this phone, under the chat tab. */
+        void openCode();
+
         /** The page fills the whole screen, without the app's bar and the system's bars. */
         void fullscreen(boolean on, boolean landscape);
     }
@@ -239,7 +242,7 @@ final class EddieWeb implements EddieLink.Listener {
                 activity.startActivity(new Intent(activity, EddiePairActivity.class));
                 break;
             case "native.local":
-                activity.startActivity(new Intent(activity, EddieLocalActivity.class));
+                host.openCode();
                 break;
             case "native.view":
                 view = params == null ? view : params.optString("view", view);

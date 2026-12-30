@@ -68,23 +68,6 @@
         <!-- Optional vendor library for the private Qwen4 Hexagon build. -->
         <uses-native-library android:name="libcdsprpc.so" android:required="false" />
 
-        <!-- "Claude Code": the agent on this phone, one plain chat (src/eddie). Buddy's screens that its engine still
-             names (notifications, shortcuts) are aliases of it, so they all open this chat. -->
-        <activity
-            android:name=".EddieLocalActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard"
-            android:exported="false"
-            android:launchMode="singleTop"
-            android:windowSoftInputMode="adjustResize" />
-        <activity-alias
-            android:name=".MainActivity"
-            android:targetActivity=".EddieLocalActivity"
-            android:exported="false" />
-        <activity-alias
-            android:name=".ChatActivity"
-            android:targetActivity=".EddieLocalActivity"
-            android:exported="false" />
-
         <!-- Eddie: the chat with the server is the app's first screen (src/eddie) -->
         <activity
             android:name=".EddieChatActivity"
@@ -92,6 +75,16 @@
             android:exported="true"
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize" />
+        <!-- "Claude Code", the agent on this phone, is that screen's other chat (src/eddie). Buddy's screens that its
+             engine still names (notifications, shortcuts) are aliases of it, not exported: opening one shows Claude Code. -->
+        <activity-alias
+            android:name=".MainActivity"
+            android:targetActivity=".EddieChatActivity"
+            android:exported="false" />
+        <activity-alias
+            android:name=".ChatActivity"
+            android:targetActivity=".EddieChatActivity"
+            android:exported="false" />
         <!-- its launcher icons are aliases, one per look of Eddie (build.gradle.kts, EddieLauncher) -->
         <!-- Server address and permissions; eddie://pair links (the QR code on the PC) open it filled in -->
         <activity

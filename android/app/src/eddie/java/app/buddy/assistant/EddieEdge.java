@@ -543,8 +543,8 @@ final class EddieEdge implements EddieDrop.Watch {
 
     private List<EddieRadialMenu.Action> actions() {
         List<EddieRadialMenu.Action> list = new ArrayList<>();
-        list.add(new EddieRadialMenu.Action(R.drawable.ic_eddie, "Eddie", EddiePrefs.avatarColor(context), ways(EddieChatActivity.class)));
-        List<EddieRadialMenu.Action> code = ways(EddieLocalActivity.class);
+        list.add(new EddieRadialMenu.Action(R.drawable.ic_eddie, "Eddie", EddiePrefs.avatarColor(context), ways(EddieViews.EDDIE)));
+        List<EddieRadialMenu.Action> code = ways(EddieViews.CODE);
         // the sessions on the PC, carried on from the phone in the Claude app
         code.add(new EddieRadialMenu.Action(R.drawable.ms_devices, "Am PC", 0xFFF0C27C, () -> EddieClaude.code(context)));
         list.add(new EddieRadialMenu.Action(R.drawable.ms_terminal, "Claude Code", 0xFFFF8A14, code));
@@ -561,18 +561,22 @@ final class EddieEdge implements EddieDrop.Watch {
         List<EddieRadialMenu.Action> list = new ArrayList<>();
         list.add(new EddieRadialMenu.Action(R.drawable.ms_mic, "Sprechen", 0xFFF23FB6, () -> start(EddieAskActivity.talk(context))));
         list.add(new EddieRadialMenu.Action(R.drawable.ms_forum, "Chat", 0xFF2E90FF, () -> EddieClaude.ask(context, "")));
-        list.add(new EddieRadialMenu.Action(R.drawable.ms_crop, "Ausschnitt", 0xFF86E01E, () -> look(EddieAskActivity.class)));
+        list.add(new EddieRadialMenu.Action(R.drawable.ms_crop, "Ausschnitt", 0xFF86E01E, () -> look(EddieCropActivity.ASK)));
         return list;
     }
 
     /** What can be done with Eddie or Claude Code: the outer ring. */
-    private List<EddieRadialMenu.Action> ways(Class<?> chat) {
+    private List<EddieRadialMenu.Action> ways(int way) {
         List<EddieRadialMenu.Action> list = new ArrayList<>();
         list.add(new EddieRadialMenu.Action(R.drawable.ms_mic, "Sprechen", 0xFFF23FB6,
-                () -> start(new Intent(context, chat).putExtra(EddieChatActivity.EXTRA_TALK, true))));
-        list.add(new EddieRadialMenu.Action(R.drawable.ms_forum, "Chat", 0xFF2E90FF, () -> start(new Intent(context, chat))));
-        list.add(new EddieRadialMenu.Action(R.drawable.ms_crop, "Ausschnitt", 0xFF86E01E, () -> look(chat)));
+                () -> start(chatOf(way).putExtra(EddieChatActivity.EXTRA_TALK, true))));
+        list.add(new EddieRadialMenu.Action(R.drawable.ms_forum, "Chat", 0xFF2E90FF, () -> start(chatOf(way))));
+        list.add(new EddieRadialMenu.Action(R.drawable.ms_crop, "Ausschnitt", 0xFF86E01E, () -> look(way)));
         return list;
+    }
+
+    private Intent chatOf(int way) {
+        return way == EddieViews.CODE ? EddieChatActivity.code(context) : new Intent(context, EddieChatActivity.class);
     }
 
     private void openMenu() {
@@ -625,7 +629,7 @@ final class EddieEdge implements EddieDrop.Watch {
     }
 
     /** "Ausschnitt": a picture of what's on the screen, to mark a part of and ask about. */
-    private void look(Class<?> chat) {
+    private void look(int to) {
         if (!EddiePhone.available()) {
             Toast.makeText(context, "Dafür braucht Eddie die Bedienungshilfe", Toast.LENGTH_LONG).show();
             start(new Intent(context, EddiePairActivity.class));
@@ -634,7 +638,7 @@ final class EddieEdge implements EddieDrop.Watch {
         if (bay != null) bay.setVisibility(View.INVISIBLE);
         main.postDelayed(() -> new Thread(() -> {
             try {
-                EddieCropActivity.open(context, EddiePhone.grab(), "screen", null, chat);
+                EddieCropActivity.open(context, EddiePhone.grab(), "screen", null, to);
             } catch (Exception e) {
                 main.post(() -> Toast.makeText(context, e.getMessage(), Toast.LENGTH_LONG).show());
             }

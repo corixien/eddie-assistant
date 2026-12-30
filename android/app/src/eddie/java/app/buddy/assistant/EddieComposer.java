@@ -84,26 +84,26 @@ final class EddieComposer {
 
     private static String handImage, handText, handVia;
     private static boolean handSend;
-    /** The chat it is meant for: the other one leaves it where it is. */
-    private static Class<?> handFor;
+    /** The chat it is meant for (EddieViews): the other one leaves it where it is. */
+    private static int handFor;
 
-    static boolean handed(Activity chat) {
-        return (handImage != null || !handFiles.isEmpty()) && (handFor == null || handFor == chat.getClass());
+    static boolean handed(int way) {
+        return (handImage != null || !handFiles.isEmpty()) && handFor == way;
     }
 
     /** Files from the share sheet, already copied into this app. */
     private static final List<Item> handFiles = new ArrayList<>();
 
     static void handOverFile(String kind, String name, Uri uri, String text) {
-        handFor = EddieChatActivity.class; // the share sheet sends to Eddie
+        handFor = EddieViews.EDDIE; // the share sheet sends to Eddie
         Item item = new Item(kind, name);
         item.uri = uri;
         handFiles.add(item);
         if (text != null) handText = text;
     }
 
-    static void handOver(Class<?> chat, String image, String text, String via, boolean send) {
-        handFor = chat;
+    static void handOver(int way, String image, String text, String via, boolean send) {
+        handFor = way;
         handImage = image;
         handText = text;
         handVia = via;
@@ -112,6 +112,8 @@ final class EddieComposer {
 
     private final Activity activity;
     private final Chat chat;
+    /** Whose input bar this is (EddieViews). */
+    private final int way;
     private final LinearLayout root, strip, row;
     private final HorizontalScrollView stripScroll;
     private final EditText input;
@@ -123,9 +125,10 @@ final class EddieComposer {
     private String via = "text";
     private boolean busy, byVoice, released;
 
-    EddieComposer(Activity activity, Chat chat, String hint) {
+    EddieComposer(Activity activity, Chat chat, String hint, int way) {
         this.activity = activity;
         this.chat = chat;
+        this.way = way;
         root = Ui.column(activity);
 
         strip = Ui.row(activity);
@@ -224,6 +227,11 @@ final class EddieComposer {
     /** Start dictating, as from the edge's "Sprechen". */
     void talk() {
         input.post(() -> voice.start(text()));
+    }
+
+    /** Dictation ends here, with its words in the field. */
+    void hush() {
+        if (voice.listening()) voice.start(text());
     }
 
     /** While an answer is being written, the send button stops it. */
@@ -344,7 +352,7 @@ final class EddieComposer {
         activity.moveTaskToBack(true);
         main.postDelayed(() -> new Thread(() -> {
             try {
-                EddieCropActivity.open(activity.getApplicationContext(), EddiePhone.grab(), "screen", typed, activity.getClass());
+                EddieCropActivity.open(activity.getApplicationContext(), EddiePhone.grab(), "screen", typed, way);
             } catch (Exception e) {
                 main.post(() -> toast(e.getMessage()));
             }

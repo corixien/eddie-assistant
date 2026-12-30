@@ -34,25 +34,25 @@ import java.util.List;
  */
 public final class EddieCropActivity extends Activity {
     private static final String VIA = "via", TEXT = "text", TO = "to", SOURCE = "crop-source.jpg";
-    private static final int EDDIE = 0, LOCAL = 1, ASK = 2;
+    /** Where the picture goes: one of the two chats (as in EddieViews) or a question in the Claude app. */
+    static final int EDDIE = EddieViews.EDDIE, LOCAL = EddieViews.CODE, ASK = 2;
 
     private Crop crop;
     private EditText input;
 
     /** Put a picture aside for this screen and open it. */
     static void open(Context c, Bitmap picture, String via, String text) throws IOException {
-        open(c, picture, via, text, EddieChatActivity.class);
+        open(c, picture, via, text, EDDIE);
     }
 
-    /** {@code chat}: where the picture goes: Eddie's chat, Claude Code on this phone or {@link EddieAskActivity}. */
-    static void open(Context c, Bitmap picture, String via, String text, Class<?> chat) throws IOException {
+    static void open(Context c, Bitmap picture, String via, String text, int to) throws IOException {
         try (FileOutputStream out = new FileOutputStream(new File(c.getCacheDir(), SOURCE))) {
             picture.compress(Bitmap.CompressFormat.JPEG, 92, out);
         }
         c.startActivity(new Intent(c, EddieCropActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 .putExtra(VIA, via).putExtra(TEXT, text)
-                .putExtra(TO, chat == EddieLocalActivity.class ? LOCAL : chat == EddieAskActivity.class ? ASK : EDDIE));
+                .putExtra(TO, to));
     }
 
     @Override
@@ -132,11 +132,11 @@ public final class EddieCropActivity extends Activity {
             }
             return;
         }
-        Class<?> chat = to == LOCAL ? EddieLocalActivity.class : EddieChatActivity.class;
+        int way = to == LOCAL ? EddieViews.CODE : EddieViews.EDDIE;
         // handed over inside the app, not as intent extras: no other app can have Eddie send something
-        EddieComposer.handOver(chat, Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP),
+        EddieComposer.handOver(way, Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP),
                 input.getText().toString().trim(), getIntent().getStringExtra(VIA), send);
-        startActivity(new Intent(this, chat)
+        startActivity((to == LOCAL ? EddieChatActivity.code(this) : new Intent(this, EddieChatActivity.class))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
         finish();
     }

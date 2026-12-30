@@ -29,14 +29,24 @@ abstract class Screen extends Activity {
         return null;
     }
 
+    /** Whether the engine matters to this screen right now; Eddie's chat screen only while it shows Claude Code. */
+    boolean engine() {
+        return true;
+    }
+
+    /** What the engine needs when one of its screens comes to the front. */
+    final void wake() {
+        if (!Edition.MCP) BuddyCore.get().keepRunning(); // (Buddy MCP has the screens, not the core)
+        Edition.restoreAccess(this); // before the screen says the service is off: Buddy may switch it back on itself
+        Edition.checkOffList(this); // (an Off saved while Android still listed the service: does it still stand?)
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
         foreground = this;
         Foreground.seen(this);
-        if (!Edition.MCP) BuddyCore.get().keepRunning(); // (Buddy MCP has the screens, not the core)
-        Edition.restoreAccess(this); // before the screen says the service is off: Buddy may switch it back on itself
-        Edition.checkOffList(this); // (an Off saved while Android still listed the service: does it still stand?)
+        if (engine()) wake();
         Theme.load(this);
         if (!Theme.key().equals(themeKey)) recreate();
     }
