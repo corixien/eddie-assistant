@@ -225,7 +225,8 @@ test('Terminal läuft und merkt sich den Ordner', async () => {
   const { app, port } = await startApp({ runner: new FakeRunner() });
   const pc = await pair(app, port);
   await pc.peer.request('terminal.run', { command: 'echo hallo-eddie' });
-  const done = await pc.wait('terminal.data', (d) => d.exit !== undefined, 20_000);
+  // auf dem Windows-Rechner der CI braucht die erste PowerShell auch mal länger als 20 s
+  const done = await pc.wait('terminal.data', (d) => d.exit !== undefined, 60_000);
   const all = pc.events.filter((e) => e.name === 'terminal.data').map((e) => e.data.data).join('');
   assert.match(all, /hallo-eddie/);
   assert.equal(done.exit, 0);
